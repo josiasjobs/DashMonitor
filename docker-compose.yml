@@ -1,6 +1,7 @@
 services:
   db:
     image: postgres:16-alpine
+    pull_policy: missing   # servidor offline: usa a imagem carregada com "docker load"
     restart: unless-stopped
     environment:
       POSTGRES_DB: dashmonitor
@@ -14,6 +15,8 @@ services:
       retries: 10
 
   app:
+    image: dashmonitor:latest
+    pull_policy: missing
     build: .
     restart: unless-stopped
     depends_on:
@@ -31,7 +34,8 @@ services:
 
   # Simulador de CLPs LOGO! para testes (opcional):  docker compose --profile demo up
   simulador:
-    build: .
+    image: dashmonitor:latest
+    pull_policy: missing
     profiles: ["demo"]
     command: ["node", "tools/simulador-logo.js", "3", "5020"]
 

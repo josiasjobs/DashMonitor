@@ -86,7 +86,71 @@ Os offsets podem ser alterados por `LOGO_OFFSET_I` e `LOGO_OFFSET_Q` se necessá
 > controla essa saída, prefira tratar o comando no programa (ex.: via flag M ou VM) para evitar que a
 > lógica do CLP sobrescreva o comando.
 
-## Instalação
+## Funcionamento 100% local (sem internet)
+
+O DashMonitor foi feito para rodar **apenas na rede local do salão**, sem acesso à internet:
+
+- A interface não usa CDN, fontes ou mapas online: HTML, CSS, JS e ícones são servidos pelo próprio
+  servidor. Qualquer computador, tablet ou celular **na rede local** acessa `http://IP-DO-SERVIDOR:3000`.
+- A imagem do mapa é um **arquivo enviado por você** (não há mapa online). Antes de ir para o salão,
+  salve uma captura da vista de satélite (ex.: Google Earth / Google Maps) ou exporte a planta do
+  terreno como PNG/JPG; depois é só carregar na tela **Mapa**.
+- Banco de dados, coleta Modbus e histórico ficam todos no servidor local.
+- Internet só é necessária **uma vez**, em outra máquina, para gerar o pacote de instalação.
+
+### Gerar o pacote de instalação (numa máquina com internet)
+
+```bash
+tools/empacotar-offline.sh               # PC/servidor comum (x86-64)
+tools/empacotar-offline.sh linux/arm64   # Raspberry Pi 4/5 com Linux 64 bits
+```
+
+Gera `dist/dashmonitor-offline-<data>/` com:
+
+| Arquivo | Uso |
+|---|---|
+| `dashmonitor-app.tar.gz` | projeto completo **com as dependências já incluídas** (não precisa de `npm install`) — Windows ou Linux |
+| `imagens-docker.tar` | imagens `dashmonitor:latest` e `postgres:16-alpine` (gerado se o Docker estiver instalado) |
+| `LEIA-ME-OFFLINE.txt` | passo a passo da instalação |
+
+Copie essa pasta para o servidor do salão (pendrive ou rede local). Para a instalação manual, leve
+também os instaladores do **Node.js 20/22 LTS** e do **PostgreSQL 16**.
+
+### Instalar no servidor sem internet
+
+**Com Docker** (o Docker precisa já estar instalado no servidor):
+
+```bash
+docker load -i imagens-docker.tar
+cp .env.example .env      # ajuste SESSION_SECRET e ADMIN_PASSWORD
+docker compose up -d      # usa as imagens carregadas; não baixa nada
+```
+
+Os containers reiniciam sozinhos quando o computador liga (`restart: unless-stopped`).
+
+**Manual (Windows ou Linux)**: instale Node.js e PostgreSQL pelos instaladores, crie o banco
+(`CREATE USER dash ...; CREATE DATABASE dashmonitor OWNER dash;`), extraia `dashmonitor-app.tar.gz`,
+crie o `.env` a partir do `.env.example` e rode `node src/server.js`.
+Para iniciar junto com o computador:
+
+- **Linux**: `tools/servico/dashmonitor.service` (systemd — instruções no próprio arquivo).
+- **Windows**: `tools/servico/iniciar-windows.bat` no **Agendador de Tarefas** com o disparador
+  "Ao iniciar o sistema" (instruções no próprio arquivo).
+
+### Cuidados em rede isolada
+
+- **Relógio do servidor**: sem internet não há sincronização automática de hora, e os horários dos
+  eventos vêm do relógio do servidor. Confira a data/hora após a instalação e, se houver, aponte
+  o NTP para um servidor de horário da rede local (roteador/firewall).
+- **IPs fixos**: defina IP fixo para o servidor e para cada LOGO!, todos na mesma faixa
+  (ex.: servidor `192.168.10.10`, LOGO! `192.168.10.11…`), ou com rota entre as redes.
+- **Firewall**: libere a porta **3000/TCP** de entrada no servidor (acesso dos navegadores) e a saída
+  para a porta **502/TCP** dos LOGO!.
+- **Backup**: faça cópias periódicas do banco para um pendrive, por exemplo
+  `pg_dump -U dash dashmonitor > backup.sql` (Docker: `docker compose exec db pg_dump -U dash dashmonitor > backup.sql`)
+  e da pasta `uploads/` (imagens do mapa).
+
+## Instalação (com acesso à internet / desenvolvimento)
 
 ### Com Docker (recomendado)
 
@@ -153,6 +217,8 @@ src/modbus/logo.js       mapa de endereços do LOGO! e leitura de I/O
 src/modbus/poller.js     coleta cíclica, detecção de mudanças/alarmes, comandos
 public/                  interface (HTML/CSS/JS sem etapa de build)
 tools/simulador-logo.js  simulador de LOGO! (Modbus TCP)
+tools/empacotar-offline.sh  gera o pacote de instalação sem internet
+tools/servico/           inicialização automática (systemd / Windows)
 tools/seed-demo.js       dados de demonstração
 ```
 
@@ -175,6 +241,5 @@ Mensagens em tempo real em `ws://<host>/ws`: `pontos`, `dispositivo`, `eventos`,
 ## Próximos passos sugeridos
 
 - Leitura das entradas analógicas (AI) do 12/24RCE — ex.: sensor de nível 0–10 V na caixa d'água.
-- Notificações por e-mail / Telegram / WhatsApp em alarmes.
+- Avisos locais extras em alarmes (ex.: acionar uma sirene/luz no LOGO! da guarita), já que não há internet para e-mail/WhatsApp.
 - Retenção/limpeza automática do histórico de eventos.
-- HTTPS (proxy reverso, ex.: Nginx/Caddy) quando acessado fora da rede local.

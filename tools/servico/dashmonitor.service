@@ -1,0 +1,20 @@
+# Serviço systemd (Linux, instalação manual) — inicia o DashMonitor junto com o computador.
+# Instalação:
+#   sudo cp tools/servico/dashmonitor.service /etc/systemd/system/
+#   (ajuste WorkingDirectory e User abaixo)
+#   sudo systemctl daemon-reload && sudo systemctl enable --now dashmonitor
+[Unit]
+Description=DashMonitor - monitoramento dos Salões de Assembleia
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=dashmonitor
+WorkingDirectory=/opt/dashmonitor
+ExecStart=/usr/bin/env node src/server.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
