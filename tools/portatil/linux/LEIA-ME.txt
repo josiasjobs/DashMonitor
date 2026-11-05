@@ -1,0 +1,29 @@
+DashMonitor - Raspberry Pi / Linux 64 bits
+==========================================
+
+Requisito: Raspberry Pi 3, 4 ou 5 com o "Raspberry Pi OS (64-bit)".
+Não precisa instalar mais nada: o Node.js e o PostgreSQL já estão dentro desta pasta.
+
+1. Copie o arquivo DashMonitor-raspberry-pi.tar.gz para o Raspberry (pendrive) e extraia
+   na pasta do usuário (NÃO como root):
+       tar -xzf DashMonitor-raspberry-pi.tar.gz -C ~
+       cd ~/DashMonitor
+2. Teste:   ./iniciar.sh        (Ctrl+C para parar)
+   Na primeira vez leva alguns segundos para criar o banco de dados.
+3. Navegador:  http://IP-DO-RASPBERRY:3000
+   Usuário: admin   Senha: admin123   (troque pelo botão "Senha" no topo)
+
+INICIAR JUNTO COM O RASPBERRY (recomendado)
+       sudo ./instalar-servico.sh
+   Para desfazer:  sudo ./remover-servico.sh
+   Registro:       journalctl -u dashmonitor -f
+
+BACKUP:  sudo ./fazer-backup.sh   -> gera backups/dados-AAAA-MM-DD_HHMM.tar.gz (copie para um pendrive)
+
+ATUALIZAR: pare o serviço, substitua as pastas app, node, pgsql e sistema pelas da nova versão.
+NÃO apague a pasta "dados" nem o arquivo "config.env".
+
+CONFIGURAÇÕES: arquivo config.env (nano config.env). Reinicie depois:  sudo systemctl restart dashmonitor
+
+Dicas: use fonte de alimentação oficial e, se possível, SSD USB em vez de cartão SD (mais
+durável para gravação contínua do banco). Defina IP fixo para o Raspberry e para os LOGO!.

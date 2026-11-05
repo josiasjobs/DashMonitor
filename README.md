@@ -95,77 +95,104 @@ O DashMonitor foi feito para rodar **apenas na rede local do salão**, sem acess
 - A imagem do mapa é um **arquivo enviado por você** (não há mapa online). Antes de ir para o salão,
   salve uma captura da vista de satélite (ex.: Google Earth / Google Maps) ou exporte a planta do
   terreno como PNG/JPG; depois é só carregar na tela **Mapa**.
-- Banco de dados, coleta Modbus e histórico ficam todos no servidor local.
+- Banco de dados, coleta Modbus e histórico ficam todos no computador do salão.
 - Internet só é necessária **uma vez**, em outra máquina, para gerar o pacote de instalação.
 
-### Gerar o pacote de instalação (numa máquina com internet)
+## Instalação no salão: pacote portátil (recomendado)
+
+Uma única pasta com **tudo incluído** — Node.js, **PostgreSQL embutido** e a aplicação.
+No computador do salão **não é preciso instalar nada** (nem Docker, nem Node.js, nem PostgreSQL).
+O banco de dados é criado sozinho na primeira execução, na pasta `dados/`.
+
+| Pacote | Para | Arquivo |
+|---|---|---|
+| Windows | Windows 10/11 64 bits | `DashMonitor-windows.zip` (~75 MB) |
+| Raspberry Pi | Raspberry Pi 3, 4 ou 5 com **Raspberry Pi OS 64 bits** | `DashMonitor-raspberry-pi.tar.gz` (~65 MB) |
+
+### 1. Gerar os pacotes (numa máquina com internet)
+
+Requer Node.js 20+ (com npm), `curl` e `tar` — no Windows 10/11 o `curl` e o `tar` já vêm instalados.
 
 ```bash
-tools/empacotar-offline.sh               # PC/servidor comum (x86-64)
-tools/empacotar-offline.sh linux/arm64   # Raspberry Pi 4/5 com Linux 64 bits
+node tools/empacotar-portatil.js              # gera os dois pacotes em dist/
+node tools/empacotar-portatil.js windows      # só Windows
+node tools/empacotar-portatil.js raspberry    # só Raspberry Pi
 ```
 
-Gera `dist/dashmonitor-offline-<data>/` com:
+Leve o arquivo para o salão (pendrive). Cada pacote tem um `LEIA-ME.txt` com o passo a passo.
 
-| Arquivo | Uso |
-|---|---|
-| `dashmonitor-app.tar.gz` | projeto completo **com as dependências já incluídas** (não precisa de `npm install`) — Windows ou Linux |
-| `imagens-docker.tar` | imagens `dashmonitor:latest` e `postgres:16-alpine` (gerado se o Docker estiver instalado) |
-| `LEIA-ME-OFFLINE.txt` | passo a passo da instalação |
+### 2a. Windows
 
-Copie essa pasta para o servidor do salão (pendrive ou rede local). Para a instalação manual, leve
-também os instaladores do **Node.js 20/22 LTS** e do **PostgreSQL 16**.
+1. Extraia o `.zip` em `C:\` → fica `C:\DashMonitor`.
+2. Dois cliques em **`Iniciar DashMonitor.bat`** e abra `http://localhost:3000`
+   (usuário `admin`, senha `admin123` — troque pelo botão **Senha**).
+3. Para iniciar junto com o computador (mesmo sem ninguém logado): **`Instalar inicio automatico.bat`**
+   (pede permissão de administrador; cria a tarefa no Agendador e libera a porta no Firewall).
+   Desfazer: `Remover inicio automatico.bat`. Registro: `dados\dashmonitor.log`.
+4. Backup: **`Fazer backup.bat`** (copia a pasta `dados` para `backups\`).
 
-### Instalar no servidor sem internet
-
-**Com Docker** (o Docker precisa já estar instalado no servidor):
+### 2b. Raspberry Pi
 
 ```bash
-docker load -i imagens-docker.tar
-cp .env.example .env      # ajuste SESSION_SECRET e ADMIN_PASSWORD
-docker compose up -d      # usa as imagens carregadas; não baixa nada
+tar -xzf DashMonitor-raspberry-pi.tar.gz -C ~     # como usuário comum (ex.: pi), não root
+cd ~/DashMonitor
+./iniciar.sh                     # teste (Ctrl+C para parar) -> http://IP-DO-RASPBERRY:3000
+sudo ./instalar-servico.sh       # inicia junto com o Raspberry (systemd)
+sudo ./fazer-backup.sh           # backup em backups/dados-AAAA-MM-DD_HHMM.tar.gz
 ```
 
-Os containers reiniciam sozinhos quando o computador liga (`restart: unless-stopped`).
+Registro: `journalctl -u dashmonitor -f`. Para gravação contínua, prefira SSD USB ao cartão SD.
 
-**Manual (Windows ou Linux)**: instale Node.js e PostgreSQL pelos instaladores, crie o banco
-(`CREATE USER dash ...; CREATE DATABASE dashmonitor OWNER dash;`), extraia `dashmonitor-app.tar.gz`,
-crie o `.env` a partir do `.env.example` e rode `node src/server.js`.
-Para iniciar junto com o computador:
+### Estrutura da pasta
 
-- **Linux**: `tools/servico/dashmonitor.service` (systemd — instruções no próprio arquivo).
-- **Windows**: `tools/servico/iniciar-windows.bat` no **Agendador de Tarefas** com o disparador
-  "Ao iniciar o sistema" (instruções no próprio arquivo).
+```
+DashMonitor/
+  Iniciar DashMonitor.bat / iniciar.sh    inicia na janela atual
+  Instalar inicio automatico.bat / instalar-servico.sh
+  Fazer backup.bat / fazer-backup.sh
+  config.env       configurações (porta, senha inicial, banco)
+  dados/           BANCO DE DADOS, imagens dos mapas e registros  <- guardar / fazer backup
+  app/ node/ pgsql/ sistema/              programa (substituídos ao atualizar)
+```
+
+**Atualizar** para uma nova versão: pare o DashMonitor e substitua as pastas `app`, `node`, `pgsql` e
+`sistema`. Mantenha `dados/` e `config.env`.
+
+**Acessar o banco** com pgAdmin/Grafana: porta `5433`, usuário `dash`, senha `DB_SENHA` do `config.env`,
+banco `dashmonitor`. Para acesso de outros computadores, `DB_ACESSO_REDE=true`.
+
+O pacote também se recupera de desligamentos inesperados (queda de energia): na próxima
+inicialização o banco é reaberto automaticamente.
 
 ### Cuidados em rede isolada
 
-- **Relógio do servidor**: sem internet não há sincronização automática de hora, e os horários dos
-  eventos vêm do relógio do servidor. Confira a data/hora após a instalação e, se houver, aponte
-  o NTP para um servidor de horário da rede local (roteador/firewall).
-- **IPs fixos**: defina IP fixo para o servidor e para cada LOGO!, todos na mesma faixa
-  (ex.: servidor `192.168.10.10`, LOGO! `192.168.10.11…`), ou com rota entre as redes.
-- **Firewall**: libere a porta **3000/TCP** de entrada no servidor (acesso dos navegadores) e a saída
-  para a porta **502/TCP** dos LOGO!.
-- **Backup**: faça cópias periódicas do banco para um pendrive, por exemplo
-  `pg_dump -U dash dashmonitor > backup.sql` (Docker: `docker compose exec db pg_dump -U dash dashmonitor > backup.sql`)
-  e da pasta `uploads/` (imagens do mapa).
+- **Relógio do computador**: sem internet não há sincronização automática de hora, e os horários dos
+  eventos vêm desse relógio. Confira a data/hora após a instalação e, se houver, aponte o NTP para
+  um servidor de horário da rede local (roteador/firewall). No Raspberry Pi (que não tem bateria de
+  relógio, exceto o Pi 5 com bateria opcional) isso é especialmente importante.
+- **IPs fixos**: defina IP fixo para o computador do DashMonitor e para cada LOGO!, todos na mesma
+  faixa (ex.: `192.168.10.10` e LOGO! `192.168.10.11…`).
+- **Energia**: desative suspensão/hibernação do computador; um nobreak pequeno é recomendado.
 
-## Instalação (com acesso à internet / desenvolvimento)
+## Outras formas de instalação / desenvolvimento
 
-### Com Docker (recomendado)
+### Com Docker
 
 ```bash
 cp .env.example .env          # ajuste SESSION_SECRET e ADMIN_PASSWORD
 docker compose up -d --build  # sobe PostgreSQL + dashboard em http://localhost:3000
 ```
 
+Em servidor sem internet com Docker: `tools/empacotar-offline.sh` (numa máquina com internet) gera
+`imagens-docker.tar`; no servidor, `docker load -i imagens-docker.tar` e `docker compose up -d`.
+
 Para testar sem CLPs reais: `docker compose --profile demo up -d` sobe também um simulador de 3 LOGO!
 nas portas 5020–5022. No cadastro use o IP do container do simulador
 (`docker compose exec simulador hostname -i`).
 
-### Manual
+### Manual (desenvolvimento)
 
-Requisitos: Node.js 20+ e PostgreSQL 13+.
+Requisitos: Node.js 20+ e PostgreSQL 13+ instalados.
 
 ```bash
 createdb dashmonitor
@@ -217,8 +244,10 @@ src/modbus/logo.js       mapa de endereços do LOGO! e leitura de I/O
 src/modbus/poller.js     coleta cíclica, detecção de mudanças/alarmes, comandos
 public/                  interface (HTML/CSS/JS sem etapa de build)
 tools/simulador-logo.js  simulador de LOGO! (Modbus TCP)
-tools/empacotar-offline.sh  gera o pacote de instalação sem internet
-tools/servico/           inicialização automática (systemd / Windows)
+src/pg-embutido.js       PostgreSQL embutido do pacote portátil
+tools/empacotar-portatil.js  gera os pacotes portáteis (Windows / Raspberry Pi)
+tools/portatil/          scripts que vão dentro dos pacotes portáteis
+tools/empacotar-offline.sh   pacote offline para instalação com Docker
 tools/seed-demo.js       dados de demonstração
 ```
 

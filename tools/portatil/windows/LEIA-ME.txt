@@ -1,0 +1,33 @@
+DashMonitor - Windows (64 bits)
+===============================
+
+Não precisa instalar nada: o Node.js e o banco de dados PostgreSQL já estão dentro desta pasta.
+
+1. Copie a pasta "DashMonitor" para C:\ (ex.: C:\DashMonitor).
+   Evite a Área de Trabalho / Downloads e pastas sincronizadas (OneDrive).
+2. Dê dois cliques em "Iniciar DashMonitor.bat".
+   Na primeira vez leva alguns segundos para criar o banco de dados.
+3. Abra o navegador em  http://localhost:3000
+   Usuário: admin   Senha: admin123   (troque pelo botão "Senha" no topo)
+   Outros computadores/celulares da rede:  http://IP-DESTE-PC:3000
+   (se o Windows perguntar sobre o Firewall, clique em "Permitir")
+
+INICIAR JUNTO COM O COMPUTADOR (recomendado para o computador do salão)
+   Dê dois cliques em "Instalar inicio automatico.bat" e confirme a permissão de administrador.
+   O DashMonitor passa a rodar em segundo plano sempre que o computador ligar, mesmo sem
+   ninguém fazer login. Com o início automático instalado NÃO use o "Iniciar DashMonitor.bat".
+   Para desfazer: "Remover inicio automatico.bat".
+   Registro de funcionamento: dados\dashmonitor.log
+
+BACKUP
+   "Fazer backup.bat" copia a pasta "dados" (banco + imagens dos mapas) para a pasta "backups".
+   Guarde uma cópia em pendrive periodicamente.
+
+ATUALIZAR PARA UMA NOVA VERSÃO
+   Pare o DashMonitor, substitua as pastas "app", "node", "pgsql" e "sistema" pelas da nova versão.
+   NÃO apague a pasta "dados" nem o arquivo "config.env".
+
+CONFIGURAÇÕES (porta, senha inicial...): arquivo config.env (abra com o Bloco de Notas).
+
+Dicas: deixe o computador com IP fixo, na mesma rede dos CLPs LOGO!, e desative a suspensão
+automática (Configurações > Sistema > Energia) para o monitoramento não parar.

@@ -60,6 +60,7 @@ OPÇÃO B - Manual (Windows ou Linux)
   5. node src/server.js   (não é preciso "npm install": as dependências já estão incluídas)
   6. Acesse http://IP-DO-SERVIDOR:3000
 
-Veja o README.md para iniciar automaticamente com o computador.
+Alternativa mais simples (sem Docker e sem instalar Node.js/PostgreSQL): pacote portátil,
+  gerado com: node tools/empacotar-portatil.js  (veja o README.md).
 TXT
 echo "==> Pacote pronto em $DESTINO"

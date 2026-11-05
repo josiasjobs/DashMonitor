@@ -1,8 +1,11 @@
 // Popula o banco com um salão de exemplo apontando para o simulador (tools/simulador-logo.js).
 // Uso: npm run simulador   (em outro terminal)   e   npm run seed
 const db = require('../src/db');
+const config = require('../src/config');
 
 async function main() {
+  // pacote portátil: garante o banco embutido no ar (reutiliza se o DashMonitor já estiver rodando)
+  if (config.dbEmbutido) db.conectar(await require('../src/pg-embutido').iniciar());
   await db.migrar();
   const { rows: existe } = await db.query("SELECT id FROM saloes WHERE nome = 'Salão de Assembleias (demonstração)'");
   if (existe.length) {
@@ -52,4 +55,4 @@ async function main() {
   console.log('Dados de demonstração criados. Carregue uma imagem do terreno na tela Mapa.');
 }
 
-main().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => db.pool.end());
+main().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => db.encerrar());

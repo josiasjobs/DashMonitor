@@ -8,7 +8,8 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "simulador": "node tools/simulador-logo.js",
-    "seed": "node tools/seed-demo.js"
+    "seed": "node tools/seed-demo.js",
+    "empacotar": "node tools/empacotar-portatil.js"
   },
   "engines": {
     "node": ">=20"

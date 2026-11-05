@@ -9,7 +9,10 @@ const auth = require('./auth');
 const criarApi = require('./routes/api');
 const { ServicoModbus } = require('./modbus/poller');
 
+const pgEmbutido = config.dbEmbutido ? require('./pg-embutido') : null;
+
 async function main() {
+  if (pgEmbutido) db.conectar(await pgEmbutido.iniciar());
   await db.migrar();
   await auth.garantirAdmin();
   fs.mkdirSync(config.diretorioUploads, { recursive: true });
@@ -58,16 +61,26 @@ async function main() {
 
   server.listen(config.porta, () => console.log(`[dashmonitor] http://localhost:${config.porta}`));
 
-  const encerrar = () => {
+  let encerrando = false;
+  const encerrar = async () => {
+    if (encerrando) return;
+    encerrando = true;
+    console.log('[dashmonitor] Encerrando...');
     modbus.parar();
-    server.close(() => db.pool.end().then(() => process.exit(0)));
-    setTimeout(() => process.exit(0), 3000).unref();
+    for (const ws of wss.clients) ws.terminate();
+    server.close();
+    setTimeout(() => process.exit(0), 40000).unref();
+    await db.encerrar().catch(() => {});
+    if (pgEmbutido) await pgEmbutido.parar();
+    process.exit(0);
   };
   process.on('SIGINT', encerrar);
   process.on('SIGTERM', encerrar);
+  process.on('SIGHUP', encerrar);   // Windows: janela do console fechada
 }
 
-main().catch((e) => {
-  console.error('Falha ao iniciar:', e);
+main().catch(async (e) => {
+  console.error('Falha ao iniciar:', e.message || e);
+  if (pgEmbutido) await pgEmbutido.parar();
   process.exit(1);
 });
