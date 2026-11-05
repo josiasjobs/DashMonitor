@@ -1,0 +1,55 @@
+// Popula o banco com um salão de exemplo apontando para o simulador (tools/simulador-logo.js).
+// Uso: npm run simulador   (em outro terminal)   e   npm run seed
+const db = require('../src/db');
+
+async function main() {
+  await db.migrar();
+  const { rows: existe } = await db.query("SELECT id FROM saloes WHERE nome = 'Salão de Assembleias (demonstração)'");
+  if (existe.length) {
+    console.log('Dados de demonstração já existem.');
+    return;
+  }
+  const host = process.env.SIM_HOST || '127.0.0.1';
+  await db.transacao(async (cx) => {
+    const { rows: [s] } = await cx.query(
+      "INSERT INTO saloes (nome, endereco) VALUES ('Salão de Assembleias (demonstração)', 'Endereço de exemplo') RETURNING id");
+    const edificios = [
+      ['Guarita', 'guarita', [
+        ['I', 1, 'Presença portão principal', 'presenca', 'nunca', 'Presença detectada', 'Sem presença', 20, 78],
+        ['I', 2, 'Portão principal', 'porta', 'nunca', 'Aberto', 'Fechado', 26, 80],
+        ['Q', 1, 'Sirene guarita', 'sirene', 'nunca', 'Tocando', 'Silenciosa', 17, 70, true],
+        ['Q', 2, 'Iluminação externa', 'iluminacao', 'nunca', 'Acesa', 'Apagada', 30, 70, true],
+      ], 22, 74],
+      ['Auditório', 'auditorio', [
+        ['I', 1, 'Presença palco', 'presenca', 'nunca', 'Presença detectada', 'Sem presença', 52, 38],
+        ['I', 4, 'Falha ar-condicionado', 'alarme', 'ligado', 'Falha', 'Normal', 60, 30],
+        ['Q', 1, 'Exaustor', 'motor', 'nunca', 'Em funcionamento', 'Parado', 44, 30, true],
+      ], 50, 45],
+      ["Caixa d'água", 'caixa_agua', [
+        ['I', 3, 'Nível mínimo', 'nivel', 'desligado', 'Nível OK', 'Nível baixo', 82, 22],
+        ['I', 5, 'Nível máximo', 'nivel', 'nunca', 'Cheia', 'Enchendo', 86, 16],
+        ['Q', 1, 'Bomba de recalque', 'bomba', 'nunca', 'Ligada', 'Desligada', 78, 28, true],
+      ], 82, 26],
+    ];
+    let porta = 5020;
+    for (const [nome, tipo, pontos, mx, my] of edificios) {
+      const { rows: [e] } = await cx.query('INSERT INTO edificios (salao_id, nome, tipo) VALUES ($1,$2,$3) RETURNING id', [s.id, nome, tipo]);
+      const { rows: [d] } = await cx.query(
+        `INSERT INTO dispositivos (edificio_id, nome, ip, porta, mapa_x, mapa_y) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+        [e.id, `LOGO ${nome}`, host, porta++, mx, my]);
+      for (const t of ['I', 'Q']) {
+        for (let n = 1; n <= (t === 'I' ? 8 : 4); n++) {
+          const p = pontos.find((x) => x[0] === t && x[1] === n);
+          await cx.query(
+            `INSERT INTO pontos (dispositivo_id, tipo_io, numero, nome, categoria, monitorar, alarme_quando, texto_ligado, texto_desligado, mapa_x, mapa_y, permite_comando)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+            p ? [d.id, t, n, p[2], p[3], true, p[4], p[5], p[6], p[7], p[8], !!p[9]]
+              : [d.id, t, n, null, 'generico', false, 'nunca', 'Ligado', 'Desligado', null, null, false]);
+        }
+      }
+    }
+  });
+  console.log('Dados de demonstração criados. Carregue uma imagem do terreno na tela Mapa.');
+}
+
+main().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => db.pool.end());

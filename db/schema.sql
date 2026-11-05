@@ -1,0 +1,125 @@
+-- =====================================================================
+-- DashMonitor - Esquema PostgreSQL
+-- Hierarquia: salão -> edifício -> dispositivo (CLP LOGO!) -> ponto (I1..I8 / Q1..Q4)
+-- Este script é idempotente: é executado automaticamente na inicialização.
+-- =====================================================================
+
+CREATE TABLE IF NOT EXISTS usuarios (
+  id          SERIAL PRIMARY KEY,
+  nome        TEXT NOT NULL,
+  login       TEXT NOT NULL UNIQUE,
+  senha_hash  TEXT NOT NULL,
+  papel       TEXT NOT NULL DEFAULT 'operador' CHECK (papel IN ('admin', 'operador', 'visualizador')),
+  criado_em   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS saloes (
+  id           SERIAL PRIMARY KEY,
+  nome         TEXT NOT NULL,
+  endereco     TEXT,
+  imagem_mapa  TEXT,               -- caminho da imagem de satélite / planta (em /uploads)
+  criado_em    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS edificios (
+  id         SERIAL PRIMARY KEY,
+  salao_id   INTEGER NOT NULL REFERENCES saloes(id) ON DELETE CASCADE,
+  nome       TEXT NOT NULL,        -- Guarita, Auditório, Escritórios, Galpão, Caixa d'água...
+  tipo       TEXT NOT NULL DEFAULT 'outro',
+  descricao  TEXT,
+  criado_em  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS dispositivos (
+  id             SERIAL PRIMARY KEY,
+  edificio_id    INTEGER NOT NULL REFERENCES edificios(id) ON DELETE CASCADE,
+  nome           TEXT NOT NULL,
+  modelo         TEXT NOT NULL DEFAULT 'LOGO! 12/24RCE (6ED1052-1MD08-0BA2)',
+  -- módulos de expansão digitais DM8 12/24R (6ED1055-1MB00-0BA2): cada um soma 4 entradas e 4 saídas
+  expansoes      INTEGER NOT NULL DEFAULT 0 CHECK (expansoes BETWEEN 0 AND 4),
+  ip             INET NOT NULL,
+  porta          INTEGER NOT NULL DEFAULT 502 CHECK (porta BETWEEN 1 AND 65535),
+  unit_id        INTEGER NOT NULL DEFAULT 1 CHECK (unit_id BETWEEN 0 AND 255),
+  intervalo_ms   INTEGER NOT NULL DEFAULT 1000 CHECK (intervalo_ms >= 200),
+  ativo          BOOLEAN NOT NULL DEFAULT TRUE,
+  -- estado de comunicação (atualizado pelo serviço Modbus)
+  online         BOOLEAN NOT NULL DEFAULT FALSE,
+  ultimo_contato TIMESTAMPTZ,
+  ultimo_erro    TEXT,
+  -- posição no mapa do salão (percentual 0..100, NULL = não posicionado)
+  mapa_x         NUMERIC(6,3),
+  mapa_y         NUMERIC(6,3),
+  criado_em      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS pontos (
+  id               SERIAL PRIMARY KEY,
+  dispositivo_id   INTEGER NOT NULL REFERENCES dispositivos(id) ON DELETE CASCADE,
+  tipo_io          CHAR(1) NOT NULL CHECK (tipo_io IN ('I', 'Q')),   -- I = entrada, Q = saída
+  numero           INTEGER NOT NULL CHECK (numero BETWEEN 1 AND 24),
+  nome             TEXT,
+  categoria        TEXT NOT NULL DEFAULT 'generico',  -- presenca, sirene, motor, nivel, porta, bomba, iluminacao, alarme, generico
+  monitorar        BOOLEAN NOT NULL DEFAULT FALSE,    -- só pontos monitorados geram status/eventos
+  inverter         BOOLEAN NOT NULL DEFAULT FALSE,    -- inverte a lógica (contato NF)
+  alarme_quando    TEXT NOT NULL DEFAULT 'nunca' CHECK (alarme_quando IN ('nunca', 'ligado', 'desligado')),
+  permite_comando  BOOLEAN NOT NULL DEFAULT FALSE,    -- apenas saídas Q: permite ligar/desligar pela dashboard
+  texto_ligado     TEXT NOT NULL DEFAULT 'Ligado',
+  texto_desligado  TEXT NOT NULL DEFAULT 'Desligado',
+  -- status atual
+  valor            BOOLEAN,           -- valor lógico (já considerando "inverter")
+  em_alarme        BOOLEAN NOT NULL DEFAULT FALSE,
+  atualizado_em    TIMESTAMPTZ,
+  -- posição no mapa do salão
+  mapa_x           NUMERIC(6,3),
+  mapa_y           NUMERIC(6,3),
+  UNIQUE (dispositivo_id, tipo_io, numero)
+);
+
+CREATE TABLE IF NOT EXISTS eventos (
+  id              BIGSERIAL PRIMARY KEY,
+  dispositivo_id  INTEGER REFERENCES dispositivos(id) ON DELETE CASCADE,
+  ponto_id        INTEGER REFERENCES pontos(id) ON DELETE CASCADE,
+  tipo            TEXT NOT NULL CHECK (tipo IN ('mudanca', 'alarme', 'normalizado', 'online', 'offline', 'comando')),
+  valor           BOOLEAN,
+  mensagem        TEXT NOT NULL,
+  usuario_id      INTEGER REFERENCES usuarios(id) ON DELETE SET NULL,
+  reconhecido     BOOLEAN NOT NULL DEFAULT FALSE,
+  reconhecido_por INTEGER REFERENCES usuarios(id) ON DELETE SET NULL,
+  reconhecido_em  TIMESTAMPTZ,
+  criado_em       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- migração para bancos criados antes da coluna "expansoes"
+ALTER TABLE dispositivos ADD COLUMN IF NOT EXISTS expansoes INTEGER NOT NULL DEFAULT 0 CHECK (expansoes BETWEEN 0 AND 4);
+
+CREATE INDEX IF NOT EXISTS idx_eventos_criado_em ON eventos (criado_em DESC);
+CREATE INDEX IF NOT EXISTS idx_eventos_ponto ON eventos (ponto_id, criado_em DESC);
+CREATE INDEX IF NOT EXISTS idx_eventos_pendentes ON eventos (criado_em DESC) WHERE tipo = 'alarme' AND NOT reconhecido;
+CREATE INDEX IF NOT EXISTS idx_edificios_salao ON edificios (salao_id);
+CREATE INDEX IF NOT EXISTS idx_dispositivos_edificio ON dispositivos (edificio_id);
+
+-- Visão consolidada usada pela dashboard e por integrações externas (Grafana, relatórios...)
+CREATE OR REPLACE VIEW vw_status_pontos AS
+SELECT
+  p.id               AS ponto_id,
+  s.id               AS salao_id,
+  s.nome             AS salao,
+  e.id               AS edificio_id,
+  e.nome             AS edificio,
+  d.id               AS dispositivo_id,
+  d.nome             AS dispositivo,
+  host(d.ip)         AS ip,
+  d.online,
+  p.tipo_io || p.numero AS endereco,
+  p.nome,
+  p.categoria,
+  p.valor,
+  CASE WHEN p.valor IS NULL THEN NULL
+       WHEN p.valor THEN p.texto_ligado ELSE p.texto_desligado END AS status_texto,
+  p.em_alarme,
+  p.atualizado_em
+FROM pontos p
+JOIN dispositivos d ON d.id = p.dispositivo_id
+JOIN edificios e    ON e.id = d.edificio_id
+JOIN saloes s       ON s.id = e.salao_id
+WHERE p.monitorar;

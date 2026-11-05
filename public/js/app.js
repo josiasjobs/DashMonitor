@@ -1,0 +1,229 @@
+// Núcleo da aplicação: sessão, estado global, tempo real (WebSocket) e rotas.
+import { api, toast, esc, abrirModal, fecharModal, bip, armazenado, armazenar } from './util.js';
+import painel from './painel.js';
+import mapa from './mapa.js';
+import eventos from './eventos.js';
+import configuracoes from './config.js';
+
+const ROTAS = { painel, mapa, eventos, config: configuracoes };
+
+export const store = {
+  usuario: null,
+  estado: { saloes: [], edificios: [], dispositivos: [], pontos: [], categorias: [], alarmes_pendentes: 0 },
+  salaoId: armazenado('salaoId', null),
+  som: armazenado('som', true),
+
+  dispositivo(id) { return this.estado.dispositivos.find((d) => d.id === id); },
+  edificio(id) { return this.estado.edificios.find((e) => e.id === id); },
+  salao(id) { return this.estado.saloes.find((s) => s.id === id); },
+  edificiosDo(salaoId) { return this.estado.edificios.filter((e) => e.salao_id === salaoId); },
+  dispositivosDo(edificioId) { return this.estado.dispositivos.filter((d) => d.edificio_id === edificioId); },
+  pontosDo(dispId, soMonitorados = true) {
+    return this.estado.pontos.filter((p) => p.dispositivo_id === dispId && (!soMonitorados || p.monitorar));
+  },
+  salaoDoDispositivo(d) { return this.edificio(d.edificio_id)?.salao_id; },
+  pode(papel) {
+    const n = { visualizador: 0, operador: 1, admin: 2 };
+    return this.usuario && n[this.usuario.papel] >= n[papel];
+  },
+  /** Salão atual (selecionado) — garante um valor válido. */
+  salaoAtual() {
+    const s = this.estado.saloes;
+    if (!s.find((x) => x.id === this.salaoId)) this.salaoId = s[0]?.id ?? null;
+    return this.salaoId;
+  },
+  definirSalao(id) { this.salaoId = id ? Number(id) : null; armazenar('salaoId', this.salaoId); },
+};
+
+let rotaAtual = null;
+let ws = null;
+
+// ------------------------------------------------------------------ sessão
+async function iniciar() {
+  try {
+    store.usuario = await api('/me');
+    await entrarNoApp();
+  } catch {
+    mostrarLogin();
+  }
+}
+
+function mostrarLogin() {
+  document.getElementById('app').hidden = true;
+  document.getElementById('login').hidden = false;
+  if (ws) { ws.onclose = null; ws.close(); ws = null; }
+}
+
+document.getElementById('form-login').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  try {
+    store.usuario = await api('/login', { metodo: 'POST', corpo: { login: f.get('login'), senha: f.get('senha') } });
+    document.getElementById('login-erro').textContent = '';
+    e.target.reset();
+    await entrarNoApp();
+  } catch (err) {
+    document.getElementById('login-erro').textContent = err.message;
+  }
+});
+
+document.getElementById('btn-sair').addEventListener('click', async () => {
+  await api('/logout', { metodo: 'POST' }).catch(() => {});
+  store.usuario = null;
+  mostrarLogin();
+});
+
+document.getElementById('btn-senha').addEventListener('click', () => {
+  const c = abrirModal(`
+    <form>
+      <div class="modal-cab"><h2>Alterar minha senha</h2><button type="button" class="btn fantasma" data-fechar>✕</button></div>
+      <div class="modal-corpo">
+        <label>Nova senha <input type="password" name="senha" minlength="6" required autocomplete="new-password"></label>
+        <label>Repita a nova senha <input type="password" name="senha2" minlength="6" required autocomplete="new-password"></label>
+      </div>
+      <div class="modal-rod"><button type="button" class="btn" data-fechar>Cancelar</button><button class="btn primario">Salvar</button></div>
+    </form>`, { estreito: true });
+  c.querySelector('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    if (f.get('senha') !== f.get('senha2')) return toast('As senhas não conferem', 'erro');
+    try {
+      await api('/minha-senha', { metodo: 'POST', corpo: { senha: f.get('senha') } });
+      fecharModal();
+      toast('Senha alterada', 'ok');
+    } catch (err) { toast(err.message, 'erro'); }
+  });
+});
+
+const btnSom = document.getElementById('btn-som');
+function atualizarBotaoSom() {
+  btnSom.textContent = store.som ? '🔔' : '🔕';
+  btnSom.title = store.som ? 'Alerta sonoro ligado' : 'Alerta sonoro desligado';
+}
+btnSom.addEventListener('click', () => { store.som = !store.som; armazenar('som', store.som); atualizarBotaoSom(); if (store.som) bip(); });
+
+window.addEventListener('sessao-expirada', () => { if (store.usuario) { store.usuario = null; mostrarLogin(); } });
+
+async function entrarNoApp() {
+  document.getElementById('login').hidden = true;
+  document.getElementById('app').hidden = false;
+  document.getElementById('usuario').textContent = `${store.usuario.nome} · ${store.usuario.papel}`;
+  document.querySelectorAll('[data-papel]').forEach((el) => { el.hidden = !store.pode(el.dataset.papel); });
+  atualizarBotaoSom();
+  await recarregarEstado();
+  conectarTempoReal();
+  navegar();
+}
+
+export async function recarregarEstado() {
+  store.estado = await api('/estado');
+  store.salaoAtual();
+  atualizarAlarmes();
+}
+
+// ------------------------------------------------------------------ tempo real
+function conectarTempoReal() {
+  if (ws) return;
+  const indicador = document.getElementById('conexao');
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  ws.onopen = () => { indicador.classList.add('on'); recarregarEstado().then(() => rotaAtual?.atualizar?.('tudo')); };
+  ws.onclose = () => {
+    indicador.classList.remove('on');
+    ws = null;
+    if (store.usuario) setTimeout(conectarTempoReal, 3000);
+  };
+  ws.onmessage = (ev) => {
+    const { tipo, dados } = JSON.parse(ev.data);
+    tratarMensagem(tipo, dados);
+  };
+}
+
+let recarga = null;
+function recarregarDepois(motivo) {
+  clearTimeout(recarga);
+  recarga = setTimeout(async () => {
+    await recarregarEstado();
+    rotaAtual?.atualizar?.(motivo);
+  }, 300);
+}
+
+function tratarMensagem(tipo, dados) {
+  if (tipo === 'pontos') {
+    let novosAlarmes = 0;
+    for (const m of dados) {
+      const p = store.estado.pontos.find((x) => x.id === m.id);
+      if (!p) continue;
+      if (m.em_alarme && !p.em_alarme) {
+        novosAlarmes++;
+        const d = store.dispositivo(p.dispositivo_id);
+        toast(`ALARME: ${d?.nome ?? ''} · ${p.nome || p.tipo_io + p.numero}`, 'alarme', 8000);
+      }
+      Object.assign(p, { valor: m.valor, em_alarme: m.em_alarme, atualizado_em: new Date().toISOString() });
+    }
+    if (novosAlarmes && store.som) bip();
+    atualizarAlarmes();
+    rotaAtual?.atualizar?.('pontos');
+  } else if (tipo === 'dispositivo') {
+    const d = store.dispositivo(dados.id);
+    if (d) {
+      if (d.online && !dados.online) toast(`${d.nome}: sem comunicação`, 'erro');
+      Object.assign(d, dados, dados.online ? { ultimo_contato: new Date().toISOString() } : {});
+    }
+    rotaAtual?.atualizar?.('pontos');
+  } else if (tipo === 'posicao') {
+    const lista = dados.tipo === 'dispositivo' ? store.estado.dispositivos : store.estado.pontos;
+    const item = lista.find((x) => x.id === dados.id);
+    if (item) Object.assign(item, { mapa_x: dados.mapa_x, mapa_y: dados.mapa_y });
+    rotaAtual?.atualizar?.('posicao');
+  } else if (tipo === 'eventos') {
+    recarregarDepois('eventos');
+  } else if (tipo === 'config') {
+    recarregarDepois('config');
+  }
+}
+
+/** Faixa de alarmes no topo + contador do menu. */
+export function atualizarAlarmes() {
+  const ativos = store.estado.pontos.filter((p) => p.monitorar && p.em_alarme && store.dispositivo(p.dispositivo_id)?.online);
+  const pend = store.estado.alarmes_pendentes;
+  const cont = document.getElementById('nav-alarmes');
+  cont.hidden = !pend;
+  cont.textContent = pend;
+  const faixa = document.getElementById('faixa-alarme');
+  faixa.hidden = !ativos.length;
+  if (ativos.length) {
+    const nomes = ativos.slice(0, 3).map((p) => `${store.dispositivo(p.dispositivo_id)?.nome} · ${p.nome || p.tipo_io + p.numero}`);
+    faixa.innerHTML = `<strong>⚠ ${ativos.length} alarme(s) ativo(s)</strong><span>${esc(nomes.join(' | '))}${ativos.length > 3 ? ' …' : ''}</span>
+      <a class="btn pequeno" href="#/mapa">Ver no mapa</a>`;
+  }
+}
+
+// ------------------------------------------------------------------ rotas
+function navegar() {
+  if (!store.usuario) return;
+  let nome = location.hash.replace(/^#\//, '').split('/')[0] || 'painel';
+  if (!ROTAS[nome] || (nome === 'config' && !store.pode('admin'))) nome = 'painel';
+  rotaAtual?.sair?.();
+  rotaAtual = ROTAS[nome];
+  document.querySelectorAll('.lateral nav a').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === nome));
+  document.getElementById('titulo').textContent = rotaAtual.titulo;
+  const el = document.getElementById('conteudo');
+  el.innerHTML = '';
+  rotaAtual.render(el);
+}
+window.addEventListener('hashchange', navegar);
+
+/** Seletor de salão reutilizado pelas telas. */
+export function seletorSalao(onChange, { todos = false } = {}) {
+  const sel = document.createElement('select');
+  sel.innerHTML = (todos ? '<option value="">Todos os salões</option>' : '') +
+    store.estado.saloes.map((s) => `<option value="${s.id}">${esc(s.nome)}</option>`).join('');
+  sel.value = store.salaoAtual() ?? '';
+  sel.addEventListener('change', () => { store.definirSalao(sel.value); onChange(); });
+  return sel;
+}
+
+// Atualiza textos relativos ("há 5s") periodicamente
+setInterval(() => rotaAtual?.atualizar?.('relogio'), 15000);
+
+iniciar();
