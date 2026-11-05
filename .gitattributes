@@ -1,0 +1,6 @@
+# Scripts do Windows precisam de CRLF; scripts do Linux/Raspberry, de LF
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+tools/portatil/windows/* text eol=crlf
+*.sh text eol=lf
+tools/portatil/linux/** text eol=lf
