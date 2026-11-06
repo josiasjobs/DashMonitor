@@ -91,6 +91,11 @@ CREATE TABLE IF NOT EXISTS eventos (
 
 -- migração para bancos criados antes da coluna "expansoes"
 ALTER TABLE dispositivos ADD COLUMN IF NOT EXISTS expansoes INTEGER NOT NULL DEFAULT 0 CHECK (expansoes BETWEEN 0 AND 4);
+-- posição do ponto nos cards laterais da "Tela do mapa": 0–3 = esquerda (de cima para baixo), 4–7 = direita.
+-- No máximo um ponto por posição em cada salão (garantido pela API, pois o salão vem do edifício do CLP).
+ALTER TABLE pontos ADD COLUMN IF NOT EXISTS card_posicao SMALLINT CHECK (card_posicao BETWEEN 0 AND 7);
+-- ponto crítico: em alarme, mostra banner e moldura vermelha piscando no mapa (só faz sentido com condição de alarme)
+ALTER TABLE pontos ADD COLUMN IF NOT EXISTS critico BOOLEAN NOT NULL DEFAULT FALSE;
 
 CREATE INDEX IF NOT EXISTS idx_eventos_criado_em ON eventos (criado_em DESC);
 CREATE INDEX IF NOT EXISTS idx_eventos_ponto ON eventos (ponto_id, criado_em DESC);

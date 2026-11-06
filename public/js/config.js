@@ -238,15 +238,17 @@ async function formDispositivo(id) {
     <div class="barra"><button type="button" class="btn" data-testar>Testar conexão</button><span id="teste" class="pequeno"></span></div>
     <div>
       <h3 style="margin-bottom:4px">Entradas e saídas</h3>
-      <p class="mudo pequeno" style="margin:0 0 8px">Marque quais I/O serão monitorados. Somente os marcados terão status gravado no PostgreSQL, aparecerão no painel/mapa e gerarão eventos.</p>
+      <p class="mudo pequeno" style="margin:0 0 8px">Marque quais I/O serão monitorados. Somente os marcados terão status gravado no PostgreSQL, aparecerão no painel/mapa e gerarão eventos.
+        <b>Card</b>: mostra o status em um card lateral da Tela do mapa (até 8 por salão; o lado é escolhido automaticamente e pode ser trocado na própria tela).</p>
       <div class="tabela-wrap"><table class="io-tabela">
-        <thead><tr><th title="Monitorar">Mon.</th><th>I/O</th><th>Nome / função</th><th>Categoria</th><th title="Inverter lógica (contato NF)">Inv.</th><th>Alarme</th><th>Texto ligado</th><th>Texto desligado</th><th title="Permitir comando remoto">Cmd.</th></tr></thead>
+        <thead><tr><th title="Monitorar">Mon.</th><th>I/O</th><th>Nome / função</th><th>Categoria</th><th title="Inverter lógica (contato NF)">Inv.</th><th>Alarme</th><th title="Crítico: em alarme, mostra um banner e uma faixa vermelha piscando em volta do mapa">Crít.</th><th>Texto ligado</th><th>Texto desligado</th><th title="Permitir comando remoto">Cmd.</th><th title="Exibir o status em um card lateral da Tela do mapa (máx. 8 por salão: 4 à esquerda e 4 à direita)">Card</th></tr></thead>
         <tbody>${linhasIO(d.expansoes, d.pontos)}</tbody></table></div>
     </div>`,
   async (f) => {
     const pontos = lerLinhasIO(f);
     const corpo = {
-      nome: f.nome.value, edificio_id: Number(f.edificio_id.value), modelo: f.modelo.value, ip: f.ip.value.trim(),
+      // as linhas de I/O também têm campos "nome": f.nome seria uma lista, então busca o do cabeçalho
+      nome: f.querySelector('.grade-form [name=nome]').value, edificio_id: Number(f.edificio_id.value), modelo: f.modelo.value, ip: f.ip.value.trim(),
       porta: Number(f.porta.value), unit_id: Number(f.unit_id.value), intervalo_ms: Number(f.intervalo_ms.value),
       expansoes: Number(f.expansoes.value), ativo: f.ativo.value === '1', pontos,
     };
@@ -262,7 +264,15 @@ async function formDispositivo(id) {
   // Interações da tabela de I/O
   c.querySelector('tbody').addEventListener('change', (e) => {
     const tr = e.target.closest('tr');
-    if (e.target.name === 'monitorar') tr.classList.toggle('desativado', !e.target.checked);
+    if (e.target.name === 'monitorar') {
+      tr.classList.toggle('desativado', !e.target.checked);
+      if (!e.target.checked) tr.querySelector('[name=card]').checked = false; // card só para pontos monitorados
+    }
+    if (e.target.name === 'alarme_quando') habilitarCritico(tr);
+    if (e.target.name === 'card' && e.target.checked) {
+      tr.querySelector('[name=monitorar]').checked = true;
+      tr.classList.remove('desativado');
+    }
     if (e.target.name === 'categoria') {
       const lig = tr.querySelector('[name=texto_ligado]');
       const des = tr.querySelector('[name=texto_desligado]');
@@ -273,6 +283,7 @@ async function formDispositivo(id) {
       }
       if (e.target.value === 'alarme' && tr.querySelector('[name=alarme_quando]').value === 'nunca') {
         tr.querySelector('[name=alarme_quando]').value = 'ligado';
+        habilitarCritico(tr);
       }
       const nome = tr.querySelector('[name=nome]');
       if (!nome.value) nome.placeholder = NOMES_CATEGORIA[e.target.value];
@@ -311,7 +322,10 @@ function linhasIO(expansoes, pontos) {
   const lista = [...Array.from({ length: nI }, (_, i) => ['I', i + 1]), ...Array.from({ length: nQ }, (_, i) => ['Q', i + 1])];
   return lista.map(([t, n]) => {
     const p = pontos.find((x) => x.tipo_io === t && x.numero === n) || { categoria: 'generico', alarme_quando: 'nunca', texto_ligado: 'Ligado', texto_desligado: 'Desligado' };
-    return `<tr data-io="${t}${n}" class="${p.monitorar ? '' : 'desativado'}">
+    // `card` vem da própria tabela (ao refazê-la); `card_posicao` vem do servidor
+    const temPosicao = p.card_posicao !== null && p.card_posicao !== undefined;
+    const card = p.card ?? temPosicao;
+    return `<tr data-io="${t}${n}" data-card-posicao="${temPosicao ? p.card_posicao : ''}" class="${p.monitorar ? '' : 'desativado'}">
       <td><input type="checkbox" name="monitorar" ${p.monitorar ? 'checked' : ''} title="Monitorar"></td>
       <td class="end" title="${(t === 'I' ? n > 8 : n > 4) ? 'Módulo de expansão DM8' : 'CPU LOGO!'}">${t}${n}${(t === 'I' ? n > 8 : n > 4) ? '<sup class="mudo">DM8</sup>' : ''} <span class="leitura" data-leitura></span></td>
       <td><input name="nome" value="${esc(p.nome || '')}" placeholder="${t === 'I' ? 'Ex.: Sensor presença portão' : 'Ex.: Sirene'}"></td>
@@ -321,11 +335,23 @@ function linhasIO(expansoes, pontos) {
         <option value="nunca" ${p.alarme_quando === 'nunca' ? 'selected' : ''}>Nunca</option>
         <option value="ligado" ${p.alarme_quando === 'ligado' ? 'selected' : ''}>Quando ligado</option>
         <option value="desligado" ${p.alarme_quando === 'desligado' ? 'selected' : ''}>Quando desligado</option></select></td>
+      <td style="text-align:center"><input type="checkbox" name="critico" ${p.critico && p.alarme_quando !== 'nunca' ? 'checked' : ''}
+        ${p.alarme_quando === 'nunca' ? 'disabled' : ''} title="Crítico: em alarme, mostra banner e faixa vermelha piscando no mapa (exige condição de alarme)"></td>
       <td><input name="texto_ligado" value="${esc(p.texto_ligado)}" style="min-width:90px"></td>
       <td><input name="texto_desligado" value="${esc(p.texto_desligado)}" style="min-width:90px"></td>
       <td style="text-align:center">${t === 'Q' ? `<input type="checkbox" name="permite_comando" ${p.permite_comando ? 'checked' : ''} title="Permitir ligar/desligar pela dashboard">` : '<span class="mudo">—</span>'}</td>
+      <td style="text-align:center;white-space:nowrap"><input type="checkbox" name="card" ${card ? 'checked' : ''} title="Exibir em um card lateral da Tela do mapa">${
+        temPosicao ? ` <span class="mudo pequeno mono" title="Posição atual na Tela do mapa">${p.card_posicao < 4 ? 'E' : 'D'}${(p.card_posicao % 4) + 1}</span>` : ''}</td>
     </tr>`;
   }).join('');
+}
+
+/** "Crítico" só vale para pontos com condição de alarme. */
+function habilitarCritico(tr) {
+  const semAlarme = tr.querySelector('[name=alarme_quando]').value === 'nunca';
+  const c = tr.querySelector('[name=critico]');
+  c.disabled = semAlarme;
+  if (semAlarme) c.checked = false;
 }
 
 function lerLinhasIO(raizForm) {
@@ -334,9 +360,11 @@ function lerLinhasIO(raizForm) {
     return {
       tipo_io: tr.dataset.io[0], numero: Number(tr.dataset.io.slice(1)),
       monitorar: v('monitorar').checked, nome: v('nome').value, categoria: v('categoria').value,
-      inverter: v('inverter').checked, alarme_quando: v('alarme_quando').value,
+      inverter: v('inverter').checked, alarme_quando: v('alarme_quando').value, critico: v('critico').checked,
       texto_ligado: v('texto_ligado').value, texto_desligado: v('texto_desligado').value,
       permite_comando: v('permite_comando')?.checked || false,
+      card: v('card').checked,
+      card_posicao: v('card').checked && tr.dataset.cardPosicao !== '' ? Number(tr.dataset.cardPosicao) : null,
     };
   });
 }

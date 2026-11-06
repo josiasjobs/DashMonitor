@@ -1,25 +1,19 @@
 // Tela "Mapa": imagem de satélite / planta do salão com marcadores animados dos CLPs e sensores.
-// No modo de edição (admin) é possível carregar a imagem e posicionar cada item manualmente.
+// No modo de edição (admin) é possível carregar a imagem (com recorte) e posicionar cada item manualmente.
+// A visualização (só CLPs; clique mostra os pontos do CLP) fica em mapa-vista.js, compartilhada com a tela-mapa.
 import { store, seletorSalao } from './app.js';
-import { api, esc, toast, icone, ICONES, statusPonto, textoStatus, NOMES_CATEGORIA, relativo, armazenado, armazenar } from './util.js';
-import { comandar } from './painel.js';
+import { api, esc, toast, icone, ICONES, armazenado, armazenar } from './util.js';
+import { recortarImagem } from './recorte.js';
+import { criarVista } from './mapa-vista.js';
 
 let raiz;
 let editando = false;
 let selecionado = null; // item da paleta aguardando posicionamento: { tipo, id }
-let popup = null;       // { tipo, id }
 let arrasto = null;
 let zoom = armazenado('mapaZoom', 1);
 let etiquetas = armazenado('mapaEtiquetas', true);
 
 const chave = (tipo, id) => `${tipo}:${id}`;
-
-function itensDoSalao() {
-  const salaoId = store.salaoAtual();
-  const disps = store.edificiosDo(salaoId).flatMap((e) => store.dispositivosDo(e.id));
-  const pontos = disps.flatMap((d) => store.pontosDo(d.id));
-  return { disps, pontos };
-}
 
 function render(el) {
   raiz = el;
@@ -51,7 +45,9 @@ function render(el) {
       <span><i style="background:var(--alarme)"></i>Alarme</span>
       <span><i style="background:var(--offline);border:1px dashed #fff"></i>Sem comunicação</span>
       <span><i style="background:#1d4ed8;border-radius:3px"></i>CLP LOGO!</span>
+      ${editando ? '' : '<span class="mudo">Clique em um CLP para ver seus pontos no mapa</span>'}
     </div>
+    <div class="banner-critico" id="banner-critico" role="alert" hidden></div>
     <div class="mapa-layout ${editando ? '' : 'sem-lateral'}">
       <div class="mapa-quadro" id="quadro">
         ${salao?.imagem_mapa
@@ -66,7 +62,7 @@ function render(el) {
         <div class="paleta" id="paleta"></div></aside>` : ''}
     </div>`;
 
-  el.querySelector('#sel-salao').append(seletorSalao(() => { popup = null; selecionado = null; render(raiz); }));
+  el.querySelector('#sel-salao').append(seletorSalao(() => { vista.limpar(); selecionado = null; render(raiz); }));
   el.onclick = aoClicar;
   el.querySelector('#arquivo-mapa')?.addEventListener('change', enviarImagem);
   const palco = el.querySelector('#palco');
@@ -78,70 +74,18 @@ function render(el) {
   desenharPaleta();
 }
 
-// ------------------------------------------------------------------ marcadores
-function statusDispositivo(d) {
-  if (!d.ativo || !d.online) return 'of';
-  return store.pontosDo(d.id).some((p) => p.em_alarme) ? 'al' : 'ok';
-}
+// ------------------------------------------------------------------ marcadores (mapa-vista.js)
+const vista = criarVista({
+  obterPalco: () => raiz?.querySelector('#palco'),
+  salaoId: () => store.salaoAtual(),
+  editando: () => editando,
+  obterBanner: () => raiz?.querySelector('#banner-critico'),
+  obterMoldura: () => raiz?.querySelector('#quadro'),
+});
 
 function desenharMarcadores() {
-  const cont = raiz?.querySelector('#marcadores');
-  if (!cont || arrasto) return;
-  const { disps, pontos } = itensDoSalao();
-  const html = [];
-  for (const d of disps) {
-    if (d.mapa_x === null) continue;
-    html.push(`<div class="marcador clp ${statusDispositivo(d)}" data-tipo="dispositivo" data-id="${d.id}" style="left:${d.mapa_x}%;top:${d.mapa_y}%">
-      <div class="bola">${ICONES.dispositivo}</div><div class="etiqueta">${esc(d.nome)}</div></div>`);
-  }
-  for (const p of pontos) {
-    if (p.mapa_x === null) continue;
-    const d = store.dispositivo(p.dispositivo_id);
-    html.push(`<div class="marcador ${statusPonto(p, d)} cat-${p.categoria}" data-tipo="ponto" data-id="${p.id}" style="left:${p.mapa_x}%;top:${p.mapa_y}%"
-      title="${esc(`${p.nome || p.tipo_io + p.numero} — ${textoStatus(p, d)}`)}">
-      <div class="bola">${icone(p.categoria)}</div><div class="etiqueta">${esc(p.nome || `${d.nome} ${p.tipo_io}${p.numero}`)}</div></div>`);
-  }
-  cont.innerHTML = html.join('');
-  desenharPopup();
-}
-
-function desenharPopup() {
-  const el = raiz?.querySelector('#popup');
-  if (!el) return;
-  if (!popup || editando) { el.innerHTML = ''; return; }
-  const podeCmd = store.pode('operador');
-  let corpo = '';
-  let x;
-  let y;
-  if (popup.tipo === 'dispositivo') {
-    const d = store.dispositivo(popup.id);
-    if (!d || d.mapa_x === null) { popup = null; el.innerHTML = ''; return; }
-    x = d.mapa_x; y = d.mapa_y;
-    const pts = store.pontosDo(d.id);
-    corpo = `<h3>${esc(d.nome)}</h3><div class="mudo pequeno mono">${esc(d.ip)}:${d.porta} · ${esc(store.edificio(d.edificio_id)?.nome || '')}</div>
-      <div class="linhas">
-        <div>${d.online ? '<span class="badge on">Online</span>' : '<span class="badge off">Offline</span>'}
-          <span class="mudo pequeno">${d.online ? `contato ${relativo(d.ultimo_contato)}` : esc(d.ultimo_erro || '')}</span></div>
-        ${pts.map((p) => `<div class="io ${statusPonto(p, d) === 'al' ? 'alarme' : ''}" style="padding:2px 0">
-          <span class="end">${p.tipo_io}${p.numero}</span><span class="led ${{ on: 'on', al: 'al', off: '' }[statusPonto(p, d)] ?? 'nd'}"></span>
-          <span class="nome">${esc(p.nome || '')}</span><span class="st">${esc(textoStatus(p, d))}</span></div>`).join('')}
-      </div>`;
-  } else {
-    const p = store.estado.pontos.find((i) => i.id === popup.id);
-    if (!p || p.mapa_x === null) { popup = null; el.innerHTML = ''; return; }
-    const d = store.dispositivo(p.dispositivo_id);
-    x = p.mapa_x; y = p.mapa_y;
-    corpo = `<h3>${esc(p.nome || `${p.tipo_io}${p.numero}`)}</h3>
-      <div class="mudo pequeno">${esc(NOMES_CATEGORIA[p.categoria] || '')} · ${esc(d.nome)} ${p.tipo_io}${p.numero}</div>
-      <div class="linhas"><div><strong style="color:${statusPonto(p, d) === 'al' ? 'var(--alarme)' : 'inherit'}">${esc(textoStatus(p, d))}</strong></div>
-        <div class="mudo pequeno">Atualizado ${relativo(p.atualizado_em)}</div></div>
-      ${p.tipo_io === 'Q' && p.permite_comando && podeCmd && d.online ? `<div class="acoes">
-        <button class="btn pequeno" data-cmd="${p.id}" data-valor="1">${esc(p.texto_ligado)}</button>
-        <button class="btn pequeno" data-cmd="${p.id}" data-valor="0">${esc(p.texto_desligado)}</button></div>` : ''}`;
-  }
-  el.innerHTML = `<div class="popup" style="left:${x}%;top:${y}%">${corpo}
-    <div class="acoes" style="margin-top:8px"><a class="btn pequeno" href="#/eventos">Histórico</a>
-    <button class="btn pequeno fantasma" data-acao="fechar-popup">Fechar</button></div></div>`;
+  if (arrasto) return; // não redesenha no meio de um arrasto
+  vista.desenhar();
 }
 
 // ------------------------------------------------------------------ paleta (modo edição)
@@ -172,13 +116,14 @@ function itemPaleta(tipo, id, nome, sub, svg, posicionado, ehDisp) {
 // ------------------------------------------------------------------ interações
 async function aoClicar(e) {
   const acao = e.target.closest('[data-acao]')?.dataset.acao;
-  if (acao === 'editar') { editando = !editando; selecionado = null; popup = null; return render(raiz); }
+  if (acao === 'editar') { editando = !editando; selecionado = null; vista.limpar(); return render(raiz); }
   if (acao === 'zoom+' || acao === 'zoom-') {
     zoom = Math.min(4, Math.max(0.5, +(zoom + (acao === 'zoom+' ? 0.25 : -0.25)).toFixed(2)));
     armazenar('mapaZoom', zoom);
     const palco = raiz.querySelector('#palco');
     if (palco) palco.style.width = `${zoom * 100}%`;
     raiz.querySelector('#zoom-valor').textContent = `${Math.round(zoom * 100)}%`;
+    vista.desenharPopup();
     return;
   }
   if (acao === 'etiquetas') {
@@ -188,11 +133,6 @@ async function aoClicar(e) {
     e.target.classList.toggle('ativo', etiquetas);
     return;
   }
-  if (acao === 'fechar-popup') { popup = null; return desenharPopup(); }
-
-  const cmd = e.target.closest('[data-cmd]');
-  if (cmd) return comandar(Number(cmd.dataset.cmd), cmd.dataset.valor === '1');
-
   const rem = e.target.closest('[data-remover]');
   if (rem) {
     const [tipo, id] = rem.dataset.remover.split(':');
@@ -227,13 +167,7 @@ function clicarNoPalco(ev) {
     salvarPosicao(alvo.tipo, alvo.id, x, y);
     return;
   }
-  if (!editando && marcador) {
-    popup = { tipo: marcador.dataset.tipo, id: Number(marcador.dataset.id) };
-    desenharPopup();
-  } else if (!editando && !ev.target.closest('.popup')) {
-    popup = null;
-    desenharPopup();
-  }
+  vista.clicar(ev); // fora da edição: abrir CLP/ponto, fechar, comandar
 }
 
 function iniciarArrasto(ev) {
@@ -283,7 +217,10 @@ async function salvarPosicao(tipo, id, x, y) {
 }
 
 async function enviarImagem(ev) {
-  const arquivo = ev.target.files[0];
+  const escolhido = ev.target.files[0];
+  ev.target.value = ''; // permite escolher o mesmo arquivo de novo depois de cancelar
+  if (!escolhido) return;
+  const arquivo = await recortarImagem(escolhido);
   if (!arquivo) return;
   const fd = new FormData();
   fd.append('imagem', arquivo);
@@ -305,5 +242,5 @@ export default {
     desenharMarcadores();
     if (motivo === 'posicao') desenharPaleta();
   },
-  sair() { selecionado = null; popup = null; arrasto = null; },
+  sair() { selecionado = null; vista.limpar(); arrasto = null; },
 };

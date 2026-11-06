@@ -19,6 +19,7 @@ class ErroValidacao extends Error {
 }
 const exigir = (cond, msg) => { if (!cond) throw new ErroValidacao(msg); };
 const texto = (v) => (v === undefined || v === null ? null : String(v).trim() || null);
+const TOTAL_CARDS = 8; // 4 à esquerda + 4 à direita na "Tela do mapa"
 const posicao = (v) => (v === null || v === undefined || v === '' ? null : Math.min(100, Math.max(0, Number(v))));
 
 module.exports = function criarApi({ modbus, notificar }) {
@@ -115,11 +116,16 @@ module.exports = function criarApi({ modbus, notificar }) {
   r.put('/edificios/:id', admin, async (req, res) => {
     const nome = texto(req.body.nome);
     exigir(nome && req.body.salao_id, 'Informe o salão e o nome do edifício');
-    const { rows } = await db.query(
-      'UPDATE edificios SET salao_id = $2, nome = $3, tipo = $4, descricao = $5 WHERE id = $1 RETURNING *',
-      [req.params.id, req.body.salao_id, nome, texto(req.body.tipo) || 'outro', texto(req.body.descricao)]
-    );
-    exigir(rows[0], 'Edifício não encontrado');
+    const rows = await db.transacao(async (cx) => {
+      const r2 = await cx.query(
+        'UPDATE edificios SET salao_id = $2, nome = $3, tipo = $4, descricao = $5 WHERE id = $1 RETURNING *',
+        [req.params.id, req.body.salao_id, nome, texto(req.body.tipo) || 'outro', texto(req.body.descricao)]
+      );
+      exigir(r2.rows[0], 'Edifício não encontrado');
+      // se o edifício mudou de salão, os cards dos pontos dele podem colidir com os do salão de destino
+      await acomodarCards(cx, r2.rows[0].salao_id);
+      return r2.rows;
+    });
     res.json(rows[0]);
     notificar('config', {});
   });
@@ -150,6 +156,33 @@ module.exports = function criarApi({ modbus, notificar }) {
       modelo: texto(b.modelo) || 'LOGO! 12/24RCE (6ED1052-1MD08-0BA2)', ativo: b.ativo !== false };
   }
 
+  /**
+   * Garante no máximo um ponto por posição de card no salão e dá posição aos pontos em `novos`
+   * (marcados como card, ainda sem posição): esquerda 1–4 primeiro, depois direita 1–4.
+   */
+  async function acomodarCards(cx, salaoId, novos = []) {
+    await cx.query('SELECT id FROM saloes WHERE id = $1 FOR UPDATE', [salaoId]); // serializa alterações no salão
+    const { rows } = await cx.query(
+      `SELECT p.id, p.card_posicao FROM pontos p JOIN dispositivos d ON d.id = p.dispositivo_id
+       JOIN edificios e ON e.id = d.edificio_id
+       WHERE e.salao_id = $1 AND p.card_posicao IS NOT NULL ORDER BY p.card_posicao, p.id`, [salaoId]);
+    const usadas = new Set();
+    const pendentes = [];
+    for (const p of rows) {
+      if (usadas.has(p.card_posicao)) pendentes.push(p.id);
+      else usadas.add(p.card_posicao);
+    }
+    pendentes.push(...novos);
+    for (const id of pendentes) {
+      let livre = 0;
+      while (usadas.has(livre)) livre++;
+      exigir(livre < TOTAL_CARDS, `Este salão já tem ${TOTAL_CARDS} cards na Tela do mapa (4 de cada lado). `
+        + 'Desmarque "Card" em outro ponto antes de marcar este.');
+      usadas.add(livre);
+      await cx.query('UPDATE pontos SET card_posicao = $2 WHERE id = $1', [id, livre]);
+    }
+  }
+
   async function salvarPontos(cx, dispositivoId, expansoes, pontos = []) {
     const qtd = LOGO.quantidades(expansoes);
     // remove I/O que deixaram de existir (ex.: módulo de expansão retirado)
@@ -160,27 +193,36 @@ module.exports = function criarApi({ modbus, notificar }) {
     const lista = [];
     for (let n = 1; n <= qtd.entradas; n++) lista.push(['I', n]);
     for (let n = 1; n <= qtd.saidas; n++) lista.push(['Q', n]);
+    const novos = []; // pontos marcados como card que ainda não têm posição
     for (const [tipo, numero] of lista) {
       const p = pontos.find((x) => x.tipo_io === tipo && Number(x.numero) === numero) || {};
       const categoria = CATEGORIAS.includes(p.categoria) ? p.categoria : 'generico';
       const alarme = ['nunca', 'ligado', 'desligado'].includes(p.alarme_quando) ? p.alarme_quando : 'nunca';
-      await cx.query(
+      const { rows } = await cx.query(
         `INSERT INTO pontos (dispositivo_id, tipo_io, numero, nome, categoria, monitorar, inverter, alarme_quando,
-                             permite_comando, texto_ligado, texto_desligado)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+                             permite_comando, texto_ligado, texto_desligado, critico)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$13)
          ON CONFLICT (dispositivo_id, tipo_io, numero) DO UPDATE SET
            nome = EXCLUDED.nome, categoria = EXCLUDED.categoria, monitorar = EXCLUDED.monitorar,
            inverter = EXCLUDED.inverter, alarme_quando = EXCLUDED.alarme_quando,
            permite_comando = EXCLUDED.permite_comando, texto_ligado = EXCLUDED.texto_ligado,
-           texto_desligado = EXCLUDED.texto_desligado,
+           texto_desligado = EXCLUDED.texto_desligado, critico = EXCLUDED.critico,
+           -- card só para pontos monitorados e marcados; a posição existente é mantida
+           card_posicao = CASE WHEN $12 AND EXCLUDED.monitorar THEN pontos.card_posicao ELSE NULL END,
            -- se a lógica mudou, o status é recalculado na próxima leitura
            valor = CASE WHEN pontos.inverter <> EXCLUDED.inverter OR NOT EXCLUDED.monitorar THEN NULL ELSE pontos.valor END,
            em_alarme = CASE WHEN pontos.alarme_quando <> EXCLUDED.alarme_quando OR pontos.inverter <> EXCLUDED.inverter
-                              OR NOT EXCLUDED.monitorar THEN FALSE ELSE pontos.em_alarme END`,
+                              OR NOT EXCLUDED.monitorar THEN FALSE ELSE pontos.em_alarme END
+         RETURNING id, card_posicao`,
         [dispositivoId, tipo, numero, texto(p.nome), categoria, !!p.monitorar, !!p.inverter, alarme,
-          tipo === 'Q' && !!p.permite_comando, texto(p.texto_ligado) || 'Ligado', texto(p.texto_desligado) || 'Desligado']
+          tipo === 'Q' && !!p.permite_comando, texto(p.texto_ligado) || 'Ligado', texto(p.texto_desligado) || 'Desligado',
+          !!p.card, alarme !== 'nunca' && !!p.critico]
       );
+      if (p.card && p.monitorar && rows[0].card_posicao === null) novos.push(rows[0].id);
     }
+    const { rows: [s] } = await cx.query(
+      'SELECT e.salao_id FROM dispositivos d JOIN edificios e ON e.id = d.edificio_id WHERE d.id = $1', [dispositivoId]);
+    await acomodarCards(cx, s.salao_id, novos);
   }
 
   r.get('/dispositivos/:id', async (req, res) => {
@@ -260,6 +302,30 @@ module.exports = function criarApi({ modbus, notificar }) {
     await db.query(`UPDATE ${tabela} SET mapa_x = $2, mapa_y = $3 WHERE id = $1`, [id, x, y]);
     res.json({ ok: true });
     notificar('posicao', { tipo, id: Number(id), mapa_x: x, mapa_y: y });
+  });
+
+  // ------------------------------------------------------------------ cards laterais da Tela do mapa
+  // Move um card para outra posição do salão; se a posição estiver ocupada, os dois trocam de lugar.
+  r.put('/cards/posicao', admin, async (req, res) => {
+    const pontoId = Number(req.body.ponto_id);
+    const destino = Number(req.body.posicao);
+    exigir(Number.isInteger(pontoId) && Number.isInteger(destino) && destino >= 0 && destino < TOTAL_CARDS, 'Requisição inválida');
+    const alterados = await db.transacao(async (cx) => {
+      const { rows: [p] } = await cx.query(
+        `SELECT p.id, p.card_posicao, e.salao_id FROM pontos p JOIN dispositivos d ON d.id = p.dispositivo_id
+         JOIN edificios e ON e.id = d.edificio_id WHERE p.id = $1`, [pontoId]);
+      exigir(p && p.card_posicao !== null, 'Este ponto não está nos cards');
+      await cx.query('SELECT id FROM saloes WHERE id = $1 FOR UPDATE', [p.salao_id]);
+      const { rows: [ocupante] } = await cx.query(
+        `SELECT p.id FROM pontos p JOIN dispositivos d ON d.id = p.dispositivo_id JOIN edificios e ON e.id = d.edificio_id
+         WHERE e.salao_id = $1 AND p.card_posicao = $2 AND p.id <> $3`, [p.salao_id, destino, pontoId]);
+      const mudancas = [{ id: pontoId, card_posicao: destino }];
+      if (ocupante) mudancas.push({ id: ocupante.id, card_posicao: p.card_posicao });
+      for (const m of mudancas) await cx.query('UPDATE pontos SET card_posicao = $2 WHERE id = $1', [m.id, m.card_posicao]);
+      return mudancas;
+    });
+    res.json({ ok: true, alterados });
+    notificar('cards', alterados);
   });
 
   // ------------------------------------------------------------------ comando de saídas

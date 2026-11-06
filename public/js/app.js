@@ -4,8 +4,9 @@ import painel from './painel.js';
 import mapa from './mapa.js';
 import eventos from './eventos.js';
 import configuracoes from './config.js';
+import telaMapa from './tela-mapa.js';
 
-const ROTAS = { painel, mapa, eventos, config: configuracoes };
+const ROTAS = { painel, mapa, eventos, config: configuracoes, 'tela-mapa': telaMapa };
 
 export const store = {
   usuario: null,
@@ -102,6 +103,11 @@ function atualizarBotaoSom() {
 }
 btnSom.addEventListener('click', () => { store.som = !store.som; armazenar('som', store.som); atualizarBotaoSom(); if (store.som) bip(); });
 
+// Abre a "Tela do mapa" (sem menus) do salão selecionado em uma nova janela/aba; a sessão é compartilhada
+document.getElementById('btn-tela-mapa').addEventListener('click', () => {
+  window.open(`${location.pathname}#/tela-mapa/${store.salaoAtual() ?? ''}`, '_blank');
+});
+
 window.addEventListener('sessao-expirada', () => { if (store.usuario) { store.usuario = null; mostrarLogin(); } });
 
 async function entrarNoApp() {
@@ -175,6 +181,12 @@ function tratarMensagem(tipo, dados) {
     const item = lista.find((x) => x.id === dados.id);
     if (item) Object.assign(item, { mapa_x: dados.mapa_x, mapa_y: dados.mapa_y });
     rotaAtual?.atualizar?.('posicao');
+  } else if (tipo === 'cards') {
+    for (const m of dados) {
+      const p = store.estado.pontos.find((x) => x.id === m.id);
+      if (p) p.card_posicao = m.card_posicao;
+    }
+    rotaAtual?.atualizar?.('cards');
   } else if (tipo === 'eventos') {
     recarregarDepois('eventos');
   } else if (tipo === 'config') {
@@ -205,6 +217,7 @@ function navegar() {
   if (!ROTAS[nome] || (nome === 'config' && !store.pode('admin'))) nome = 'painel';
   rotaAtual?.sair?.();
   rotaAtual = ROTAS[nome];
+  document.body.classList.toggle('modo-tela', nome === 'tela-mapa'); // esconde menu lateral e cabeçalho
   document.querySelectorAll('.lateral nav a').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === nome));
   document.getElementById('titulo').textContent = rotaAtual.titulo;
   const el = document.getElementById('conteudo');
