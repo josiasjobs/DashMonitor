@@ -24,6 +24,14 @@ function render(el) {
   const salao = store.salao(store.salaoAtual());
   const admin = store.pode('admin');
   if (!admin) editando = false;
+  // CLPs do salão ainda sem posição: só aparecem na paleta do modo de edição, então avisa fora dele
+  const naoPosicionados = store.edificiosDo(store.salaoAtual())
+    .flatMap((e) => store.dispositivosDo(e.id)).filter((d) => d.mapa_x === null).length;
+  const avisoPosicionar = admin && !editando && naoPosicionados
+    ? `<div class="aviso-salao">${naoPosicionados} CLP(s) deste salão ainda não estão no mapa.
+        ${salao?.imagem_mapa ? '<button class="btn pequeno" data-acao="editar">Posicionar agora</button>'
+          : 'Carregue uma imagem do terreno para posicioná-los.'}</div>`
+    : '';
 
   el.innerHTML = `
     <div class="barra">
@@ -47,6 +55,7 @@ function render(el) {
       <span><i style="background:#1d4ed8;border-radius:3px"></i>CLP LOGO!</span>
       ${editando ? '' : '<span class="mudo">Clique em um CLP para ver seus pontos no mapa</span>'}
     </div>
+    ${avisoPosicionar}
     <div class="banner-critico" id="banner-critico" role="alert" hidden></div>
     <div class="mapa-layout ${editando ? '' : 'sem-lateral'}">
       <div class="mapa-quadro" id="quadro">

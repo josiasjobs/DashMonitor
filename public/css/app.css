@@ -213,17 +213,20 @@ tr.pendente td { background: rgba(239, 68, 68, .08); }
 .marcador.of .bola { background: var(--offline); border-style: dashed; opacity: .8; }
 .marcador.nd .bola { background: #334155; }
 .marcador.clp.ok .bola { background: #1d4ed8; }
-/* animações específicas por categoria quando ligado */
-.marcador.on.cat-motor .bola svg, .marcador.on.cat-bomba .bola svg { animation: girar 1.4s linear infinite; }
-.marcador.on.cat-sirene .bola svg { animation: tremer .25s infinite; }
-.marcador.on.cat-iluminacao .bola { background: #eab308; box-shadow: 0 0 22px 6px rgba(234, 179, 8, .55); }
-.marcador.on.cat-presenca .bola::after { animation-duration: 1.1s; }
+/* animações do marcador quando ligado, conforme o "comportamento" da categoria */
+.marcador.on.comp-girar .bola svg { animation: girar 1.4s linear infinite; }
+.marcador.on.comp-tremer .bola svg { animation: tremer .25s infinite; }
+.marcador.on.comp-acender .bola { background: #eab308; box-shadow: 0 0 22px 6px rgba(234, 179, 8, .55); }
+.marcador.on.comp-pulsar .bola::after { animation-duration: 1.1s; }
 .marcador.arrastando { opacity: .8; z-index: 10; cursor: grabbing; }
 .mapa-palco.editando .marcador { cursor: grab; }
 
 .popup { position: absolute; z-index: 30; background: var(--painel); border: 1px solid var(--borda); border-radius: 10px;
   padding: 12px; min-width: 220px; max-width: 280px; box-shadow: var(--sombra); transform: translate(-50%, calc(-100% - 28px)); }
 .popup h3 { margin-bottom: 2px; }
+/* no balão os nomes dos pontos quebram linha em vez de cortar; com botão de comando o balão fica mais largo */
+.popup .io .nome { white-space: normal; overflow-wrap: anywhere; }
+.popup:has([data-cmd]) { max-width: 340px; }
 .popup .linhas { display: grid; gap: 4px; margin: 8px 0; font-size: 13px; }
 .popup .acoes { display: flex; gap: 6px; flex-wrap: wrap; }
 
@@ -324,7 +327,7 @@ body.modo-tela main { padding: 0; }
 .tm-card.st-off { --cor: var(--desligado); }
 .tm-card.st-of, .tm-card.st-nd { --cor: var(--offline); border-style: dashed; border-left-style: solid; opacity: .85; }
 .tm-card.st-al { --cor: var(--alarme); background: #2a1215; animation: piscar-fundo 1.2s infinite; }
-.tm-card.st-on.cat-iluminacao { --cor: #eab308; }
+.tm-card.st-on.comp-acender { --cor: #eab308; }
 .tm-card-topo { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tm-card-ic { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--cor); color: #fff; }
 .tm-card-ic svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -357,3 +360,41 @@ body.modo-tela main { padding: 0; }
   0%, 100% { box-shadow: 0 0 0 4px var(--alarme), 0 0 26px 6px rgba(239, 68, 68, .65); }
   50% { box-shadow: 0 0 0 4px rgba(239, 68, 68, .25), 0 0 0 0 rgba(239, 68, 68, 0); }
 }
+
+/* aviso de salão com monitoramento desativado (Painel) */
+.aviso-salao { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding: 10px 14px;
+  border: 1px solid #854d0e; background: #2a2110; color: #fde68a; border-radius: 10px; }
+.aviso-salao[hidden] { display: none; }
+
+/* botões dos comandos de rede (NI) no cartão do CLP e no balão do mapa */
+.comandos-rede { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; padding-top: 8px; border-top: 1px solid var(--borda); }
+.comandos-rede .grupo { display: inline-flex; align-items: center; gap: 4px; }
+.popup:has([data-cmd-rede]) { max-width: 340px; }
+
+/* Programação de horário do sensor (ícone de relógio na tabela de I/O e popup) */
+.nome-cel { display: flex; gap: 4px; align-items: center; }
+.nome-cel input { flex: 1; min-width: 130px; }
+.btn-relogio { flex: none; background: transparent; border: 1px solid var(--borda); color: var(--texto-3); border-radius: 6px;
+  padding: 4px; line-height: 0; cursor: pointer; }
+.btn-relogio svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
+.btn-relogio:hover { color: var(--texto); border-color: var(--texto-3); }
+.btn-relogio.ativo { color: var(--info); border-color: var(--info); background: rgba(56, 189, 248, .12); }
+.horario-resumo { margin-top: 3px; font-size: 11px; color: var(--info); }
+.horario-resumo:empty { display: none; }
+.horario-faixa { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 8px; background: var(--painel-2); }
+.horario-dias { display: flex; gap: 4px; flex-wrap: wrap; }
+.horario-dias button { width: 34px; height: 30px; border-radius: 6px; border: 1px solid var(--borda); background: transparent;
+  color: var(--texto-2); font-weight: 600; cursor: pointer; }
+.horario-dias button.sel { background: var(--primario); border-color: var(--primario); color: #fff; }
+.horario-horas { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.horario-horas input { width: auto; }
+
+/* Categorias dos sensores (aba Categorias e seletor de ícones) */
+.cat-ic { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--painel-2); border: 1px solid var(--borda); }
+.cat-ic svg, .icone-op svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.grade-icones { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px; max-height: 190px; overflow-y: auto;
+  padding: 8px; border: 1px solid var(--borda); border-radius: 8px; background: var(--painel-2); }
+.icone-op { height: 40px; display: grid; place-items: center; border-radius: 8px; border: 1px solid transparent; background: transparent;
+  color: var(--texto-2); cursor: pointer; }
+.icone-op:hover { color: var(--texto); border-color: var(--texto-3); }
+.icone-op.sel { background: var(--primario); border-color: var(--primario); color: #fff; }

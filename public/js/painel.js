@@ -22,6 +22,7 @@ function render(el) {
   }
   el.innerHTML = `
     <div class="barra"><span id="sel-salao"></span><span class="espaco"></span><span class="mudo pequeno" id="hora"></span></div>
+    <div class="aviso-salao" id="aviso-salao" hidden></div>
     <div class="kpis" id="kpis"></div>
     <div class="painel-grade">
       <div class="cartao" id="edificios"></div>
@@ -40,10 +41,10 @@ function desenhar() {
   const edificios = store.edificiosDo(salaoId);
   const disps = edificios.flatMap((e) => store.dispositivosDo(e.id));
   const pontos = disps.flatMap((d) => store.pontosDo(d.id));
-  const online = disps.filter((d) => d.ativo && d.online).length;
-  const ativos = disps.filter((d) => d.ativo).length;
+  const online = disps.filter((d) => d.monitorando && d.online).length;
+  const ativos = disps.filter((d) => d.monitorando).length;
   const emAlarme = pontos.filter((p) => p.em_alarme && store.dispositivo(p.dispositivo_id)?.online).length;
-  const ligados = pontos.filter((p) => p.valor && !p.em_alarme).length;
+  const ligados = pontos.filter((p) => statusPonto(p, store.dispositivo(p.dispositivo_id)) === 'on').length;
 
   raiz.querySelector('#kpis').innerHTML = `
     <div class="kpi"><div class="rot">CLPs online</div><div class="valor">${online}<span class="mudo" style="font-size:16px"> / ${ativos}</span></div></div>
@@ -52,6 +53,10 @@ function desenhar() {
     <div class="kpi"><div class="rot">Pontos monitorados</div><div class="valor">${pontos.length}<span class="mudo" style="font-size:16px"> · ${ligados} ligados</span></div></div>`;
 
   raiz.querySelector('#hora').textContent = `Atualizado ${new Date().toLocaleTimeString('pt-BR')}`;
+  const aviso = raiz.querySelector('#aviso-salao');
+  aviso.hidden = store.salao(salaoId)?.ativo !== false;
+  aviso.innerHTML = `<strong>Monitoramento deste salão desativado.</strong> A coleta dos CLPs está parada.
+    ${store.pode('admin') ? '<button class="btn pequeno" data-ativar-salao>Ativar monitoramento</button>' : ''}`;
 
   const cont = raiz.querySelector('#edificios');
   if (!edificios.length) {
@@ -70,19 +75,20 @@ function cartaoDispositivo(d) {
   const pontos = store.pontosDo(d.id);
   const alarme = d.online && pontos.some((p) => p.em_alarme);
   let badge;
-  if (!d.ativo) badge = '<span class="badge ina">Desativado</span>';
+  if (!d.monitorando) badge = '<span class="badge ina">Desativado</span>';
   else if (!d.online) badge = '<span class="badge off">Offline</span>';
   else if (alarme) badge = '<span class="badge al">Alarme</span>';
   else badge = '<span class="badge on">Online</span>';
 
-  return `<article class="disp ${!d.online || !d.ativo ? 'offline' : ''} ${alarme ? 'em-alarme' : ''}">
+  return `<article class="disp ${!d.online || !d.monitorando ? 'offline' : ''} ${alarme ? 'em-alarme' : ''}">
     <div class="disp-topo">
       <div><div class="disp-nome">${esc(d.nome)}</div>
         <div class="disp-ip mono">${esc(d.ip)}:${d.porta} · ${esc(d.modelo)}</div></div>
       ${badge}
     </div>
     <div class="ios">${pontos.length ? pontos.map((p) => linhaPonto(p, d)).join('') : '<div class="mudo pequeno">Nenhuma entrada/saída monitorada.</div>'}</div>
-    <div class="disp-ip" title="${esc(d.ultimo_erro || '')}">${d.online ? `Último contato ${relativo(d.ultimo_contato)}` : d.ultimo_erro ? `Erro: ${esc(d.ultimo_erro)}` : 'Aguardando comunicação'}</div>
+    ${botoesComandos(d)}
+    <div class="disp-ip" title="${esc(d.ultimo_erro || '')}">${!d.monitorando ? 'Coleta parada' : d.online ? `Último contato ${relativo(d.ultimo_contato)}` : d.ultimo_erro ? `Erro: ${esc(d.ultimo_erro)}` : 'Aguardando comunicação'}</div>
   </article>`;
 }
 
@@ -94,7 +100,9 @@ function linhaPonto(p, d) {
     <span class="end">${p.tipo_io}${p.numero}</span><span class="led ${led}"></span>
     <span class="nome">${esc(p.nome || NOMES_CATEGORIA[p.categoria] || '')}</span>
     <span class="st">${esc(textoStatus(p, d))}
-      ${podeComandar ? `<button class="btn pequeno" data-cmd="${p.id}" data-valor="${p.valor ? 0 : 1}">${p.valor ? 'Desligar' : 'Ligar'}</button>` : ''}</span>
+      ${!podeComandar ? '' : p.pulso_ms
+        ? `<button class="btn pequeno" data-cmd="${p.id}" data-valor="1" title="Pulso de ${segundos(p.pulso_ms)} s">Acionar</button>`
+        : `<button class="btn pequeno" data-cmd="${p.id}" data-valor="${p.valor ? 0 : 1}">${p.valor ? 'Desligar' : 'Ligar'}</button>`}</span>
   </div>`;
 }
 
@@ -107,21 +115,58 @@ function desenharEventos() {
     : '<div class="vazio">Sem eventos registrados.</div>';
 }
 
+/** Botões dos comandos de rede (NI) do CLP — só para operador/admin com o CLP em coleta e online. */
+export function botoesComandos(d) {
+  const cmds = store.comandosDo(d.id);
+  if (!cmds.length || !store.pode('operador') || !d.monitorando || !d.online) return '';
+  return `<div class="comandos-rede">${cmds.map((c) => c.pulso_ms
+    ? `<button class="btn pequeno" data-cmd-rede="${c.id}" data-valor="1" title="${esc(c.endereco)} · pulso de ${segundos(c.pulso_ms)} s">${esc(c.nome)}</button>`
+    : `<span class="grupo"><span class="pequeno">${esc(c.nome)}</span>
+        <button class="btn pequeno" data-cmd-rede="${c.id}" data-valor="1" title="${esc(c.endereco)}">Ligar</button>
+        <button class="btn pequeno" data-cmd-rede="${c.id}" data-valor="0" title="${esc(c.endereco)}">Desligar</button></span>`).join('')}</div>`;
+}
+
+export async function acionarComando(id, valor) {
+  const c = store.estado.comandos.find((x) => x.id === id);
+  const d = store.dispositivo(c.dispositivo_id);
+  const ok = c.pulso_ms
+    ? await confirmar(`Acionar "${c.nome}" em ${d.nome}? (${c.ni ? `NI${c.ni} · ` : ''}${c.endereco}, pulso de ${segundos(c.pulso_ms)} s)`, { botao: 'Acionar' })
+    : await confirmar(`${valor ? 'Ligar' : 'Desligar'} "${c.nome}" em ${d.nome}? (${c.ni ? `NI${c.ni} · ` : ''}${c.endereco})`, { botao: valor ? 'Ligar' : 'Desligar' });
+  if (!ok) return;
+  try {
+    await api(`/comandos/${id}/acionar`, { metodo: 'POST', corpo: { valor } });
+    toast(c.pulso_ms ? `"${c.nome}" acionado` : 'Comando enviado', 'ok');
+  } catch (err) { toast(err.message, 'erro'); }
+}
+
 async function aoClicar(e) {
+  const r = e.target.closest('[data-cmd-rede]');
+  if (r) { await acionarComando(Number(r.dataset.cmdRede), r.dataset.valor === '1'); return; }
+  if (e.target.closest('[data-ativar-salao]')) {
+    try {
+      await api(`/saloes/${store.salaoAtual()}/ativo`, { metodo: 'PUT', corpo: { ativo: true } });
+      toast('Monitoramento ativado', 'ok');
+    } catch (err) { toast(err.message, 'erro'); }
+    return;
+  }
   const b = e.target.closest('[data-cmd]');
   if (!b) return;
   await comandar(Number(b.dataset.cmd), b.dataset.valor === '1');
 }
 
+const segundos = (ms) => (ms / 1000).toLocaleString('pt-BR');
+
 export async function comandar(pontoId, valor) {
   const p = store.estado.pontos.find((x) => x.id === pontoId);
   const d = store.dispositivo(p.dispositivo_id);
-  const acao = valor ? p.texto_ligado : p.texto_desligado;
-  const ok = await confirmar(`Enviar comando "${acao}" para ${d.nome} · Q${p.numero}${p.nome ? ` (${p.nome})` : ''}?`, { botao: acao });
+  const alvo = `${d.nome} · Q${p.numero}${p.nome ? ` (${p.nome})` : ''}`;
+  const ok = p.pulso_ms
+    ? await confirmar(`Acionar ${alvo}? A saída liga e desliga sozinha após ${segundos(p.pulso_ms)} s.`, { botao: 'Acionar' })
+    : await confirmar(`Enviar comando "${valor ? p.texto_ligado : p.texto_desligado}" para ${alvo}?`, { botao: valor ? p.texto_ligado : p.texto_desligado });
   if (!ok) return;
   try {
     await api(`/pontos/${pontoId}/comando`, { metodo: 'POST', corpo: { valor } });
-    toast('Comando enviado', 'ok');
+    toast(p.pulso_ms ? `Acionado (pulso de ${segundos(p.pulso_ms)} s)` : 'Comando enviado', 'ok');
   } catch (err) { toast(err.message, 'erro'); }
 }
 

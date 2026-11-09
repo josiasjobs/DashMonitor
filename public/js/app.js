@@ -1,5 +1,5 @@
 // Núcleo da aplicação: sessão, estado global, tempo real (WebSocket) e rotas.
-import { api, toast, esc, abrirModal, fecharModal, bip, armazenado, armazenar } from './util.js';
+import { api, toast, esc, abrirModal, fecharModal, bip, armazenado, armazenar, definirCategorias } from './util.js';
 import painel from './painel.js';
 import mapa from './mapa.js';
 import eventos from './eventos.js';
@@ -22,6 +22,7 @@ export const store = {
   pontosDo(dispId, soMonitorados = true) {
     return this.estado.pontos.filter((p) => p.dispositivo_id === dispId && (!soMonitorados || p.monitorar));
   },
+  comandosDo(dispId) { return (this.estado.comandos || []).filter((c) => c.dispositivo_id === dispId); },
   salaoDoDispositivo(d) { return this.edificio(d.edificio_id)?.salao_id; },
   pode(papel) {
     const n = { visualizador: 0, operador: 1, admin: 2 };
@@ -123,6 +124,7 @@ async function entrarNoApp() {
 
 export async function recarregarEstado() {
   store.estado = await api('/estado');
+  definirCategorias(store.estado.categorias);
   store.salaoAtual();
   atualizarAlarmes();
 }
@@ -164,7 +166,7 @@ function tratarMensagem(tipo, dados) {
         const d = store.dispositivo(p.dispositivo_id);
         toast(`ALARME: ${d?.nome ?? ''} · ${p.nome || p.tipo_io + p.numero}`, 'alarme', 8000);
       }
-      Object.assign(p, { valor: m.valor, em_alarme: m.em_alarme, atualizado_em: new Date().toISOString() });
+      Object.assign(p, { valor: m.valor, em_alarme: m.em_alarme, fora_horario: !!m.fora_horario, atualizado_em: new Date().toISOString() });
     }
     if (novosAlarmes && store.som) bip();
     atualizarAlarmes();
@@ -230,7 +232,7 @@ window.addEventListener('hashchange', navegar);
 export function seletorSalao(onChange, { todos = false } = {}) {
   const sel = document.createElement('select');
   sel.innerHTML = (todos ? '<option value="">Todos os salões</option>' : '') +
-    store.estado.saloes.map((s) => `<option value="${s.id}">${esc(s.nome)}</option>`).join('');
+    store.estado.saloes.map((s) => `<option value="${s.id}">${esc(s.nome)}${s.ativo ? '' : ' (desativado)'}</option>`).join('');
   sel.value = store.salaoAtual() ?? '';
   sel.addEventListener('change', () => { store.definirSalao(sel.value); onChange(); });
   return sel;

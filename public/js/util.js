@@ -1,4 +1,5 @@
 // Utilitários compartilhados pelas telas.
+import { BIBLIOTECA } from './icones.js';
 
 /** Escapa texto para uso seguro em HTML. */
 export function esc(v) {
@@ -76,34 +77,33 @@ export function confirmar(msg, { botao = 'Confirmar', perigo = false } = {}) {
 const P = (d) => `<svg viewBox="0 0 24 24">${d}</svg>`;
 export const ICONES = {
   dispositivo: P('<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>'),
-  presenca: P('<circle cx="12" cy="6" r="2.5"/><path d="M12 9v6M8 21l4-6 4 6M7 12h10"/>'),
-  sirene: P('<path d="M6 18v-6a6 6 0 0 1 12 0v6M4 18h16v3H4zM12 2v2M3.5 6.5l1.5 1M20.5 6.5 19 7.5"/>'),
-  motor: P('<circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/>'),
-  nivel: P('<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/><path d="M8 15h8"/>'),
-  porta: P('<path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M3 21h18"/><circle cx="14.5" cy="12" r=".8"/>'),
-  bomba: P('<circle cx="12" cy="12" r="8"/><path d="M12 4v8l5 3"/>'),
-  iluminacao: P('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>'),
-  alarme: P('<path d="M12 3 2 20h20L12 3zM12 10v4M12 17h.01"/>'),
-  temperatura: P('<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/>'),
-  generico: P('<circle cx="12" cy="12" r="4"/>'),
 };
-export const NOMES_CATEGORIA = {
-  presenca: 'Sensor de presença', sirene: 'Sirene', motor: 'Motor', nivel: 'Sensor de nível', porta: 'Porta / portão',
-  bomba: 'Bomba', iluminacao: 'Iluminação', alarme: 'Alarme / falha', temperatura: 'Temperatura (termostato)', generico: 'Genérico',
-};
-export const icone = (cat) => ICONES[cat] || ICONES.generico;
+
+// Categorias dos sensores: vêm do servidor (tabela categorias, editável em Configurações). Os objetos abaixo são
+// preenchidos por definirCategorias() sempre que o estado é carregado; a ordem de inserção é a ordem de exibição.
+export const NOMES_CATEGORIA = {};   // chave -> nome
+export const CATEGORIAS = {};        // chave -> { chave, nome, icone, comportamento, texto_ligado, texto_desligado }
+export function definirCategorias(lista = []) {
+  for (const k of Object.keys(NOMES_CATEGORIA)) delete NOMES_CATEGORIA[k];
+  for (const k of Object.keys(CATEGORIAS)) delete CATEGORIAS[k];
+  for (const c of lista) { NOMES_CATEGORIA[c.chave] = c.nome; CATEGORIAS[c.chave] = c; }
+}
+/** SVG do ícone da categoria (cai no círculo genérico se a categoria ou o ícone não existirem). */
+export const icone = (chave) => BIBLIOTECA[CATEGORIAS[chave]?.icone] || BIBLIOTECA.generico;
+/** Comportamento do marcador no mapa quando ligado: nenhum | girar | tremer | acender | pulsar. */
+export const comportamento = (chave) => CATEGORIAS[chave]?.comportamento || 'nenhum';
 
 /** Classe de status de um ponto: on | off | al | nd | of (offline) */
 export function statusPonto(p, disp) {
-  if (disp && (!disp.ativo || !disp.online)) return 'of';
+  if (disp && (!disp.monitorando || !disp.online)) return 'of';
   if (p.valor === null || p.valor === undefined) return 'nd';
   if (p.em_alarme) return 'al';
   return p.valor ? 'on' : 'off';
 }
 export function textoStatus(p, disp) {
   const s = statusPonto(p, disp);
-  if (s === 'of') return 'Sem comunicação';
-  if (s === 'nd') return 'Aguardando leitura';
+  if (s === 'of') return disp && !disp.monitorando ? 'Monitoramento parado' : 'Sem comunicação';
+  if (s === 'nd') return p.fora_horario ? 'Fora do horário' : 'Aguardando leitura';
   return p.valor ? p.texto_ligado : p.texto_desligado;
 }
 
