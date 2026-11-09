@@ -172,7 +172,7 @@ async function abaUsuarios() {
   let lista = [];
   try { lista = await api('/usuarios'); } catch (err) { toast(err.message, 'erro'); }
   return cartao('Usuários', '<button class="btn primario" data-novo="usuario">+ Novo usuário</button>', `
-    <p class="mudo pequeno" style="margin-top:-6px"><b>Administrador</b>: tudo · <b>Operador</b>: comandar saídas e reconhecer alarmes · <b>Visualizador</b>: somente leitura</p>
+    <p class="mudo pequeno" style="margin-top:-6px"><b>Administrador</b>: tudo · <b>Operador</b>: comandar saídas e reconhecer alarmes · <b>Visualizador</b>: acessa somente a Tela do mapa (sem menus)</p>
     <div class="tabela-wrap"><table><thead><tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Criado em</th><th></th></tr></thead><tbody>
     ${lista.map((u) => `<tr data-usuario='${esc(JSON.stringify(u))}'><td>${esc(u.nome)}</td><td class="mono">${esc(u.login)}</td><td>${esc(u.papel)}</td>
       <td class="pequeno">${dataHora(u.criado_em)}</td>

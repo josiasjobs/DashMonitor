@@ -112,7 +112,7 @@ export function criarVista({ obterPalco, salaoId, editando = () => false, obterB
           <button class="btn pequeno" data-cmd="${p.id}" data-valor="0">${esc(p.texto_desligado)}</button>`}</div>` : ''}`;
     }
     el.innerHTML = `<div class="popup" style="left:${x}%;top:${y}%">${corpo}
-      <div class="acoes" style="margin-top:8px"><a class="btn pequeno" href="#/eventos">Histórico</a>
+      <div class="acoes" style="margin-top:8px">${store.usuario.papel === 'visualizador' ? '' : '<a class="btn pequeno" href="#/eventos">Histórico</a>'}
       <button class="btn pequeno fantasma" data-acao="fechar-popup">Fechar</button></div></div>`;
     if (popup.tipo === 'dispositivo') afastarDoGrupo(palco, el.firstElementChild, popup.id);
   }

@@ -40,6 +40,15 @@ module.exports = function criarApi({ modbus, notificar }) {
   r.post('/login', auth.login);
   r.post('/logout', auth.logout);
   r.use(auth.exigirLogin);
+  // Visualizador: só o que a Tela do mapa usa (estado, sessão). Todo o resto — eventos, detalhes de CLP,
+  // troca de senha etc. — responde 403, mesmo chamando a API direto.
+  const ROTAS_VISUALIZADOR = new Set(['GET /me', 'GET /estado']);
+  r.use((req, res, next) => {
+    if (req.usuario.papel === 'visualizador' && !ROTAS_VISUALIZADOR.has(`${req.method} ${req.path}`)) {
+      return res.status(403).json({ erro: 'Permissão insuficiente' });
+    }
+    next();
+  });
   r.get('/me', (req, res) => res.json(req.usuario));
 
   // ------------------------------------------------------------------ visão geral

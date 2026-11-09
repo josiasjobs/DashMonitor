@@ -63,6 +63,7 @@ function render(el) {
         <span class="tm-relogio mono" id="tm-relogio"></span>
         ${store.pode('admin') ? `<button class="btn ${organizando ? 'primario' : ''}" data-acao="organizar">${organizando ? 'Concluir' : 'Organizar cards'}</button>` : ''}
         <button class="btn" data-acao="tela-cheia" title="Tela cheia (F11)">⛶ Tela cheia</button>
+        ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Sair</button>' : ''}
       </header>
       <div class="banner-critico" id="banner-critico" role="alert" hidden></div>
       ${organizando ? '<div class="tm-dica">Arraste um card para outra posição (ou clique nele e depois na posição desejada). Se a posição estiver ocupada, os dois trocam de lugar.</div>' : ''}
@@ -198,6 +199,7 @@ function ligarArrasto() {
 
 async function aoClicar(e) {
   const acao = e.target.closest('[data-acao]')?.dataset.acao;
+  if (acao === 'sair') return document.getElementById('btn-sair').click(); // reaproveita o encerramento de sessão do app
   if (acao === 'organizar') { organizando = !organizando; escolhido = null; return render(raiz); }
   if (acao === 'tela-cheia') {
     if (document.fullscreenElement) document.exitFullscreen();
