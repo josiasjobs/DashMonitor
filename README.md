@@ -52,7 +52,8 @@ ligados em rede via **Modbus TCP**. O status de cada entrada/saída é gravado n
   - Botão **Testar conexão**: lê o CLP na hora e mostra o estado de cada I/O na tabela e a porta em que ele
     respondeu. Se a porta for **recusada**, o DashMonitor procura o Modbus nas portas comuns (502, 510, 503) e,
     ao achar, avisa em qual o CLP responde, com o botão **Usar porta N**. Também explica falhas de rota e timeout.
-  - Usuários com perfis **admin**, **operador** (comanda saídas, reconhece alarmes) e **visualizador**.
+  - Usuários com perfis **admin**, **operador** (comanda saídas, reconhece alarmes) e **visualizador**
+    (acessa **somente a Tela do mapa**, sem menus: qualquer outra tela o devolve a ela e a API recusa o resto).
   - **Backup das configurações** (aba Backup): baixa um arquivo `.json` com salões, edifícios, CLPs, pontos,
     comandos de rede e imagens dos mapas (usuários e eventos não entram). **Restaurar** substitui todo o cadastro
     pelo conteúdo do arquivo, sincronizando pelos IDs: o histórico de eventos dos CLPs que continuam existindo é

@@ -216,6 +216,11 @@ export function atualizarAlarmes() {
 function navegar() {
   if (!store.usuario) return;
   let nome = location.hash.replace(/^#\//, '').split('/')[0] || 'painel';
+  // visualizador: só a Tela do mapa; qualquer outro endereço o devolve para ela
+  if (store.usuario.papel === 'visualizador' && nome !== 'tela-mapa') {
+    location.replace(`#/tela-mapa/${store.salaoAtual() ?? ''}`);
+    return;
+  }
   if (!ROTAS[nome] || (nome === 'config' && !store.pode('admin'))) nome = 'painel';
   rotaAtual?.sair?.();
   rotaAtual = ROTAS[nome];
