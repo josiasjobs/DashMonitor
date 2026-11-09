@@ -1,0 +1,89 @@
+# AGENTS.md — DashMonitor
+
+Dashboard web de monitoramento dos Salões de Assembleia: lê CLPs **Siemens LOGO!** via **Modbus TCP**,
+grava status/eventos no **PostgreSQL** e mostra tudo em tempo real no navegador. Roda 100% na rede
+local, sem internet. Toda a interface, código, mensagens e documentação são em **português do Brasil**.
+
+## Stack
+
+- **Node.js ≥ 20**, CommonJS no backend (`require`), sem TypeScript e sem etapa de build.
+- Express 5, `ws` (WebSocket), `pg`, `modbus-serial`, `multer` (upload da imagem do mapa), `dotenv`.
+- Frontend: HTML/CSS/JS puro com **ES modules** em `public/` (sem framework, sem bundler, sem CDN —
+  nada pode depender de internet).
+- PostgreSQL 13+ externo **ou** PostgreSQL embutido (`DB_EMBUTIDO=true`, usado no pacote portátil).
+- Não há suíte de testes automatizados nem linter configurados.
+
+## Comandos
+
+```bash
+npm install
+npm start              # node src/server.js (porta PORT, padrão 3000)
+npm run dev            # node --watch src/server.js
+npm run simulador      # 3 LOGO! simulados em 127.0.0.1:5020–5022
+npm run seed           # salão de demonstração apontando para o simulador
+npm run empacotar      # pacotes portáteis Windows / Raspberry Pi em dist/ (precisa de internet)
+docker compose up -d --build                 # PostgreSQL + app
+docker compose --profile demo up -d          # + simulador
+```
+
+Para rodar com o PostgreSQL embutido usando o Postgres do sistema (Linux):
+`PORT=3001 DB_EMBUTIDO=true PG_DIR=/usr/lib/postgresql/16 node src/server.js` (banco em `dados/postgres`, porta 5433).
+
+Verificação mínima após alterar código: `node --check <arquivo>` nos arquivos do backend e
+`node --input-type=module --check < public/js/<arquivo>.js` no frontend; depois teste no navegador
+(Playwright CLI: `playwright-cli open --browser chromium http://localhost:<porta>`).
+
+## Estrutura
+
+```
+src/server.js          HTTP + WebSocket (/ws), migração e inicialização do coletor Modbus
+src/config.js          variáveis de ambiente (.env ou DASH_CONFIG) e padrões
+src/db.js              pool pg, migrar() (aplica db/schema.sql), transacao()
+src/auth.js            scrypt + cookie de sessão assinado (HMAC), perfis, admin inicial
+src/routes/api.js      API REST inteira (/api/*)
+src/modbus/logo.js     mapa de endereços do LOGO! (offsets I/Q, expansões DM8)
+src/modbus/poller.js   ServicoModbus: um coletor por CLP, detecção de mudanças/alarmes, comandos
+src/pg-embutido.js     initdb/start/stop do PostgreSQL embutido
+db/schema.sql          esquema completo, idempotente, executado a cada inicialização
+public/js/app.js       store global, sessão, WebSocket, roteamento por hash (#/painel, #/mapa...)
+public/js/*.js         uma tela por arquivo (painel, mapa, tela-mapa, eventos, config) + util.js
+tools/                 simulador, seed, empacotadores e scripts dos pacotes portáteis
+dados/, uploads/       dados de execução (banco embutido, logs, imagens) — fora do git
+```
+
+Hierarquia de dados: **salão → edifício → dispositivo (CLP) → ponto (I/Q)**; cada CLP também tem `comandos`
+(comandos de rede: escrevem um bit V/M, ligado a uma entrada NI do programa do LOGO!); `eventos` guarda o histórico.
+
+## Convenções
+
+- Nomes de variáveis, funções, colunas e rotas em português (`salao`, `dispositivo`, `ponto`,
+  `exigir`, `recarregar`...). Mantenha o padrão.
+- **Esquema do banco**: não há ferramenta de migração. Toda mudança vai em `db/schema.sql` de forma
+  idempotente (`CREATE ... IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`), pois o
+  arquivo roda inteiro em toda inicialização e precisa funcionar em bancos já existentes.
+- **API**: validação com `exigir(cond, msg)` (gera HTTP 400 com `{ erro }`); erros não tratados viram
+  500 "Erro interno". Proteja rotas com `admin` / `operador` (`auth.exigirPapel`). Perfis:
+  `admin` > `operador` > `visualizador`.
+- Depois de alterar cadastro que afete a coleta (salões, edifícios, dispositivos), chame
+  `await modbus.recarregar()` e `notificar('config', {})` para os navegadores recarregarem o estado.
+- Mensagens WebSocket: `pontos`, `dispositivo`, `eventos`, `config`, `posicao`, `cards`.
+- Um CLP só é coletado quando `dispositivos.ativo` **e** `saloes.ativo` são verdadeiros; a API expõe
+  isso em `/api/estado` como `dispositivos[].monitorando`. No frontend use `monitorando` (não `ativo`)
+  para decidir se o CLP está em coleta.
+- Frontend: renderização por template strings; sempre escape dados com `esc()` de `util.js`.
+  Chamadas HTTP via `api(url, { metodo, corpo })`.
+
+## Cuidados
+
+- Sistema de campo, offline: não adicione dependências de rede (CDN, fontes, mapas online, APIs externas).
+- Comandos de saída escrevem direto nas saídas Q dos CLPs reais — cuidado ao testar contra
+  equipamentos de verdade; prefira o simulador.
+- Operações Modbus no mesmo CLP são serializadas (`exclusivo()` em `poller.js`); mantenha isso ao
+  adicionar leituras/escritas.
+- O LOGO! real pode atender **um único cliente Modbus por vez**: uma 2ª conexão abre o TCP mas recebe
+  timeout. Qualquer leitura/escrita avulsa num CLP que já está sendo coletado deve usar a conexão do
+  coletor (`coletorDoEndereco()` / `lerAvulso()`), nunca abrir outra. O simulador não tem esse limite.
+- Scripts `.bat`/`.ps1` dos pacotes portáteis precisam de CRLF (ver `.gitattributes`).
+- Credenciais padrão do admin inicial: `admin` / `admin123` (`ADMIN_LOGIN`/`ADMIN_PASSWORD`), criado só
+  se a tabela `usuarios` estiver vazia.
+- Ao atualizar funcionalidades ou rotas, mantenha o `README.md` em sincronia.

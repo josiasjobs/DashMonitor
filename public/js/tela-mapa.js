@@ -3,7 +3,7 @@
 // até 4 cards de cada lado com o status dos pontos marcados como "Card" no cadastro do dispositivo.
 // Admin pode reorganizar os cards: arrastar (ou clicar em um e depois na posição) troca os dois de lugar.
 import { store } from './app.js';
-import { api, esc, toast, icone, statusPonto, textoStatus, relativo } from './util.js';
+import { api, esc, toast, icone, statusPonto, textoStatus, relativo, comportamento } from './util.js';
 import { criarVista } from './mapa-vista.js';
 
 const POR_LADO = 4;
@@ -138,7 +138,7 @@ function card(p, slot) {
   const d = store.dispositivo(p.dispositivo_id);
   const st = statusPonto(p, d);
   const sel = escolhido === p.id;
-  return `<div class="tm-card st-${st} cat-${p.categoria} ${sel ? 'sel' : ''}" data-slot="${slot}" data-ponto="${p.id}"
+  return `<div class="tm-card st-${st} comp-${comportamento(p.categoria)} ${sel ? 'sel' : ''}" data-slot="${slot}" data-ponto="${p.id}"
       ${organizando ? 'draggable="true"' : ''} title="${esc(`${p.nome || ''} — ${ROTULO_STATUS[st]}`)}">
     <div class="tm-card-topo"><span class="tm-card-ic">${icone(p.categoria)}</span>
       <span class="tm-card-nome">${esc(p.nome || `${p.tipo_io}${p.numero}`)}</span></div>

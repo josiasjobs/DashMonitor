@@ -96,6 +96,31 @@ ALTER TABLE dispositivos ADD COLUMN IF NOT EXISTS expansoes INTEGER NOT NULL DEF
 ALTER TABLE pontos ADD COLUMN IF NOT EXISTS card_posicao SMALLINT CHECK (card_posicao BETWEEN 0 AND 7);
 -- ponto crítico: em alarme, mostra banner e moldura vermelha piscando no mapa (só faz sentido com condição de alarme)
 ALTER TABLE pontos ADD COLUMN IF NOT EXISTS critico BOOLEAN NOT NULL DEFAULT FALSE;
+-- comando por pulso (saídas Q): "Acionar" liga a saída e o servidor a desliga após pulso_ms. NULL = liga/desliga mantido
+ALTER TABLE pontos ADD COLUMN IF NOT EXISTS pulso_ms INTEGER CHECK (pulso_ms BETWEEN 200 AND 30000);
+-- Comandos de rede: botões que escrevem um bit da memória VM (ligado a um bloco NI no programa do LOGO!)
+-- ou uma flag M. Com pulso_ms o botão é "Acionar" (liga e desliga sozinho); sem, é Ligar/Desligar.
+CREATE TABLE IF NOT EXISTS comandos (
+  id              SERIAL PRIMARY KEY,
+  dispositivo_id  INTEGER NOT NULL REFERENCES dispositivos(id) ON DELETE CASCADE,
+  nome            TEXT NOT NULL,
+  ni              SMALLINT CHECK (ni BETWEEN 1 AND 64),     -- só referência (NI1..NI64 do programa)
+  endereco        TEXT NOT NULL,                            -- "V0.0" ou "M1" (normalizado)
+  pulso_ms        INTEGER CHECK (pulso_ms BETWEEN 200 AND 30000),
+  ordem           SMALLINT NOT NULL DEFAULT 0,
+  UNIQUE (dispositivo_id, endereco)
+);
+CREATE INDEX IF NOT EXISTS idx_comandos_dispositivo ON comandos (dispositivo_id);
+-- eventos de comando de rede apontam para o comando (o ponto fica nulo)
+ALTER TABLE eventos ADD COLUMN IF NOT EXISTS comando_id INTEGER REFERENCES comandos(id) ON DELETE SET NULL;
+-- salão desativado: a coleta Modbus de todos os CLPs dele fica parada (cadastro e histórico são mantidos)
+ALTER TABLE saloes ADD COLUMN IF NOT EXISTS ativo BOOLEAN NOT NULL DEFAULT TRUE;
+
+-- programação de horário do ponto (ver src/horario.js): fora das faixas o ponto fica inativo (sem status, alarme ou eventos).
+-- fora_horario é estado de execução, mantido pelo coletor Modbus.
+ALTER TABLE pontos ADD COLUMN IF NOT EXISTS horario_ativo BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE pontos ADD COLUMN IF NOT EXISTS horario JSONB;
+ALTER TABLE pontos ADD COLUMN IF NOT EXISTS fora_horario BOOLEAN NOT NULL DEFAULT FALSE;
 
 CREATE INDEX IF NOT EXISTS idx_eventos_criado_em ON eventos (criado_em DESC);
 CREATE INDEX IF NOT EXISTS idx_eventos_ponto ON eventos (ponto_id, criado_em DESC);
@@ -128,3 +153,31 @@ JOIN dispositivos d ON d.id = p.dispositivo_id
 JOIN edificios e    ON e.id = d.edificio_id
 JOIN saloes s       ON s.id = e.salao_id
 WHERE p.monitorar;
+
+-- Categorias dos sensores (nome, ícone e comportamento no mapa), editáveis na tela Configurações > Categorias.
+-- "chave" é o identificador interno gravado em pontos.categoria e nunca muda; "generico" é o padrão e não pode ser excluído.
+-- comportamento: animação do marcador no mapa quando o ponto está ligado.
+CREATE TABLE IF NOT EXISTS categorias (
+  id              SERIAL PRIMARY KEY,
+  chave           TEXT NOT NULL UNIQUE,
+  nome            TEXT NOT NULL,
+  icone           TEXT NOT NULL DEFAULT 'generico',
+  comportamento   TEXT NOT NULL DEFAULT 'nenhum' CHECK (comportamento IN ('nenhum', 'girar', 'tremer', 'acender', 'pulsar')),
+  texto_ligado    TEXT NOT NULL DEFAULT 'Ligado',
+  texto_desligado TEXT NOT NULL DEFAULT 'Desligado'
+);
+-- categorias iniciais: só quando a tabela está vazia (assim as que o usuário excluir não voltam a cada inicialização)
+INSERT INTO categorias (chave, nome, icone, comportamento, texto_ligado, texto_desligado)
+SELECT * FROM (VALUES
+  ('presenca',    'Sensor de presença',        'presenca',    'pulsar',  'Presença detectada', 'Sem presença'),
+  ('sirene',      'Sirene',                    'sirene',      'tremer',  'Tocando',            'Silenciosa'),
+  ('motor',       'Motor',                     'motor',       'girar',   'Em funcionamento',   'Parado'),
+  ('nivel',       'Sensor de nível',           'nivel',       'nenhum',  'Nível alto',         'Nível baixo'),
+  ('porta',       'Porta / portão',            'porta',       'nenhum',  'Aberta',             'Fechada'),
+  ('bomba',       'Bomba',                     'bomba',       'girar',   'Ligada',             'Desligada'),
+  ('iluminacao',  'Iluminação',                'iluminacao',  'acender', 'Acesa',              'Apagada'),
+  ('alarme',      'Alarme / falha',            'alarme',      'nenhum',  'Falha',              'Normal'),
+  ('temperatura', 'Temperatura (termostato)',  'temperatura', 'nenhum',  'Temperatura alta',   'Normal'),
+  ('generico',    'Genérico',                  'generico',    'nenhum',  'Ligado',             'Desligado')
+) AS v(chave, nome, icone, comportamento, texto_ligado, texto_desligado)
+WHERE NOT EXISTS (SELECT 1 FROM categorias);

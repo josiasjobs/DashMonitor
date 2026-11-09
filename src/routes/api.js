@@ -9,10 +9,12 @@ const db = require('../db');
 const config = require('../config');
 const auth = require('../auth');
 const LOGO = require('../modbus/logo');
+const backup = require('../backup');
+const horarios = require('../horario');
 
 // extensão derivada do tipo MIME (nunca do nome enviado) para evitar servir HTML/SVG
 const EXTENSOES = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif' };
-const CATEGORIAS = ['presenca', 'sirene', 'motor', 'nivel', 'porta', 'bomba', 'iluminacao', 'alarme', 'temperatura', 'generico'];
+const COMPORTAMENTOS = ['nenhum', 'girar', 'tremer', 'acender', 'pulsar'];
 
 class ErroValidacao extends Error {
   constructor(msg) { super(msg); this.status = 400; }
@@ -20,6 +22,13 @@ class ErroValidacao extends Error {
 const exigir = (cond, msg) => { if (!cond) throw new ErroValidacao(msg); };
 const texto = (v) => (v === undefined || v === null ? null : String(v).trim() || null);
 const TOTAL_CARDS = 8; // 4 à esquerda + 4 à direita na "Tela do mapa"
+/** Duração do pulso de comando em ms (vazio = sem pulso, comando liga/desliga mantido). */
+function pulsoMs(v, rotulo) {
+  if (v === null || v === undefined || v === '') return null;
+  const ms = Math.round(Number(v));
+  exigir(Number.isFinite(ms) && ms >= 200 && ms <= 30000, `${rotulo}: o pulso deve ter entre 0,2 e 30 segundos`);
+  return ms;
+}
 const posicao = (v) => (v === null || v === undefined || v === '' ? null : Math.min(100, Math.max(0, Number(v))));
 
 module.exports = function criarApi({ modbus, notificar }) {
@@ -35,20 +44,26 @@ module.exports = function criarApi({ modbus, notificar }) {
 
   // ------------------------------------------------------------------ visão geral
   r.get('/estado', async (_req, res) => {
-    const [saloes, edificios, dispositivos, pontos, alarmes] = await Promise.all([
+    const [saloes, edificios, dispositivos, pontos, alarmes, comandos, categorias] = await Promise.all([
       db.query('SELECT * FROM saloes ORDER BY nome'),
       db.query('SELECT * FROM edificios ORDER BY nome'),
-      db.query(`SELECT id, edificio_id, nome, modelo, host(ip) AS ip, porta, unit_id, intervalo_ms, expansoes, ativo, online,
-                       ultimo_contato, ultimo_erro, mapa_x, mapa_y FROM dispositivos ORDER BY nome`),
+      // "monitorando": o CLP está sendo coletado (ele e o salão dele estão ativos)
+      db.query(`SELECT d.id, d.edificio_id, d.nome, d.modelo, host(d.ip) AS ip, d.porta, d.unit_id, d.intervalo_ms, d.expansoes,
+                       d.ativo, d.ativo AND s.ativo AS monitorando, d.online, d.ultimo_contato, d.ultimo_erro, d.mapa_x, d.mapa_y
+                  FROM dispositivos d JOIN edificios e ON e.id = d.edificio_id JOIN saloes s ON s.id = e.salao_id
+                 ORDER BY d.nome`),
       db.query('SELECT * FROM pontos ORDER BY dispositivo_id, tipo_io, numero'),
       db.query("SELECT count(*)::int AS n FROM eventos WHERE tipo = 'alarme' AND NOT reconhecido"),
+      db.query('SELECT * FROM comandos ORDER BY dispositivo_id, ordem, id'),
+      db.query("SELECT * FROM categorias ORDER BY chave = 'generico', id"),
     ]);
     res.json({
-      categorias: CATEGORIAS,
+      categorias: categorias.rows,
       saloes: saloes.rows,
       edificios: edificios.rows,
       dispositivos: dispositivos.rows.map(numerosMapa),
       pontos: pontos.rows.map(numerosMapa),
+      comandos: comandos.rows,
       alarmes_pendentes: alarmes.rows[0].n,
       servidor_hora: new Date().toISOString(),
     });
@@ -68,6 +83,18 @@ module.exports = function criarApi({ modbus, notificar }) {
     exigir(nome, 'Informe o nome do salão');
     const { rows } = await db.query('UPDATE saloes SET nome = $2, endereco = $3 WHERE id = $1 RETURNING *', [req.params.id, nome, texto(req.body.endereco)]);
     exigir(rows[0], 'Salão não encontrado');
+    res.json(rows[0]);
+    notificar('config', {});
+  });
+
+  // Ativa/desativa o monitoramento do salão: desativado, a coleta de todos os CLPs dele para
+  // (cadastro, mapa e histórico são mantidos; comandos de saída ficam indisponíveis).
+  r.put('/saloes/:id/ativo', admin, async (req, res) => {
+    exigir(typeof req.body.ativo === 'boolean', 'Informe ativo: true ou false');
+    const { rows } = await db.query('UPDATE saloes SET ativo = $2 WHERE id = $1 RETURNING *', [req.params.id, req.body.ativo]);
+    exigir(rows[0], 'Salão não encontrado');
+    await modbus.recarregar();
+    console.log(`[dashmonitor] Monitoramento do salão "${rows[0].nome}" ${rows[0].ativo ? 'ativado' : 'desativado'} por ${req.usuario.login}`);
     res.json(rows[0]);
     notificar('config', {});
   });
@@ -126,6 +153,7 @@ module.exports = function criarApi({ modbus, notificar }) {
       await acomodarCards(cx, r2.rows[0].salao_id);
       return r2.rows;
     });
+    await modbus.recarregar(); // o salão de destino pode estar com o monitoramento desativado
     res.json(rows[0]);
     notificar('config', {});
   });
@@ -194,19 +222,27 @@ module.exports = function criarApi({ modbus, notificar }) {
     for (let n = 1; n <= qtd.entradas; n++) lista.push(['I', n]);
     for (let n = 1; n <= qtd.saidas; n++) lista.push(['Q', n]);
     const novos = []; // pontos marcados como card que ainda não têm posição
+    const chavesCategoria = new Set((await cx.query('SELECT chave FROM categorias')).rows.map((c) => c.chave));
     for (const [tipo, numero] of lista) {
       const p = pontos.find((x) => x.tipo_io === tipo && Number(x.numero) === numero) || {};
-      const categoria = CATEGORIAS.includes(p.categoria) ? p.categoria : 'generico';
+      const categoria = chavesCategoria.has(p.categoria) ? p.categoria : 'generico';
       const alarme = ['nunca', 'ligado', 'desligado'].includes(p.alarme_quando) ? p.alarme_quando : 'nunca';
+      let horario = null;
+      if (p.horario_ativo || p.horario) {
+        try { horario = horarios.normalizar(p.horario, `${tipo}${numero}`); } catch (e) { throw new ErroValidacao(e.message); }
+      }
+      exigir(!p.horario_ativo || horario.faixas.length > 0, `${tipo}${numero}: adicione pelo menos uma faixa de horário`);
       const { rows } = await cx.query(
         `INSERT INTO pontos (dispositivo_id, tipo_io, numero, nome, categoria, monitorar, inverter, alarme_quando,
-                             permite_comando, texto_ligado, texto_desligado, critico)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$13)
+                             permite_comando, texto_ligado, texto_desligado, critico, pulso_ms, horario_ativo, horario)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$13,$14,$15,$16::jsonb)
          ON CONFLICT (dispositivo_id, tipo_io, numero) DO UPDATE SET
            nome = EXCLUDED.nome, categoria = EXCLUDED.categoria, monitorar = EXCLUDED.monitorar,
            inverter = EXCLUDED.inverter, alarme_quando = EXCLUDED.alarme_quando,
            permite_comando = EXCLUDED.permite_comando, texto_ligado = EXCLUDED.texto_ligado,
-           texto_desligado = EXCLUDED.texto_desligado, critico = EXCLUDED.critico,
+           texto_desligado = EXCLUDED.texto_desligado, critico = EXCLUDED.critico, pulso_ms = EXCLUDED.pulso_ms,
+           horario_ativo = EXCLUDED.horario_ativo, horario = EXCLUDED.horario,
+           fora_horario = CASE WHEN EXCLUDED.horario_ativo THEN pontos.fora_horario ELSE FALSE END,
            -- card só para pontos monitorados e marcados; a posição existente é mantida
            card_posicao = CASE WHEN $12 AND EXCLUDED.monitorar THEN pontos.card_posicao ELSE NULL END,
            -- se a lógica mudou, o status é recalculado na próxima leitura
@@ -216,7 +252,8 @@ module.exports = function criarApi({ modbus, notificar }) {
          RETURNING id, card_posicao`,
         [dispositivoId, tipo, numero, texto(p.nome), categoria, !!p.monitorar, !!p.inverter, alarme,
           tipo === 'Q' && !!p.permite_comando, texto(p.texto_ligado) || 'Ligado', texto(p.texto_desligado) || 'Desligado',
-          !!p.card, alarme !== 'nunca' && !!p.critico]
+          !!p.card, alarme !== 'nunca' && !!p.critico, tipo === 'Q' && p.permite_comando ? pulsoMs(p.pulso_ms, `Q${numero}`) : null,
+          !!p.horario_ativo, horario ? JSON.stringify(horario) : null]
       );
       if (p.card && p.monitorar && rows[0].card_posicao === null) novos.push(rows[0].id);
     }
@@ -225,13 +262,46 @@ module.exports = function criarApi({ modbus, notificar }) {
     await acomodarCards(cx, s.salao_id, novos);
   }
 
+  /**
+   * Grava os comandos de rede do CLP (lista completa vinda do formulário): atualiza os existentes pelo id,
+   * cria os novos e remove os que saíram — assim o histórico continua ligado aos comandos mantidos.
+   */
+  async function salvarComandos(cx, dispositivoId, comandos) {
+    if (!Array.isArray(comandos)) return; // cliente antigo: não mexe nos comandos
+    const usados = new Set();
+    const manter = [];
+    for (const [i, c] of comandos.entries()) {
+      const nome = texto(c.nome);
+      exigir(nome, `Comando ${i + 1}: informe o nome`);
+      const end = LOGO.enderecoComando(c.endereco);
+      exigir(end, `Comando "${nome}": endereço inválido. Use V<byte>.<bit> (ex.: V0.0, até V850.7) ou M<n> (M1–M64)`);
+      exigir(!usados.has(end.texto), `O endereço ${end.texto} está em mais de um comando`);
+      usados.add(end.texto);
+      const ni = c.ni === '' || c.ni === null || c.ni === undefined ? null : Number(c.ni);
+      exigir(ni === null || (Number.isInteger(ni) && ni >= 1 && ni <= 64), `Comando "${nome}": NI deve ser de 1 a 64`);
+      const valores = [nome, ni, end.texto, pulsoMs(c.pulso_ms, `Comando "${nome}"`), i];
+      if (c.id) {
+        const { rows } = await cx.query(
+          'UPDATE comandos SET nome = $3, ni = $4, endereco = $5, pulso_ms = $6, ordem = $7 WHERE id = $1 AND dispositivo_id = $2 RETURNING id',
+          [c.id, dispositivoId, ...valores]);
+        if (rows[0]) { manter.push(rows[0].id); continue; }
+      }
+      const { rows } = await cx.query(
+        'INSERT INTO comandos (dispositivo_id, nome, ni, endereco, pulso_ms, ordem) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id',
+        [dispositivoId, ...valores]);
+      manter.push(rows[0].id);
+    }
+    await cx.query('DELETE FROM comandos WHERE dispositivo_id = $1 AND NOT (id = ANY($2::int[]))', [dispositivoId, manter]);
+  }
+
   r.get('/dispositivos/:id', async (req, res) => {
     const { rows } = await db.query(
       `SELECT id, edificio_id, nome, modelo, host(ip) AS ip, porta, unit_id, intervalo_ms, expansoes, ativo, online,
               ultimo_contato, ultimo_erro, mapa_x, mapa_y FROM dispositivos WHERE id = $1`, [req.params.id]);
     exigir(rows[0], 'Dispositivo não encontrado');
     const pontos = await db.query('SELECT * FROM pontos WHERE dispositivo_id = $1 ORDER BY tipo_io, numero', [req.params.id]);
-    res.json({ ...numerosMapa(rows[0]), pontos: pontos.rows.map(numerosMapa) });
+    const comandos = await db.query('SELECT * FROM comandos WHERE dispositivo_id = $1 ORDER BY ordem, id', [req.params.id]);
+    res.json({ ...numerosMapa(rows[0]), pontos: pontos.rows.map(numerosMapa), comandos: comandos.rows });
   });
 
   r.post('/dispositivos', admin, async (req, res) => {
@@ -243,6 +313,7 @@ module.exports = function criarApi({ modbus, notificar }) {
         [d.edificio_id, d.nome, d.modelo, d.ip, d.porta, d.unit_id, d.intervalo_ms, d.ativo, d.expansoes]
       );
       await salvarPontos(cx, rows[0].id, d.expansoes, req.body.pontos);
+      await salvarComandos(cx, rows[0].id, req.body.comandos);
       return rows[0];
     });
     await modbus.recarregar();
@@ -260,6 +331,7 @@ module.exports = function criarApi({ modbus, notificar }) {
       );
       exigir(rowCount, 'Dispositivo não encontrado');
       await salvarPontos(cx, req.params.id, d.expansoes, req.body.pontos);
+      await salvarComandos(cx, req.params.id, req.body.comandos);
     });
     await modbus.recarregar();
     res.json({ ok: true });
@@ -277,16 +349,32 @@ module.exports = function criarApi({ modbus, notificar }) {
   r.post('/testar-conexao', admin, async (req, res) => {
     const ip = texto(req.body.ip);
     exigir(ip && net.isIP(ip), 'IP inválido');
-    const client = new ModbusRTU();
+    const porta = Number(req.body.porta) || LOGO.PORTA_PADRAO;
+    const unitId = Number(req.body.unit_id ?? 1);
     const inicio = Date.now();
+    // O LOGO! pode aceitar só um cliente Modbus por vez: uma 2ª conexão abre o TCP mas não recebe
+    // resposta (timeout). Se o CLP já está sendo coletado, lê pela conexão do próprio coletor.
+    const coletor = modbus.coletorDoEndereco(ip, porta);
+    if (coletor) {
+      try {
+        const leitura = await coletor.lerAvulso(unitId, req.body.expansoes);
+        return res.json({ ok: true, tempo_ms: Date.now() - inicio, via_coletor: true, ...leitura });
+      } catch (e) {
+        return res.json({ ok: false, ...descreverFalha(e, ip, porta) });
+      }
+    }
+    const client = new ModbusRTU();
     try {
-      await client.connectTCP(ip, { port: Number(req.body.porta) || LOGO.PORTA_PADRAO });
-      client.setID(Number(req.body.unit_id ?? 1));
+      await client.connectTCP(ip, { port: porta });
+      client.setID(unitId);
       client.setTimeout(config.modbusTimeoutMs);
       const leitura = await LOGO.lerTudo(client, req.body.expansoes);
       res.json({ ok: true, tempo_ms: Date.now() - inicio, ...leitura });
     } catch (e) {
-      res.json({ ok: false, erro: e.message || String(e) });
+      const falha = descreverFalha(e, ip, porta);
+      // porta recusada: o CLP está no ar mas não tem Modbus aí; procura em quais portas comuns ele responde
+      if (falha.codigo === 'recusada') falha.porta_detectada = await detectarPortaModbus(ip, unitId, porta);
+      res.json({ ok: false, ...falha });
     } finally {
       try { client.close(() => {}); } catch { /* ignora */ }
     }
@@ -331,21 +419,79 @@ module.exports = function criarApi({ modbus, notificar }) {
   // ------------------------------------------------------------------ comando de saídas
   r.post('/pontos/:id/comando', operador, async (req, res) => {
     const { rows } = await db.query(
-      `SELECT p.*, d.nome AS dispositivo FROM pontos p JOIN dispositivos d ON d.id = p.dispositivo_id WHERE p.id = $1`,
+      `SELECT p.*, d.nome AS dispositivo, d.ativo AS disp_ativo, s.ativo AS salao_ativo
+         FROM pontos p JOIN dispositivos d ON d.id = p.dispositivo_id
+         JOIN edificios e ON e.id = d.edificio_id JOIN saloes s ON s.id = e.salao_id
+        WHERE p.id = $1`,
       [req.params.id]
     );
     const p = rows[0];
     exigir(p, 'Ponto não encontrado');
+    exigir(p.salao_ativo, 'O monitoramento deste salão está desativado');
+    exigir(p.disp_ativo, 'Este dispositivo está desativado');
     exigir(p.tipo_io === 'Q' && p.permite_comando, 'Este ponto não permite comando remoto');
-    const valorLogico = !!req.body.valor;
-    const bruto = p.inverter ? !valorLogico : valorLogico;
-    await modbus.comandarSaida(p.dispositivo_id, p.numero, bruto);
-    await db.query(
+    const rotulo = `${p.dispositivo} · Q${p.numero}${p.nome ? ` (${p.nome})` : ''}`;
+    const evento = (valor, mensagem, usuarioId) => db.query(
       "INSERT INTO eventos (dispositivo_id, ponto_id, tipo, valor, mensagem, usuario_id) VALUES ($1,$2,'comando',$3,$4,$5)",
-      [p.dispositivo_id, p.id, valorLogico,
-        `${p.dispositivo} · Q${p.numero}${p.nome ? ` (${p.nome})` : ''}: comando "${valorLogico ? p.texto_ligado : p.texto_desligado}" por ${req.usuario.nome}`,
-        req.usuario.id]
-    );
+      [p.dispositivo_id, p.id, valor, mensagem, usuarioId]);
+
+    // falhas de comunicação viram mensagem para o usuário (em vez de "Erro interno")
+    const enviar = (fn) => fn().catch((e) => { throw new ErroValidacao(`Falha ao enviar o comando: ${e.message}`); });
+
+    if (p.pulso_ms) {
+      // Pulso: liga a saída (valor lógico "ligado") e o servidor a desliga sozinho após pulso_ms
+      const seg = (p.pulso_ms / 1000).toLocaleString('pt-BR');
+      await enviar(() => modbus.pulsarSaida(p.dispositivo_id, p.numero, !p.inverter, p.pulso_ms, (err) => {
+        // fim do pulso (ou falha ao desligar): registra para não passar despercebido
+        if (!err) return;
+        console.error(`[modbus] ${rotulo}: falha ao encerrar o pulso: ${err.message}`);
+        evento(true, `${rotulo}: FALHA ao desligar após o pulso (${err.message}) — verifique a saída`, null)
+          .then(() => notificar('eventos', {})).catch(() => {});
+      }));
+      await evento(true, `${rotulo}: comando "${p.texto_ligado}" (pulso de ${seg} s) por ${req.usuario.nome}`, req.usuario.id);
+    } else {
+      const valorLogico = !!req.body.valor;
+      const bruto = p.inverter ? !valorLogico : valorLogico;
+      await enviar(() => modbus.comandarSaida(p.dispositivo_id, p.numero, bruto));
+      await evento(valorLogico, `${rotulo}: comando "${valorLogico ? p.texto_ligado : p.texto_desligado}" por ${req.usuario.nome}`, req.usuario.id);
+    }
+    res.json({ ok: true });
+    notificar('eventos', {});
+  });
+
+  // ------------------------------------------------------------------ comandos de rede (NI / VM / M)
+  r.post('/comandos/:id/acionar', operador, async (req, res) => {
+    const { rows } = await db.query(
+      `SELECT c.*, d.nome AS dispositivo, d.ativo AS disp_ativo, s.ativo AS salao_ativo
+         FROM comandos c JOIN dispositivos d ON d.id = c.dispositivo_id
+         JOIN edificios e ON e.id = d.edificio_id JOIN saloes s ON s.id = e.salao_id
+        WHERE c.id = $1`, [req.params.id]);
+    const c = rows[0];
+    exigir(c, 'Comando não encontrado');
+    exigir(c.salao_ativo, 'O monitoramento deste salão está desativado');
+    exigir(c.disp_ativo, 'Este dispositivo está desativado');
+    const end = LOGO.enderecoComando(c.endereco);
+    exigir(end, `Endereço do comando inválido: ${c.endereco}`);
+    const rotulo = `${c.dispositivo} · ${c.nome} (${c.ni ? `NI${c.ni} → ` : ''}${end.texto})`;
+    const evento = (valor, mensagem, usuarioId) => db.query(
+      "INSERT INTO eventos (dispositivo_id, comando_id, tipo, valor, mensagem, usuario_id) VALUES ($1,$2,'comando',$3,$4,$5)",
+      [c.dispositivo_id, c.id, valor, mensagem, usuarioId]);
+    const enviar = (fn) => fn().catch((e) => { throw new ErroValidacao(`Falha ao enviar o comando: ${e.message}`); });
+
+    if (c.pulso_ms) {
+      const seg = (c.pulso_ms / 1000).toLocaleString('pt-BR');
+      await enviar(() => modbus.pulsarCoil(c.dispositivo_id, end.offset, c.pulso_ms, end.texto, (err) => {
+        if (!err) return;
+        console.error(`[modbus] ${rotulo}: falha ao encerrar o pulso: ${err.message}`);
+        evento(true, `${rotulo}: FALHA ao desligar após o pulso (${err.message}) — verifique o programa do CLP`, null)
+          .then(() => notificar('eventos', {})).catch(() => {});
+      }));
+      await evento(true, `${rotulo}: acionado (pulso de ${seg} s) por ${req.usuario.nome}`, req.usuario.id);
+    } else {
+      const valor = !!req.body.valor;
+      await enviar(() => modbus.comandarCoil(c.dispositivo_id, end.offset, valor));
+      await evento(valor, `${rotulo}: ${valor ? 'ligado' : 'desligado'} por ${req.usuario.nome}`, req.usuario.id);
+    }
     res.json({ ok: true });
     notificar('eventos', {});
   });
@@ -440,6 +586,93 @@ module.exports = function criarApi({ modbus, notificar }) {
     res.json({ ok: true });
   });
 
+  // ------------------------------------------------------------------ categorias dos sensores
+  function dadosCategoria(b) {
+    const nome = texto(b.nome);
+    exigir(nome, 'Informe o nome da categoria');
+    exigir(nome.length <= 40, 'O nome da categoria deve ter no máximo 40 caracteres');
+    const icone = texto(b.icone) || 'generico';
+    exigir(/^[a-z0-9_]{1,40}$/.test(icone), 'Ícone inválido');
+    const comportamento = texto(b.comportamento) || 'nenhum';
+    exigir(COMPORTAMENTOS.includes(comportamento), 'Comportamento inválido');
+    const ligado = texto(b.texto_ligado) || 'Ligado';
+    const desligado = texto(b.texto_desligado) || 'Desligado';
+    exigir(ligado.length <= 40 && desligado.length <= 40, 'Os textos de status devem ter no máximo 40 caracteres');
+    return { nome, icone, comportamento, ligado, desligado };
+  }
+
+  /** Identificador interno estável a partir do nome (sem acentos, minúsculo, com _), único na tabela. */
+  async function novaChaveCategoria(cx, nome) {
+    const base = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30) || 'categoria';
+    for (let i = 1; ; i++) {
+      const chave = i === 1 ? base : `${base}_${i}`;
+      const { rowCount } = await cx.query('SELECT 1 FROM categorias WHERE chave = $1', [chave]);
+      if (!rowCount) return chave;
+    }
+  }
+
+  r.post('/categorias', admin, async (req, res) => {
+    const c = dadosCategoria(req.body);
+    const nova = await db.transacao(async (cx) => {
+      const chave = await novaChaveCategoria(cx, c.nome);
+      const { rows } = await cx.query(
+        `INSERT INTO categorias (chave, nome, icone, comportamento, texto_ligado, texto_desligado)
+         VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
+        [chave, c.nome, c.icone, c.comportamento, c.ligado, c.desligado]);
+      return rows[0];
+    });
+    notificar('config', {});
+    res.status(201).json(nova);
+  });
+
+  r.put('/categorias/:id', admin, async (req, res) => {
+    const c = dadosCategoria(req.body);
+    const { rows } = await db.query(
+      `UPDATE categorias SET nome = $2, icone = $3, comportamento = $4, texto_ligado = $5, texto_desligado = $6
+        WHERE id = $1 RETURNING *`,
+      [req.params.id, c.nome, c.icone, c.comportamento, c.ligado, c.desligado]);
+    exigir(rows[0], 'Categoria não encontrada');
+    notificar('config', {});
+    res.json(rows[0]);
+  });
+
+  r.delete('/categorias/:id', admin, async (req, res) => {
+    const afetados = await db.transacao(async (cx) => {
+      const { rows } = await cx.query('SELECT chave FROM categorias WHERE id = $1 FOR UPDATE', [req.params.id]);
+      exigir(rows[0], 'Categoria não encontrada');
+      exigir(rows[0].chave !== 'generico', 'A categoria "Genérico" é a padrão e não pode ser excluída');
+      // os sensores que usavam a categoria passam para "Genérico"
+      const r2 = await cx.query("UPDATE pontos SET categoria = 'generico' WHERE categoria = $1", [rows[0].chave]);
+      await cx.query('DELETE FROM categorias WHERE id = $1', [req.params.id]);
+      return r2.rowCount;
+    });
+    notificar('config', {});
+    res.json({ ok: true, pontos_afetados: afetados });
+  });
+
+  // ------------------------------------------------------------------ backup / restauração do cadastro
+  const uploadBackup = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 } });
+
+  r.get('/backup', admin, async (_req, res) => {
+    const dados = await backup.exportar();
+    const d = new Date();
+    const p2 = (n) => String(n).padStart(2, '0');
+    const nome = `dashmonitor-config-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}.json`;
+    res.setHeader('Content-Disposition', `attachment; filename="${nome}"`);
+    res.type('application/json').send(JSON.stringify(dados));
+  });
+
+  r.post('/backup/restaurar', admin, uploadBackup.single('arquivo'), async (req, res) => {
+    exigir(req.file, 'Envie o arquivo de backup (.json)');
+    let dados;
+    try { dados = JSON.parse(req.file.buffer.toString('utf8')); } catch { exigir(false, 'O arquivo não é um JSON válido'); }
+    const resumo = await backup.restaurar(dados);
+    await modbus.recarregar();
+    notificar('config', {});
+    res.json({ ok: true, resumo });
+  });
+
   // ------------------------------------------------------------------ erros
   r.use((err, _req, res, _next) => {
     if (err.code === '23505') return res.status(409).json({ erro: 'Registro duplicado' });
@@ -464,4 +697,53 @@ function numerosMapa(o) {
 function removerImagem(url) {
   if (!url || !url.startsWith('/uploads/')) return;
   fs.unlink(path.join(config.diretorioUploads, path.basename(url)), () => {});
+}
+
+// portas Modbus TCP em que um LOGO! costuma estar configurado (padrão 502)
+const PORTAS_MODBUS_COMUNS = [502, 510, 503];
+
+/** Traduz o erro de conexão/leitura para uma mensagem em português e um código. */
+function descreverFalha(e, ip, porta) {
+  const bruto = e.message || String(e);
+  const codigo = e.errno || e.code || '';
+  if (codigo === 'ECONNREFUSED' || /ECONNREFUSED/.test(bruto)) {
+    return {
+      codigo: 'recusada',
+      erro: `Conexão recusada na porta ${porta}: o CLP respondeu na rede, mas não há Modbus TCP nessa porta. `
+        + 'Confira a porta configurada no LOGO!Soft Comfort (conexão Ethernet, servidor Modbus).',
+    };
+  }
+  if (['EHOSTUNREACH', 'ENETUNREACH'].includes(codigo) || /EHOSTUNREACH|ENETUNREACH/.test(bruto)) {
+    return { codigo: 'sem_rota', erro: `Sem rota até ${ip}: confira o IP e se o computador está na mesma rede do CLP.` };
+  }
+  if (/timed? ?out|ETIMEDOUT/i.test(bruto)) {
+    return {
+      codigo: 'timeout',
+      erro: `Sem resposta de ${ip}:${porta} (tempo esgotado). Confira o IP e a porta; o LOGO! atende um único cliente Modbus `
+        + 'por vez, então verifique se outro sistema não está conectado a ele.',
+    };
+  }
+  return { codigo: 'outro', erro: bruto };
+}
+
+/** Procura, nas portas comuns, uma que responda Modbus (só lê entradas; nunca escreve). Devolve a porta ou null. */
+async function detectarPortaModbus(ip, unitId, portaTestada) {
+  for (const porta of PORTAS_MODBUS_COMUNS.filter((x) => x !== portaTestada)) {
+    const client = new ModbusRTU();
+    try {
+      await Promise.race([
+        (async () => {
+          await client.connectTCP(ip, { port: porta });
+          client.setID(unitId);
+          client.setTimeout(1500);
+          await client.readDiscreteInputs(LOGO.OFFSET_I, 1);
+        })(),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('tempo esgotado')), 3000)),
+      ]);
+      return porta;
+    } catch { /* tenta a próxima */ } finally {
+      try { client.close(() => {}); } catch { /* ignora */ }
+    }
+  }
+  return null;
 }

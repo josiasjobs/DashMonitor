@@ -1,7 +1,7 @@
 // Simulador de CLPs Siemens LOGO! 8 (servidor Modbus TCP) para testes sem hardware.
 // Uso: node tools/simulador-logo.js [quantidade=3] [porta_inicial=5020]
 // Cada CLP simulado escuta em 127.0.0.1:<porta_inicial + n>, com entradas I1..I8 que
-// mudam aleatoriamente e saídas Q1..Q4 que aceitam escrita (comandos da dashboard).
+// mudam aleatoriamente, saídas Q1..Q4 e memória V / flags M que aceitam escrita (comandos da dashboard).
 const ModbusRTU = require('modbus-serial');
 
 const quantidade = Number(process.argv[2] || 3);
@@ -12,13 +12,19 @@ for (let n = 0; n < quantidade; n++) {
   const estado = { I: Array(24).fill(false), Q: Array(20).fill(false) };
   estado.I[2] = true; // ex.: sensor de nível normalmente ativo
 
+  const outros = new Map(); // memória V (offset 0..6807) e flags M (8256..8319): comandos de rede (NI)
+  const nomeCoil = (addr) => (addr >= 8256 ? `M${addr - 8256 + 1}` : `V${Math.floor(addr / 8)}.${addr % 8}`);
+
   const vetor = {
     getDiscreteInput: (addr) => estado.I[addr] ?? false,
-    getCoil: (addr) => (addr >= OFFSET_Q ? estado.Q[addr - OFFSET_Q] ?? false : false),
+    getCoil: (addr) => (addr >= OFFSET_Q && addr < OFFSET_Q + 20 ? estado.Q[addr - OFFSET_Q] ?? false : outros.get(addr) ?? false),
     setCoil: (addr, valor) => {
-      if (addr >= OFFSET_Q) {
+      if (addr >= OFFSET_Q && addr < OFFSET_Q + 20) {
         estado.Q[addr - OFFSET_Q] = !!valor;
         console.log(`[LOGO sim ${n + 1}] Q${addr - OFFSET_Q + 1} = ${valor ? 1 : 0}`);
+      } else {
+        outros.set(addr, !!valor);
+        console.log(`[LOGO sim ${n + 1}] ${nomeCoil(addr)} = ${valor ? 1 : 0}`);
       }
     },
     getInputRegister: () => 0,

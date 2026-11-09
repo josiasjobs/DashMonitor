@@ -50,4 +50,27 @@ module.exports = {
   offsetSaida(numero) {
     return this.OFFSET_Q + (numero - 1);
   },
+
+  // Comandos de rede: no LOGO!Soft Comfort cada bloco NI (entrada de rede) é ligado a um bit da memória
+  // VM (ex.: V0.0); o cliente Modbus escreve esse bit como coil. Também aceita flags M.
+  //   V0.0 .. V850.7 -> coil 1 .. 6808 (offset = byte * 8 + bit)
+  //   M1 .. M64      -> coil 8257 .. 8320 (offset 8256 ..)
+  OFFSET_V: Number(process.env.LOGO_OFFSET_V || 0),
+  OFFSET_M: Number(process.env.LOGO_OFFSET_M || 8256),
+  MAX_V_BYTE: 850,
+  MAX_M: 64,
+
+  /** Interpreta "V0.0", "v12.3" ou "M5". Retorna { texto, offset } ou null se inválido. */
+  enderecoComando(texto) {
+    const t = String(texto || '').trim().toUpperCase().replace(/^VM/, 'V').replace(',', '.');
+    let m = /^V(\d{1,3})\.([0-7])$/.exec(t);
+    if (m && Number(m[1]) <= this.MAX_V_BYTE) {
+      return { texto: `V${Number(m[1])}.${m[2]}`, offset: this.OFFSET_V + Number(m[1]) * 8 + Number(m[2]) };
+    }
+    m = /^M(\d{1,2})$/.exec(t);
+    if (m && Number(m[1]) >= 1 && Number(m[1]) <= this.MAX_M) {
+      return { texto: `M${Number(m[1])}`, offset: this.OFFSET_M + Number(m[1]) - 1 };
+    }
+    return null;
+  },
 };

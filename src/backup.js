@@ -1,0 +1,170 @@
+// Backup e restauração do cadastro (salões, edifícios, CLPs, pontos, comandos e imagens dos mapas).
+// Não inclui usuários nem eventos. A restauração sincroniza pelos IDs (upsert + remoção do que não está
+// no arquivo), para que o histórico de eventos dos CLPs que continuam existindo seja preservado.
+const fs = require('fs');
+const path = require('path');
+const db = require('./db');
+const config = require('./config');
+
+const VERSAO = 1;
+// ordem de inserção (pais antes dos filhos); a remoção usa a ordem inversa
+const TABELAS = ['categorias', 'saloes', 'edificios', 'dispositivos', 'pontos', 'comandos'];
+// ausentes em backups antigos: nesse caso a tabela atual é mantida como está
+const OPCIONAIS = ['categorias'];
+// estado de execução: é recalculado pela coleta Modbus, não faz parte da configuração
+const EXECUCAO = {
+  categorias: [], saloes: [], edificios: [], comandos: [],
+  dispositivos: ['online', 'ultimo_contato', 'ultimo_erro'],
+  pontos: ['valor', 'em_alarme', 'atualizado_em', 'fora_horario'],
+};
+// referências obrigatórias entre tabelas: tabela -> [[coluna, tabelaPai]]
+const PAIS = {
+  edificios: [['salao_id', 'saloes']],
+  dispositivos: [['edificio_id', 'edificios']],
+  pontos: [['dispositivo_id', 'dispositivos']],
+  comandos: [['dispositivo_id', 'dispositivos']],
+};
+const ARQUIVO_IMAGEM = /^mapa-[A-Za-z0-9_-]+\.(png|jpg|webp|gif)$/;
+
+class ErroBackup extends Error {
+  constructor(msg) { super(msg); this.status = 400; }
+}
+const exigir = (cond, msg) => { if (!cond) throw new ErroBackup(msg); };
+
+async function colunasDe(cx, tabela) {
+  const { rows } = await cx.query(
+    "SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1 ORDER BY ordinal_position",
+    [tabela],
+  );
+  return rows.map((x) => x.column_name).filter((c) => !EXECUCAO[tabela].includes(c));
+}
+
+/** Gera o objeto de backup (serializável em JSON). */
+async function exportar() {
+  const dados = { formato: 'dashmonitor-config', versao: VERSAO, gerado_em: new Date().toISOString(), tabelas: {}, imagens: {} };
+  await db.transacao(async (cx) => {
+    await cx.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    for (const t of TABELAS) {
+      const { rows } = await cx.query(
+        `SELECT coalesce(jsonb_agg(to_jsonb(x) - $1::text[] ORDER BY x.id), '[]'::jsonb) AS linhas FROM ${t} x`,
+        [EXECUCAO[t]],
+      );
+      dados.tabelas[t] = rows[0].linhas;
+    }
+  });
+  for (const s of dados.tabelas.saloes) {
+    const nome = nomeImagem(s.imagem_mapa);
+    if (!nome) continue;
+    try {
+      const buf = fs.readFileSync(path.join(config.diretorioUploads, nome));
+      dados.imagens[nome] = buf.toString('base64');
+    } catch { /* imagem ausente no disco: o salão volta sem mapa */ s.imagem_mapa = null; }
+  }
+  return dados;
+}
+
+function nomeImagem(url) {
+  if (typeof url !== 'string' || !url.startsWith('/uploads/')) return null;
+  const nome = path.basename(url);
+  return ARQUIVO_IMAGEM.test(nome) ? nome : null;
+}
+
+/** Confere a estrutura do arquivo antes de tocar no banco. */
+function validar(b) {
+  exigir(b && typeof b === 'object' && b.formato === 'dashmonitor-config', 'Este arquivo não é um backup do DashMonitor');
+  exigir(Number.isInteger(b.versao) && b.versao <= VERSAO, `Backup de uma versão mais nova (${b.versao}); atualize o DashMonitor`);
+  exigir(b.tabelas && typeof b.tabelas === 'object', 'Backup inválido: tabelas ausentes');
+  const ids = {};
+  for (const t of TABELAS) {
+    const linhas = b.tabelas[t];
+    if (!Array.isArray(linhas)) {
+      exigir(OPCIONAIS.includes(t), `Backup inválido: tabela "${t}" ausente`);
+      continue;
+    }
+    ids[t] = new Set();
+    for (const l of linhas) {
+      exigir(l && typeof l === 'object' && Number.isInteger(l.id) && l.id > 0, `Backup inválido: linha sem id em "${t}"`);
+      exigir(!ids[t].has(l.id), `Backup inválido: id ${l.id} repetido em "${t}"`);
+      ids[t].add(l.id);
+      for (const [col, pai] of PAIS[t] || []) {
+        exigir(ids[pai].has(l[col]), `Backup inválido: ${t} #${l.id} aponta para ${pai} inexistente`);
+      }
+    }
+  }
+  if (b.tabelas.categorias) {
+    exigir(b.tabelas.categorias.some((c) => c.chave === 'generico'), 'Backup inválido: falta a categoria "Genérico"');
+  }
+  const imagens = b.imagens && typeof b.imagens === 'object' ? b.imagens : {};
+  for (const [nome, b64] of Object.entries(imagens)) {
+    exigir(ARQUIVO_IMAGEM.test(nome) && typeof b64 === 'string', `Backup inválido: imagem "${nome}"`);
+  }
+  for (const s of b.tabelas.saloes) {
+    if (s.imagem_mapa !== null && s.imagem_mapa !== undefined) {
+      const nome = nomeImagem(s.imagem_mapa);
+      exigir(nome && imagens[nome] !== undefined, `Backup inválido: imagem do salão "${s.nome}" ausente`);
+    }
+  }
+  return imagens;
+}
+
+/** Substitui o cadastro atual pelo conteúdo do backup. Devolve um resumo com as quantidades. */
+async function restaurar(b) {
+  const imagens = validar(b);
+  fs.mkdirSync(config.diretorioUploads, { recursive: true });
+
+  // imagens novas vão para o disco antes da transação; se ela falhar, são removidas
+  const criadas = [];
+  try {
+    for (const [nome, b64] of Object.entries(imagens)) {
+      const destino = path.join(config.diretorioUploads, nome);
+      if (fs.existsSync(destino)) continue;
+      fs.writeFileSync(destino, Buffer.from(b64, 'base64'));
+      criadas.push(destino);
+    }
+    const presentes = TABELAS.filter((t) => Array.isArray(b.tabelas[t]));
+    await db.transacao(async (cx) => {
+      for (const t of [...presentes].reverse()) {
+        const ids = b.tabelas[t].map((l) => l.id);
+        await cx.query(`DELETE FROM ${t} WHERE id <> ALL($1::int[])`, [ids]);
+      }
+      for (const t of presentes) {
+        const linhas = b.tabelas[t];
+        if (!linhas.length) continue;
+        const presentes = new Set(Object.keys(linhas[0]));
+        const cols = (await colunasDe(cx, t)).filter((c) => presentes.has(c));
+        const lista = cols.map((c) => `"${c}"`).join(', ');
+        const atualiza = cols.filter((c) => c !== 'id').map((c) => `"${c}" = EXCLUDED."${c}"`).join(', ');
+        await cx.query(
+          `INSERT INTO ${t} (${lista}) SELECT ${lista} FROM jsonb_populate_recordset(NULL::${t}, $1::jsonb)
+           ON CONFLICT (id) DO UPDATE SET ${atualiza}`,
+          [JSON.stringify(linhas)],
+        );
+      }
+      // sensores cuja categoria não existe mais voltam para "Genérico"
+      await cx.query("UPDATE pontos SET categoria = 'generico' WHERE categoria NOT IN (SELECT chave FROM categorias)");
+      for (const t of TABELAS) {
+        await cx.query(
+          `SELECT setval(pg_get_serial_sequence('${t}', 'id'), coalesce((SELECT max(id) FROM ${t}), 1), (SELECT count(*) > 0 FROM ${t}))`,
+        );
+      }
+    });
+  } catch (e) {
+    for (const f of criadas) fs.unlink(f, () => {});
+    // erros de dado (códigos 22/23 do PostgreSQL) significam arquivo inválido, não falha do servidor
+    if (/^(22|23)/.test(e.code || '')) {
+      const onde = e.table ? ` (${e.table}${e.constraint ? `: ${e.constraint}` : ''})` : '';
+      throw new ErroBackup(`Backup inválido: valor não permitido${onde}`);
+    }
+    throw e;
+  }
+
+  // remove imagens de mapa que deixaram de ser usadas
+  const usadas = new Set(b.tabelas.saloes.map((s) => nomeImagem(s.imagem_mapa)).filter(Boolean));
+  for (const f of fs.readdirSync(config.diretorioUploads)) {
+    if (ARQUIVO_IMAGEM.test(f) && !usadas.has(f)) fs.unlink(path.join(config.diretorioUploads, f), () => {});
+  }
+
+  return Object.fromEntries(TABELAS.map((t) => [t, (b.tabelas[t] || []).length]));
+}
+
+module.exports = { exportar, restaurar };

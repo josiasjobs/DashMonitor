@@ -4,11 +4,11 @@
 // Pontos em alarme aparecem sempre (piscando, na posição definida); pontos críticos em alarme
 // também acendem o banner e a moldura vermelha do mapa.
 import { store } from './app.js';
-import { esc, icone, ICONES, statusPonto, textoStatus, NOMES_CATEGORIA, relativo } from './util.js';
-import { comandar } from './painel.js';
+import { esc, icone, ICONES, statusPonto, textoStatus, NOMES_CATEGORIA, relativo, comportamento } from './util.js';
+import { comandar, acionarComando, botoesComandos } from './painel.js';
 
 export function statusDispositivo(d) {
-  if (!d.ativo || !d.online) return 'of';
+  if (!d.monitorando || !d.online) return 'of';
   return store.pontosDo(d.id).some((p) => p.em_alarme) ? 'al' : 'ok';
 }
 
@@ -54,7 +54,7 @@ export function criarVista({ obterPalco, salaoId, editando = () => false, obterB
       const d = store.dispositivo(p.dispositivo_id);
       // fora da edição: só os pontos do CLP clicado e os que estão em alarme
       if (!edit && p.dispositivo_id !== clpAberto && statusPonto(p, d) !== 'al') continue;
-      html.push(`<div class="marcador ${statusPonto(p, d)} cat-${p.categoria}" data-tipo="ponto" data-id="${p.id}" style="left:${p.mapa_x}%;top:${p.mapa_y}%"
+      html.push(`<div class="marcador ${statusPonto(p, d)} comp-${comportamento(p.categoria)}" data-tipo="ponto" data-id="${p.id}" style="left:${p.mapa_x}%;top:${p.mapa_y}%"
         title="${esc(`${p.nome || p.tipo_io + p.numero} — ${textoStatus(p, d)}`)}">
         <div class="bola">${icone(p.categoria)}</div><div class="etiqueta">${esc(p.nome || `${d.nome} ${p.tipo_io}${p.numero}`)}</div></div>`);
     }
@@ -89,12 +89,14 @@ export function criarVista({ obterPalco, salaoId, editando = () => false, obterB
       const pts = store.pontosDo(d.id);
       corpo = `<h3>${esc(d.nome)}</h3><div class="mudo pequeno mono">${esc(d.ip)}:${d.porta} · ${esc(store.edificio(d.edificio_id)?.nome || '')}</div>
         <div class="linhas">
-          <div>${d.online ? '<span class="badge on">Online</span>' : '<span class="badge off">Offline</span>'}
+          <div>${!d.monitorando ? '<span class="badge ina">Desativado</span>' : d.online ? '<span class="badge on">Online</span>' : '<span class="badge off">Offline</span>'}
             <span class="mudo pequeno">${d.online ? `contato ${relativo(d.ultimo_contato)}` : esc(d.ultimo_erro || '')}</span></div>
           ${pts.map((p) => `<div class="io ${statusPonto(p, d) === 'al' ? 'alarme' : ''}" style="padding:2px 0">
             <span class="end">${p.tipo_io}${p.numero}</span><span class="led ${{ on: 'on', al: 'al', off: '' }[statusPonto(p, d)] ?? 'nd'}"></span>
-            <span class="nome">${esc(p.nome || '')}</span><span class="st">${esc(textoStatus(p, d))}</span></div>`).join('')}
-        </div>`;
+            <span class="nome">${esc(p.nome || '')}</span><span class="st">${esc(textoStatus(p, d))}
+            ${p.tipo_io === 'Q' && p.permite_comando && p.pulso_ms && podeCmd && d.online && d.monitorando
+              ? `<button class="btn pequeno" data-cmd="${p.id}" data-valor="1" title="Pulso de ${(p.pulso_ms / 1000).toLocaleString('pt-BR')} s">Acionar</button>` : ''}</span></div>`).join('')}
+        </div>${botoesComandos(d)}`;
     } else {
       const p = store.estado.pontos.find((i) => i.id === popup.id);
       if (!p || p.mapa_x === null) { popup = null; el.innerHTML = ''; return; }
@@ -104,9 +106,10 @@ export function criarVista({ obterPalco, salaoId, editando = () => false, obterB
         <div class="mudo pequeno">${esc(NOMES_CATEGORIA[p.categoria] || '')} · ${esc(d.nome)} ${p.tipo_io}${p.numero}</div>
         <div class="linhas"><div><strong style="color:${statusPonto(p, d) === 'al' ? 'var(--alarme)' : 'inherit'}">${esc(textoStatus(p, d))}</strong></div>
           <div class="mudo pequeno">Atualizado ${relativo(p.atualizado_em)}</div></div>
-        ${p.tipo_io === 'Q' && p.permite_comando && podeCmd && d.online ? `<div class="acoes">
-          <button class="btn pequeno" data-cmd="${p.id}" data-valor="1">${esc(p.texto_ligado)}</button>
-          <button class="btn pequeno" data-cmd="${p.id}" data-valor="0">${esc(p.texto_desligado)}</button></div>` : ''}`;
+        ${p.tipo_io === 'Q' && p.permite_comando && podeCmd && d.online ? `<div class="acoes">${p.pulso_ms
+          ? `<button class="btn pequeno" data-cmd="${p.id}" data-valor="1">Acionar</button>`
+          : `<button class="btn pequeno" data-cmd="${p.id}" data-valor="1">${esc(p.texto_ligado)}</button>
+          <button class="btn pequeno" data-cmd="${p.id}" data-valor="0">${esc(p.texto_desligado)}</button>`}</div>` : ''}`;
     }
     el.innerHTML = `<div class="popup" style="left:${x}%;top:${y}%">${corpo}
       <div class="acoes" style="margin-top:8px"><a class="btn pequeno" href="#/eventos">Histórico</a>
@@ -119,6 +122,8 @@ export function criarVista({ obterPalco, salaoId, editando = () => false, obterB
     if (editando()) return;
     const cmd = ev.target.closest('[data-cmd]');
     if (cmd) { comandar(Number(cmd.dataset.cmd), cmd.dataset.valor === '1'); return; }
+    const rede = ev.target.closest('[data-cmd-rede]');
+    if (rede) { acionarComando(Number(rede.dataset.cmdRede), rede.dataset.valor === '1'); return; }
     if (ev.target.closest('[data-acao="fechar-popup"]')) {
       // fechar o balão do CLP também esconde os pontos dele; o de um ponto mantém o grupo aberto
       if (popup?.tipo === 'dispositivo') clpAberto = null;

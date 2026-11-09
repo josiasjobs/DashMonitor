@@ -66,6 +66,7 @@ async function main() {
     if (encerrando) return;
     encerrando = true;
     console.log('[dashmonitor] Encerrando...');
+    await modbus.desligarPulsos().catch(() => {});
     modbus.parar();
     for (const ws of wss.clients) ws.terminate();
     server.close();

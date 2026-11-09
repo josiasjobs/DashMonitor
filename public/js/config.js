@@ -1,6 +1,7 @@
 // Tela "Configurações" (somente administradores): salões, edifícios, CLPs LOGO! e usuários.
 import { store, recarregarEstado } from './app.js';
-import { api, esc, toast, abrirModal, fecharModal, confirmar, NOMES_CATEGORIA, dataHora } from './util.js';
+import { api, esc, toast, abrirModal, fecharModal, confirmar, NOMES_CATEGORIA, CATEGORIAS, icone, dataHora } from './util.js';
+import { LISTA_ICONES } from './icones.js';
 
 let raiz;
 let aba = 'dispositivos';
@@ -17,22 +18,22 @@ const MODELOS = [
   'LOGO! 230RCE (6ED1052-1FB08-0BA2)',
 ];
 
-// Textos sugeridos ao escolher a categoria do ponto
-const SUGESTOES = {
-  presenca: ['Presença detectada', 'Sem presença'], sirene: ['Tocando', 'Silenciosa'], motor: ['Em funcionamento', 'Parado'],
-  nivel: ['Nível alto', 'Nível baixo'], porta: ['Aberta', 'Fechada'], bomba: ['Ligada', 'Desligada'],
-  iluminacao: ['Acesa', 'Apagada'], alarme: ['Falha', 'Normal'], temperatura: ['Temperatura alta', 'Normal'], generico: ['Ligado', 'Desligado'],
+// Comportamento do marcador no mapa quando o ponto está ligado (campo "comportamento" da categoria)
+const COMPORTAMENTOS = {
+  nenhum: 'Nenhuma', girar: 'Girar (motor, bomba, ventilador)', tremer: 'Tremer (sirene)',
+  acender: 'Acender, amarelo brilhante (iluminação)', pulsar: 'Onda mais rápida (presença)',
 };
 
 function render(el) {
   raiz = el;
   el.innerHTML = `
     <div class="abas">
-      ${[['dispositivos', 'Dispositivos (CLP)'], ['edificios', 'Edifícios'], ['saloes', 'Salões'], ['usuarios', 'Usuários']]
+      ${[['dispositivos', 'Dispositivos (CLP)'], ['edificios', 'Edifícios'], ['saloes', 'Salões'], ['categorias', 'Categorias'], ['usuarios', 'Usuários'], ['backup', 'Backup']]
         .map(([k, v]) => `<button data-aba="${k}" class="${aba === k ? 'ativo' : ''}">${v}</button>`).join('')}
     </div>
     <div id="aba"></div>`;
   el.onclick = aoClicar;
+  el.onchange = aoEscolherBackup;
   desenharAba();
 }
 
@@ -41,6 +42,8 @@ function desenharAba() {
   if (aba === 'saloes') el.innerHTML = abaSaloes();
   else if (aba === 'edificios') el.innerHTML = abaEdificios();
   else if (aba === 'dispositivos') el.innerHTML = abaDispositivos();
+  else if (aba === 'backup') el.innerHTML = abaBackup();
+  else if (aba === 'categorias') el.innerHTML = abaCategorias();
   else { el.innerHTML = '<div class="cartao vazio">Carregando…</div>'; abaUsuarios().then((h) => { el.innerHTML = h; }); }
 }
 
@@ -49,10 +52,13 @@ const cartao = (titulo, botao, corpo) => `<div class="cartao"><div class="cartao
 function abaSaloes() {
   const s = store.estado.saloes;
   return cartao('Salões de Assembleia', '<button class="btn primario" data-novo="salao">+ Novo salão</button>', s.length ? `
-    <div class="tabela-wrap"><table><thead><tr><th>Nome</th><th>Endereço</th><th>Edifícios</th><th>Mapa</th><th></th></tr></thead><tbody>
+    <div class="tabela-wrap"><table><thead><tr><th>Nome</th><th>Endereço</th><th>Edifícios</th><th>Mapa</th><th>Monitoramento</th><th></th></tr></thead><tbody>
     ${s.map((x) => `<tr><td>${esc(x.nome)}</td><td>${esc(x.endereco || '')}</td><td>${store.edificiosDo(x.id).length}</td>
       <td>${x.imagem_mapa ? '✔' : '<span class="mudo">—</span>'}</td>
-      <td style="text-align:right;white-space:nowrap"><button class="btn pequeno" data-editar="salao:${x.id}">Editar</button>
+      <td>${x.ativo ? '<span class="badge on">Ativo</span>' : '<span class="badge ina">Desativado</span>'}</td>
+      <td style="text-align:right;white-space:nowrap">
+      <button class="btn pequeno" data-ativo-salao="${x.id}:${x.ativo ? 0 : 1}">${x.ativo ? 'Desativar' : 'Ativar'}</button>
+      <button class="btn pequeno" data-editar="salao:${x.id}">Editar</button>
       <button class="btn pequeno perigo" data-excluir="salao:${x.id}">Excluir</button></td></tr>`).join('')}
     </tbody></table></div>` : '<div class="vazio">Nenhum salão cadastrado.</div>');
 }
@@ -81,11 +87,85 @@ function abaDispositivos() {
         <td>${esc(ed?.nome)}<div class="mudo pequeno">${esc(store.salao(ed?.salao_id)?.nome)}</div></td>
         <td class="mono pequeno">${esc(x.ip)}:${x.porta}<div class="mudo">unit ${x.unit_id} · ${x.intervalo_ms} ms</div></td>
         <td class="mono pequeno">${mon || '<span class="mudo">nenhum</span>'}</td>
-        <td>${!x.ativo ? '<span class="badge ina">Desativado</span>' : x.online ? '<span class="badge on">Online</span>' : `<span class="badge off" title="${esc(x.ultimo_erro || '')}">Offline</span>`}</td>
+        <td>${!x.ativo ? '<span class="badge ina">Desativado</span>'
+          : !x.monitorando ? '<span class="badge ina" title="O monitoramento do salão está desativado">Salão desativado</span>' : x.online ? '<span class="badge on">Online</span>' : `<span class="badge off" title="${esc(x.ultimo_erro || '')}">Offline</span>`}</td>
         <td style="text-align:right;white-space:nowrap"><button class="btn pequeno" data-editar="dispositivo:${x.id}">Editar</button>
         <button class="btn pequeno perigo" data-excluir="dispositivo:${x.id}">Excluir</button></td></tr>`;
     }).join('')}
     </tbody></table></div>` : '<div class="vazio">Nenhum dispositivo cadastrado.</div>');
+}
+
+function abaCategorias() {
+  const usos = (chave) => store.estado.pontos.filter((p) => p.categoria === chave).length;
+  const lista = Object.values(CATEGORIAS);
+  return cartao('Categorias dos sensores', '<button class="btn primario" data-novo="categoria">+ Nova categoria</button>', `
+    <p class="mudo pequeno" style="margin-top:-6px">A categoria define o <b>nome</b>, o <b>ícone</b> e a <b>animação no mapa</b> de um sensor.
+      Escolha a categoria de cada sensor ao editar um dispositivo.</p>
+    <div class="tabela-wrap"><table><thead><tr><th>Ícone</th><th>Nome</th><th>Animação no mapa</th><th>Texto sugerido (ligado / desligado)</th><th>Sensores</th><th></th></tr></thead><tbody>
+    ${lista.map((c) => `<tr><td><span class="cat-ic">${icone(c.chave)}</span></td><td>${esc(c.nome)}</td>
+      <td class="pequeno">${esc(COMPORTAMENTOS[c.comportamento] || c.comportamento)}</td>
+      <td class="pequeno">${esc(c.texto_ligado)} / ${esc(c.texto_desligado)}</td><td>${usos(c.chave)}</td>
+      <td style="text-align:right;white-space:nowrap"><button class="btn pequeno" data-editar="categoria:${c.id}">Editar</button>
+      ${c.chave === 'generico' ? '' : `<button class="btn pequeno perigo" data-excluir="categoria:${c.id}">Excluir</button>`}</td></tr>`).join('')}
+    </tbody></table></div>`);
+}
+
+function formCategoria(c) {
+  const id = c?.id;
+  c = c || { icone: 'generico', comportamento: 'nenhum', texto_ligado: 'Ligado', texto_desligado: 'Desligado' };
+  const caixa = modalForm(id ? 'Editar categoria' : 'Nova categoria', `
+    <label>Nome da categoria <input name="nome" value="${esc(c.nome || '')}" required maxlength="40" placeholder="Ex.: Extintor, Portão automático"></label>
+    <div><div class="mudo pequeno" style="margin-bottom:6px">Ícone (clique para escolher)</div>
+      <div class="grade-icones">${LISTA_ICONES.map((i) => `<button type="button" class="icone-op ${i.chave === c.icone ? 'sel' : ''}" data-icone="${esc(i.chave)}" title="${esc(i.nome)}">${i.svg}</button>`).join('')}</div>
+      <input type="hidden" name="icone" value="${esc(c.icone)}"></div>
+    <label>Animação no mapa quando o sensor está ligado
+      <select name="comportamento">${Object.entries(COMPORTAMENTOS).map(([k, v]) => `<option value="${k}" ${k === c.comportamento ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    <div class="grade-form">
+      <label>Texto sugerido: ligado <input name="texto_ligado" value="${esc(c.texto_ligado)}" maxlength="40"></label>
+      <label>Texto sugerido: desligado <input name="texto_desligado" value="${esc(c.texto_desligado)}" maxlength="40"></label>
+    </div>
+    <p class="mudo pequeno" style="margin:0">Os textos sugeridos são preenchidos automaticamente quando você escolhe esta categoria para um sensor.</p>`,
+  async (f) => {
+    const corpo = { nome: f.nome.value, icone: f.icone.value, comportamento: f.comportamento.value,
+      texto_ligado: f.texto_ligado.value, texto_desligado: f.texto_desligado.value };
+    await api(id ? `/categorias/${id}` : '/categorias', { metodo: id ? 'PUT' : 'POST', corpo });
+  }, { estreito: false });
+  caixa.querySelector('.grade-icones').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-icone]');
+    if (!b) return;
+    caixa.querySelector('[name=icone]').value = b.dataset.icone;
+    caixa.querySelectorAll('.icone-op').forEach((x) => x.classList.toggle('sel', x === b));
+  });
+}
+
+function abaBackup() {
+  return cartao('Backup das configurações', '', `
+    <p>O backup é um arquivo <span class="mono">.json</span> com o cadastro completo: <b>salões, edifícios, CLPs, pontos, comandos de rede e imagens dos mapas</b>.
+    Usuários e histórico de eventos <b>não</b> entram.</p>
+    <p class="mudo pequeno">Para migrar para outro computador: instale o DashMonitor lá, entre como administrador e restaure o arquivo.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <a class="btn primario" href="/api/backup" download style="text-decoration:none">Baixar backup</a>
+      <button class="btn perigo" data-backup="restaurar">Restaurar backup…</button>
+      <input type="file" id="arquivo-backup" accept=".json,application/json" hidden>
+    </div>
+    <p class="mudo pequeno" style="margin-top:12px">Restaurar <b>substitui</b> todo o cadastro atual pelo conteúdo do arquivo.
+    O histórico de eventos dos CLPs que continuarem existindo é mantido.</p>`);
+}
+
+async function aoEscolherBackup(e) {
+  if (e.target.id !== 'arquivo-backup') return;
+  const arquivo = e.target.files[0];
+  e.target.value = '';
+  if (!arquivo) return;
+  if (!(await confirmar(`Restaurar "${arquivo.name}"? Todo o cadastro atual (salões, edifícios, CLPs, pontos, comandos e mapas) `
+    + 'será substituído pelo conteúdo do arquivo. Faça um backup antes se tiver dúvida.', { botao: 'Restaurar', perigo: true }))) return;
+  const formData = new FormData();
+  formData.append('arquivo', arquivo);
+  try {
+    const { resumo } = await api('/backup/restaurar', { metodo: 'POST', formData });
+    toast(`Backup restaurado: ${resumo.saloes} salão(ões), ${resumo.edificios} edifício(s), ${resumo.dispositivos} CLP(s), ${resumo.pontos} ponto(s)`, 'ok', 8000);
+    await recarregarEstado();
+  } catch (err) { toast(err.message, 'erro', 8000); }
 }
 
 async function abaUsuarios() {
@@ -103,8 +183,22 @@ async function abaUsuarios() {
 
 // ------------------------------------------------------------------ ações
 async function aoClicar(e) {
-  const b = e.target.closest('[data-aba],[data-novo],[data-editar],[data-excluir]');
+  const b = e.target.closest('[data-aba],[data-novo],[data-editar],[data-excluir],[data-ativo-salao],[data-backup]');
   if (!b) return;
+  if (b.dataset.backup) return raiz.querySelector('#arquivo-backup').click();
+  if (b.dataset.ativoSalao) {
+    const [id, valor] = b.dataset.ativoSalao.split(':').map(Number);
+    const nome = store.salao(id)?.nome;
+    if (!valor && !(await confirmar(`Desativar o monitoramento de "${nome}"? A coleta de todos os CLPs deste salão será parada `
+      + '(sem leituras, alarmes ou comandos). O cadastro, o mapa e o histórico são mantidos.', { botao: 'Desativar', perigo: true }))) return;
+    try {
+      await api(`/saloes/${id}/ativo`, { metodo: 'PUT', corpo: { ativo: !!valor } });
+      toast(valor ? 'Monitoramento ativado' : 'Monitoramento desativado', 'ok');
+      await recarregarEstado();
+      desenharAba();
+    } catch (err) { toast(err.message, 'erro'); }
+    return;
+  }
   if (b.dataset.aba) {
     aba = b.dataset.aba;
     raiz.querySelectorAll('.abas button').forEach((x) => x.classList.toggle('ativo', x.dataset.aba === aba));
@@ -115,6 +209,7 @@ async function aoClicar(e) {
     const [tipo, id] = b.dataset.editar.split(':');
     let item;
     if (tipo === 'usuario') item = JSON.parse(b.closest('tr').dataset.usuario);
+    if (tipo === 'categoria') item = store.estado.categorias.find((c) => c.id === Number(id));
     return abrirFormulario(tipo, Number(id), item);
   }
   if (b.dataset.excluir) {
@@ -124,9 +219,10 @@ async function aoClicar(e) {
       edificio: 'Excluir este edifício? Os CLPs, pontos e o histórico dele serão apagados.',
       dispositivo: 'Excluir este dispositivo? Os pontos e o histórico dele serão apagados.',
       usuario: 'Excluir este usuário?',
+      categoria: avisoExcluirCategoria(Number(id)),
     };
     if (!(await confirmar(avisos[tipo], { botao: 'Excluir', perigo: true }))) return;
-    const rota = { salao: 'saloes', edificio: 'edificios', dispositivo: 'dispositivos', usuario: 'usuarios' }[tipo];
+    const rota = { salao: 'saloes', edificio: 'edificios', dispositivo: 'dispositivos', usuario: 'usuarios', categoria: 'categorias' }[tipo];
     try {
       await api(`/${rota}/${id}`, { metodo: 'DELETE' });
       toast('Excluído', 'ok');
@@ -136,7 +232,14 @@ async function aoClicar(e) {
   }
 }
 
+function avisoExcluirCategoria(id) {
+  const c = store.estado.categorias.find((x) => x.id === id);
+  const n = c ? store.estado.pontos.filter((p) => p.categoria === c.chave).length : 0;
+  return `Excluir a categoria "${c?.nome ?? ''}"?${n ? ` ${n} sensor(es) que a usam passarão para a categoria "Genérico".` : ''}`;
+}
+
 function abrirFormulario(tipo, id, item) {
+  if (tipo === 'categoria') return formCategoria(item);
   if (tipo === 'salao') return formSalao(id);
   if (tipo === 'edificio') return formEdificio(id);
   if (tipo === 'dispositivo') return formDispositivo(id);
@@ -210,7 +313,7 @@ function formUsuario(u) {
 // ------------------------------------------------------------------ formulário do CLP
 async function formDispositivo(id) {
   let d = {
-    nome: '', modelo: MODELOS[0], ip: '', porta: 502, unit_id: 1, intervalo_ms: 1000, ativo: true, expansoes: 0, pontos: [],
+    nome: '', modelo: MODELOS[0], ip: '', porta: 502, unit_id: 1, intervalo_ms: 1000, ativo: true, expansoes: 0, pontos: [], comandos: [],
     edificio_id: store.edificiosDo(store.salaoAtual())[0]?.id ?? store.estado.edificios[0]?.id,
   };
   if (id) {
@@ -243,6 +346,17 @@ async function formDispositivo(id) {
       <div class="tabela-wrap"><table class="io-tabela">
         <thead><tr><th title="Monitorar">Mon.</th><th>I/O</th><th>Nome / função</th><th>Categoria</th><th title="Inverter lógica (contato NF)">Inv.</th><th>Alarme</th><th title="Crítico: em alarme, mostra um banner e uma faixa vermelha piscando em volta do mapa">Crít.</th><th>Texto ligado</th><th>Texto desligado</th><th title="Permitir comando remoto">Cmd.</th><th title="Exibir o status em um card lateral da Tela do mapa (máx. 8 por salão: 4 à esquerda e 4 à direita)">Card</th></tr></thead>
         <tbody>${linhasIO(d.expansoes, d.pontos)}</tbody></table></div>
+    </div>
+    <div>
+      <h3 style="margin-bottom:4px">Comandos de rede (entradas NI)</h3>
+      <p class="mudo pequeno" style="margin:0 0 8px">Botões que escrevem um bit no CLP — use para acionar uma <b>entrada de rede NI</b> do programa
+        (ex.: abrir o portão). No LOGO!Soft Comfort, veja nas propriedades do bloco NI o <b>endereço VM</b> ligado a ele (ex.: <span class="mono">V0.0</span>)
+        e marque "Permitir acesso Modbus". Também aceita flags <span class="mono">M1</span>–<span class="mono">M64</span>.
+        Com <b>pulso</b> o botão é "Acionar" (liga e desliga sozinho); sem pulso, Ligar/Desligar.</p>
+      <div class="tabela-wrap"><table class="io-tabela">
+        <thead><tr><th>Nome do botão</th><th title="Número do bloco NI no programa (só referência)">NI</th><th>Endereço VM / M</th><th title="Vazio = Ligar/Desligar mantido">Pulso (s)</th><th></th></tr></thead>
+        <tbody id="comandos">${(d.comandos || []).map(linhaComando).join('')}</tbody></table></div>
+      <button type="button" class="btn pequeno" data-novo-comando style="margin-top:8px">+ Adicionar comando</button>
     </div>`,
   async (f) => {
     const pontos = lerLinhasIO(f);
@@ -250,10 +364,19 @@ async function formDispositivo(id) {
       // as linhas de I/O também têm campos "nome": f.nome seria uma lista, então busca o do cabeçalho
       nome: f.querySelector('.grade-form [name=nome]').value, edificio_id: Number(f.edificio_id.value), modelo: f.modelo.value, ip: f.ip.value.trim(),
       porta: Number(f.porta.value), unit_id: Number(f.unit_id.value), intervalo_ms: Number(f.intervalo_ms.value),
-      expansoes: Number(f.expansoes.value), ativo: f.ativo.value === '1', pontos,
+      expansoes: Number(f.expansoes.value), ativo: f.ativo.value === '1', pontos, comandos: lerComandos(f),
     };
     await api(id ? `/dispositivos/${id}` : '/dispositivos', { metodo: id ? 'PUT' : 'POST', corpo });
   }, { estreito: false });
+
+  c.querySelector('[data-novo-comando]').addEventListener('click', () => {
+    const tb = c.querySelector('#comandos');
+    tb.insertAdjacentHTML('beforeend', linhaComando({ pulso_ms: 1000 }));
+    tb.lastElementChild.querySelector('[name=cmd_nome]').focus();
+  });
+  c.querySelector('#comandos').addEventListener('click', (e) => {
+    if (e.target.closest('[data-remover-comando]')) e.target.closest('tr').remove();
+  });
 
   // Ao alterar o número de módulos de expansão, refaz a tabela preservando o que já foi preenchido
   c.querySelector('[name=expansoes]').addEventListener('change', (e) => {
@@ -262,6 +385,10 @@ async function formDispositivo(id) {
   });
 
   // Interações da tabela de I/O
+  c.querySelector('.io-tabela tbody').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-horario]');
+    if (b) abrirPopupHorario(b.closest('tr'));
+  });
   c.querySelector('tbody').addEventListener('change', (e) => {
     const tr = e.target.closest('tr');
     if (e.target.name === 'monitorar') {
@@ -269,6 +396,7 @@ async function formDispositivo(id) {
       if (!e.target.checked) tr.querySelector('[name=card]').checked = false; // card só para pontos monitorados
     }
     if (e.target.name === 'alarme_quando') habilitarCritico(tr);
+    if (e.target.name === 'permite_comando') tr.querySelector('[name=pulso_s]').disabled = !e.target.checked;
     if (e.target.name === 'card' && e.target.checked) {
       tr.querySelector('[name=monitorar]').checked = true;
       tr.classList.remove('desativado');
@@ -276,10 +404,11 @@ async function formDispositivo(id) {
     if (e.target.name === 'categoria') {
       const lig = tr.querySelector('[name=texto_ligado]');
       const des = tr.querySelector('[name=texto_desligado]');
-      const padroes = Object.values(SUGESTOES);
+      const padroes = Object.values(CATEGORIAS).map((c) => [c.texto_ligado, c.texto_desligado]);
       // só substitui textos que ainda são sugestões automáticas
       if (padroes.some(([a, b]) => a === lig.value && b === des.value)) {
-        [lig.value, des.value] = SUGESTOES[e.target.value] || SUGESTOES.generico;
+        const cat = CATEGORIAS[e.target.value] || CATEGORIAS.generico;
+        [lig.value, des.value] = [cat.texto_ligado, cat.texto_desligado];
       }
       if (e.target.value === 'alarme' && tr.querySelector('[name=alarme_quando]').value === 'nunca') {
         tr.querySelector('[name=alarme_quando]').value = 'ligado';
@@ -302,12 +431,26 @@ async function formDispositivo(id) {
       const r = await api('/testar-conexao', { metodo: 'POST', corpo: { ip: f.ip.value.trim(), porta: Number(f.porta.value), unit_id: Number(f.unit_id.value), expansoes: Number(f.expansoes.value) } });
       if (r.ok) {
         saida.className = 'pequeno teste-ok';
-        saida.textContent = `✔ Comunicação OK em ${r.tempo_ms} ms — valores lidos exibidos na tabela.`;
+        saida.textContent = `✔ Comunicação OK na porta ${f.porta.value} em ${r.tempo_ms} ms — valores lidos exibidos na tabela.`;
         r.entradas.forEach((v, i) => mostrarLeitura(c, `I${i + 1}`, v));
         r.saidas.forEach((v, i) => mostrarLeitura(c, `Q${i + 1}`, v));
       } else {
         saida.className = 'pequeno teste-erro';
-        saida.textContent = `✖ Falha: ${r.erro}`;
+        if (r.porta_detectada) {
+          saida.textContent = `⚠ Porta ${f.porta.value} recusada. Este CLP responde Modbus na porta ${r.porta_detectada}. `;
+          const usar = document.createElement('button');
+          usar.type = 'button';
+          usar.className = 'btn pequeno';
+          usar.textContent = `Usar porta ${r.porta_detectada}`;
+          usar.onclick = () => {
+            f.porta.value = r.porta_detectada;
+            saida.className = 'pequeno mudo';
+            saida.textContent = `Porta alterada para ${r.porta_detectada}. Clique em "Testar conexão" para confirmar.`;
+          };
+          saida.append(usar);
+        } else {
+          saida.textContent = `✖ Falha: ${r.erro}`;
+        }
       }
     } catch (err) {
       saida.className = 'pequeno teste-erro';
@@ -328,7 +471,10 @@ function linhasIO(expansoes, pontos) {
     return `<tr data-io="${t}${n}" data-card-posicao="${temPosicao ? p.card_posicao : ''}" class="${p.monitorar ? '' : 'desativado'}">
       <td><input type="checkbox" name="monitorar" ${p.monitorar ? 'checked' : ''} title="Monitorar"></td>
       <td class="end" title="${(t === 'I' ? n > 8 : n > 4) ? 'Módulo de expansão DM8' : 'CPU LOGO!'}">${t}${n}${(t === 'I' ? n > 8 : n > 4) ? '<sup class="mudo">DM8</sup>' : ''} <span class="leitura" data-leitura></span></td>
-      <td><input name="nome" value="${esc(p.nome || '')}" placeholder="${t === 'I' ? 'Ex.: Sensor presença portão' : 'Ex.: Sirene'}"></td>
+      <td><div class="nome-cel"><input name="nome" value="${esc(p.nome || '')}" placeholder="${t === 'I' ? 'Ex.: Sensor presença portão' : 'Ex.: Sirene'}">
+        <button type="button" class="btn-relogio ${p.horario_ativo ? 'ativo' : ''}" data-horario title="Programação de horário">${ICONE_RELOGIO}</button></div>
+        <input type="hidden" name="horario_json" value="${esc(JSON.stringify({ ativo: !!p.horario_ativo, faixas: p.horario?.faixas || [] }))}">
+        <div class="horario-resumo">${esc(resumirHorario(!!p.horario_ativo, p.horario?.faixas || []))}</div></td>
       <td><select name="categoria">${Object.entries(NOMES_CATEGORIA).map(([k, v]) => `<option value="${k}" ${k === p.categoria ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
       <td style="text-align:center"><input type="checkbox" name="inverter" ${p.inverter ? 'checked' : ''} title="Inverter lógica (contato NF)"></td>
       <td><select name="alarme_quando">
@@ -339,11 +485,36 @@ function linhasIO(expansoes, pontos) {
         ${p.alarme_quando === 'nunca' ? 'disabled' : ''} title="Crítico: em alarme, mostra banner e faixa vermelha piscando no mapa (exige condição de alarme)"></td>
       <td><input name="texto_ligado" value="${esc(p.texto_ligado)}" style="min-width:90px"></td>
       <td><input name="texto_desligado" value="${esc(p.texto_desligado)}" style="min-width:90px"></td>
-      <td style="text-align:center">${t === 'Q' ? `<input type="checkbox" name="permite_comando" ${p.permite_comando ? 'checked' : ''} title="Permitir ligar/desligar pela dashboard">` : '<span class="mudo">—</span>'}</td>
+      <td style="text-align:center;white-space:nowrap">${t === 'Q' ? `<input type="checkbox" name="permite_comando" ${p.permite_comando ? 'checked' : ''} title="Permitir comando pela dashboard">
+        <input type="number" name="pulso_s" min="0.2" max="30" step="0.1" placeholder="pulso s" style="width:76px"
+          value="${p.pulso_s ?? (p.pulso_ms ? p.pulso_ms / 1000 : '')}" ${p.permite_comando ? '' : 'disabled'}
+          title="Pulso em segundos (ex.: 1,5 para portão): o botão vira &quot;Acionar&quot;, liga a saída e ela desliga sozinha. Vazio = Ligar/Desligar mantido.">`
+        : '<span class="mudo">—</span>'}</td>
       <td style="text-align:center;white-space:nowrap"><input type="checkbox" name="card" ${card ? 'checked' : ''} title="Exibir em um card lateral da Tela do mapa">${
         temPosicao ? ` <span class="mudo pequeno mono" title="Posição atual na Tela do mapa">${p.card_posicao < 4 ? 'E' : 'D'}${(p.card_posicao % 4) + 1}</span>` : ''}</td>
     </tr>`;
   }).join('');
+}
+
+function linhaComando(c) {
+  return `<tr data-comando="${c.id ?? ''}">
+    <td><input name="cmd_nome" value="${esc(c.nome || '')}" placeholder="Ex.: Abrir portão" style="min-width:160px"></td>
+    <td><input name="cmd_ni" type="number" min="1" max="64" value="${c.ni ?? ''}" placeholder="NI" style="width:70px"></td>
+    <td><input name="cmd_endereco" value="${esc(c.endereco || '')}" placeholder="V0.0" class="mono" style="width:110px"></td>
+    <td><input name="cmd_pulso" type="number" min="0.2" max="30" step="0.1" value="${c.pulso_ms ? c.pulso_ms / 1000 : ''}" placeholder="manter" style="width:90px"></td>
+    <td style="text-align:right"><button type="button" class="btn pequeno perigo" data-remover-comando title="Remover comando">✕</button></td>
+  </tr>`;
+}
+
+function lerComandos(f) {
+  return [...f.querySelectorAll('#comandos tr')].map((tr) => {
+    const v = (n) => tr.querySelector(`[name=${n}]`).value.trim();
+    return {
+      id: tr.dataset.comando ? Number(tr.dataset.comando) : null,
+      nome: v('cmd_nome'), ni: v('cmd_ni'), endereco: v('cmd_endereco'),
+      pulso_ms: v('cmd_pulso') === '' ? null : Math.round(Number(v('cmd_pulso')) * 1000),
+    };
+  });
 }
 
 /** "Crítico" só vale para pontos com condição de alarme. */
@@ -352,6 +523,126 @@ function habilitarCritico(tr) {
   const c = tr.querySelector('[name=critico]');
   c.disabled = semAlarme;
   if (semAlarme) c.checked = false;
+}
+
+// ------------------------------------------------------------------ programação de horário do sensor
+const ICONE_RELOGIO = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+const DIAS_CURTOS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+const DIAS_NOMES = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+const DIAS_ABREV = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+/** [1,2,3,4,5] -> "Seg–Sex"; [0,6] -> "Dom, Sáb". */
+function resumirDias(dias) {
+  const d = [...new Set(dias)].sort((a, b) => a - b);
+  if (d.length === 7) return 'Todos os dias';
+  const partes = [];
+  for (let i = 0; i < d.length;) {
+    let j = i;
+    while (j + 1 < d.length && d[j + 1] === d[j] + 1) j++;
+    if (j - i >= 2) partes.push(`${DIAS_ABREV[d[i]]}–${DIAS_ABREV[d[j]]}`);
+    else for (let k = i; k <= j; k++) partes.push(DIAS_ABREV[d[k]]);
+    i = j + 1;
+  }
+  return partes.join(', ');
+}
+function resumirHorario(ativo, faixas) {
+  if (!ativo) return '';
+  if (!faixas.length) return 'Horário ativo, sem faixas';
+  return faixas.map((f) => `${resumirDias(f.dias)} ${f.inicio}–${f.fim}`).join(' · ');
+}
+function lerHorarioLinha(tr) {
+  let h = { ativo: false, faixas: [] };
+  try { h = JSON.parse(tr.querySelector('[name=horario_json]').value); } catch { /* mantém padrão */ }
+  return { horario_ativo: !!h.ativo, horario: { faixas: h.faixas || [] } };
+}
+
+/** Popup (sobre o formulário do dispositivo) para ativar e editar os dias/horários de um sensor. */
+function abrirPopupHorario(tr) {
+  const io = tr.dataset.io;
+  const atual = lerHorarioLinha(tr);
+  let ativo = atual.horario_ativo;
+  const faixas = atual.horario.faixas.map((f) => ({ ...f, dias: [...f.dias] }));
+  const nome = tr.querySelector('[name=nome]').value.trim();
+
+  const ov = document.createElement('div');
+  ov.className = 'modal';
+  ov.style.zIndex = 110;
+  ov.innerHTML = `<div class="modal-caixa estreito" style="width:min(540px,100%)">
+    <div class="modal-cab"><h2>Horário · ${esc(io)}${nome ? ` · ${esc(nome)}` : ''}</h2><button type="button" class="btn fantasma" data-x>✕</button></div>
+    <div class="modal-corpo">
+      <label style="display:flex;gap:8px;align-items:center;font-weight:600">
+        <input type="checkbox" id="h-ativo" ${ativo ? 'checked' : ''}> Programação de horário ativa</label>
+      <p style="margin:0">Escolha os <b>dias da semana</b> e o <b>horário</b> em que este sensor deve ficar <b>ativo</b>.</p>
+      <p class="mudo pequeno" style="margin:0">Fora desses dias e horários o sensor fica parado: não registra status, alarmes nem eventos.
+        Se precisar de um horário que passa da meia-noite (ex.: das 22:00 às 06:00), basta colocar o início maior que o fim.</p>
+      <div id="h-faixas" style="display:grid;gap:10px"></div>
+      <div><button type="button" class="btn" id="h-add">+ Adicionar faixa</button></div>
+      <p class="teste-erro pequeno" id="h-erro" style="margin:0"></p>
+    </div>
+    <div class="modal-rod"><button type="button" class="btn" data-x>Cancelar</button><button type="button" class="btn primario" id="h-salvar">Salvar</button></div>
+  </div>`;
+  document.body.append(ov);
+
+  const fechar = () => { document.removeEventListener('keydown', aoTecla, true); ov.remove(); };
+  const aoTecla = (e) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); fechar(); } };
+  document.addEventListener('keydown', aoTecla, true);
+  ov.addEventListener('mousedown', (e) => { if (e.target === ov) fechar(); });
+  ov.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', fechar));
+
+  const lista = ov.querySelector('#h-faixas');
+  const desenhar = () => {
+    ov.querySelector('#h-ativo').checked = ativo;
+    lista.hidden = ov.querySelector('#h-add').parentElement.hidden = !ativo;
+    lista.innerHTML = faixas.map((f, i) => `<div class="horario-faixa" data-i="${i}">
+      <div class="mudo pequeno">Dias em que o sensor fica ativo:</div>
+      <div class="horario-dias">${DIAS_CURTOS.map((l, d) => `<button type="button" data-dia="${d}" class="${f.dias.includes(d) ? 'sel' : ''}" title="${DIAS_NOMES[d]}">${l}</button>`).join('')}</div>
+      <div class="horario-horas">
+        <label>Ativo das <input type="time" data-campo="inicio" value="${esc(f.inicio)}" required></label>
+        <label>até <input type="time" data-campo="fim" value="${esc(f.fim)}" required></label>
+        <button type="button" class="btn pequeno perigo" data-remover style="margin-left:auto">Remover</button>
+      </div></div>`).join('');
+  };
+  const novaFaixa = () => faixas.push({ dias: [1, 2, 3, 4, 5], inicio: '08:00', fim: '18:00' });
+  if (ativo && !faixas.length) novaFaixa();
+  desenhar();
+
+  ov.querySelector('#h-ativo').addEventListener('change', (e) => {
+    ativo = e.target.checked;
+    if (ativo && !faixas.length) novaFaixa();
+    desenhar();
+  });
+  ov.querySelector('#h-add').addEventListener('click', () => { novaFaixa(); desenhar(); });
+  lista.addEventListener('click', (e) => {
+    const i = Number(e.target.closest('.horario-faixa')?.dataset.i);
+    if (e.target.closest('[data-remover]')) { faixas.splice(i, 1); desenhar(); return; }
+    const b = e.target.closest('[data-dia]');
+    if (!b) return;
+    const d = Number(b.dataset.dia);
+    const dias = faixas[i].dias;
+    if (dias.includes(d)) dias.splice(dias.indexOf(d), 1); else dias.push(d);
+    b.classList.toggle('sel');
+  });
+  lista.addEventListener('input', (e) => {
+    const campo = e.target.dataset.campo;
+    if (campo) faixas[Number(e.target.closest('.horario-faixa').dataset.i)][campo] = e.target.value;
+  });
+
+  ov.querySelector('#h-salvar').addEventListener('click', () => {
+    const erro = ov.querySelector('#h-erro');
+    if (ativo) {
+      if (!faixas.length) { erro.textContent = 'Adicione pelo menos uma faixa de horário.'; return; }
+      for (const [i, f] of faixas.entries()) {
+        if (!f.dias.length) { erro.textContent = `Faixa ${i + 1}: escolha pelo menos um dia.`; return; }
+        if (!f.inicio || !f.fim) { erro.textContent = `Faixa ${i + 1}: informe o horário inicial e o final.`; return; }
+        if (f.inicio === f.fim) { erro.textContent = `Faixa ${i + 1}: o início e o fim não podem ser iguais.`; return; }
+      }
+    }
+    const limpas = faixas.map((f) => ({ dias: [...f.dias].sort((a, b) => a - b), inicio: f.inicio, fim: f.fim }));
+    tr.querySelector('[name=horario_json]').value = JSON.stringify({ ativo, faixas: limpas });
+    tr.querySelector('.btn-relogio').classList.toggle('ativo', ativo);
+    tr.querySelector('.horario-resumo').textContent = resumirHorario(ativo, limpas);
+    fechar();
+  });
 }
 
 function lerLinhasIO(raizForm) {
@@ -363,6 +654,9 @@ function lerLinhasIO(raizForm) {
       inverter: v('inverter').checked, alarme_quando: v('alarme_quando').value, critico: v('critico').checked,
       texto_ligado: v('texto_ligado').value, texto_desligado: v('texto_desligado').value,
       permite_comando: v('permite_comando')?.checked || false,
+      pulso_s: v('pulso_s')?.value ?? '',
+      pulso_ms: v('permite_comando')?.checked && v('pulso_s').value !== '' ? Math.round(Number(v('pulso_s').value) * 1000) : null,
+      ...lerHorarioLinha(tr),
       card: v('card').checked,
       card_posicao: v('card').checked && tr.dataset.cardPosicao !== '' ? Number(tr.dataset.cardPosicao) : null,
     };
