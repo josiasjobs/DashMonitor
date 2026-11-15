@@ -58,6 +58,11 @@ class ServicoCameras {
     else this.#remover(r);
   }
 
+  /** Cadastro inteiro trocado (restauração de backup): reconecta tudo o que estiver em uso. */
+  recarregarTudo() {
+    for (const id of [...this.processos.keys()]) this.recarregar(id);
+  }
+
   pararTudo() {
     for (const r of [...this.processos.values()]) this.#remover(r);
   }

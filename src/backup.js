@@ -8,12 +8,12 @@ const config = require('./config');
 
 const VERSAO = 1;
 // ordem de inserção (pais antes dos filhos); a remoção usa a ordem inversa
-const TABELAS = ['categorias', 'saloes', 'edificios', 'dispositivos', 'pontos', 'comandos'];
+const TABELAS = ['categorias', 'saloes', 'edificios', 'dispositivos', 'pontos', 'comandos', 'cameras', 'camera_gatilhos'];
 // ausentes em backups antigos: nesse caso a tabela atual é mantida como está
-const OPCIONAIS = ['categorias'];
+const OPCIONAIS = ['categorias', 'cameras', 'camera_gatilhos'];
 // estado de execução: é recalculado pela coleta Modbus, não faz parte da configuração
 const EXECUCAO = {
-  categorias: [], saloes: [], edificios: [], comandos: [],
+  categorias: [], saloes: [], edificios: [], comandos: [], cameras: [], camera_gatilhos: [],
   dispositivos: ['online', 'ultimo_contato', 'ultimo_erro'],
   pontos: ['valor', 'em_alarme', 'atualizado_em', 'fora_horario'],
 };
@@ -23,6 +23,8 @@ const PAIS = {
   dispositivos: [['edificio_id', 'edificios']],
   pontos: [['dispositivo_id', 'dispositivos']],
   comandos: [['dispositivo_id', 'dispositivos']],
+  cameras: [['salao_id', 'saloes']],
+  camera_gatilhos: [['camera_id', 'cameras'], ['ponto_id', 'pontos']],
 };
 const ARQUIVO_IMAGEM = /^mapa-[A-Za-z0-9_-]+\.(png|jpg|webp|gif)$/;
 

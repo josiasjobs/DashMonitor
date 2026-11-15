@@ -169,3 +169,14 @@ caso('log não mostra a senha', 'sair', async (novo) => {
   assert.ok(!linhas.join('\n').includes('s3cr3t'), 'senha crua no log');
   assert.ok(!linhas.join('\n').includes('s3cr3t%40'), 'senha codificada no log');
 });
+
+caso('recarregarTudo reinicia todas as câmeras em uso', null, async (novo) => {
+  const inicios = [];
+  const s = novo({ aoIniciar: (id) => inicios.push(id) });
+  await s.assistir(1, new WsFalso());
+  await s.assistir(2, new WsFalso());
+  await espera(200);
+  s.recarregarTudo();
+  await espera(300);
+  assert.deepStrictEqual([...inicios].sort(), [1, 1, 2, 2]);
+});
