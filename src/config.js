@@ -7,6 +7,12 @@ const crypto = require('crypto');
 
 const num = (v, d) => (v === undefined || v === '' ? d : Number(v));
 // Pasta de dados (banco embutido, imagens dos mapas, logs). No pacote portátil: <pasta>/dados
+/** ffmpeg (câmeras IP): FFMPEG_PATH, o binário do pacote portátil (<pasta>/ffmpeg) ou o do PATH do sistema. */
+function caminhoFfmpeg() {
+  if (process.env.FFMPEG_PATH) return process.env.FFMPEG_PATH;
+  const embutido = path.join(__dirname, '..', '..', 'ffmpeg', process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
+  return fs.existsSync(embutido) ? embutido : 'ffmpeg';
+}
 const dirDados = process.env.DADOS_DIR || path.join(__dirname, '..', 'dados');
 
 /** Segredo das sessões: SESSION_SECRET ou um valor aleatório gerado e guardado na pasta de dados. */
@@ -34,6 +40,7 @@ module.exports = {
   // Falhas consecutivas de leitura antes de marcar o CLP como offline
   modbusFalhasOffline: num(process.env.MODBUS_OFFLINE_AFTER, 3),
   dirDados,
+  ffmpeg: caminhoFfmpeg(),
   diretorioUploads: process.env.UPLOAD_DIR
     || (process.env.DADOS_DIR ? path.join(dirDados, 'uploads') : path.join(__dirname, '..', 'uploads')),
 

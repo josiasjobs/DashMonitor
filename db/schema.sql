@@ -181,3 +181,27 @@ SELECT * FROM (VALUES
   ('generico',    'Genérico',                  'generico',    'nenhum',  'Ligado',             'Desligado')
 ) AS v(chave, nome, icone, comportamento, texto_ligado, texto_desligado)
 WHERE NOT EXISTS (SELECT 1 FROM categorias);
+
+-- Câmeras IP (somente visualização): o servidor lê o RTSP com o ffmpeg e repassa os quadros ao navegador.
+CREATE TABLE IF NOT EXISTS cameras (
+  id        SERIAL PRIMARY KEY,
+  salao_id  INTEGER NOT NULL REFERENCES saloes(id) ON DELETE CASCADE,
+  nome      TEXT NOT NULL,
+  url       TEXT NOT NULL,            -- rtsp://host[:porta]/caminho (sem usuário/senha)
+  usuario   TEXT,
+  senha     TEXT,                     -- texto puro: o servidor precisa dela para conectar; nunca vai ao navegador
+  ativo     BOOLEAN NOT NULL DEFAULT TRUE,
+  ordem     SMALLINT NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_cameras_salao ON cameras (salao_id);
+
+-- Gatilho: abre a câmera na "Tela do mapa" enquanto o ponto está ligado.
+CREATE TABLE IF NOT EXISTS camera_gatilhos (
+  id         SERIAL PRIMARY KEY,
+  camera_id  INTEGER NOT NULL REFERENCES cameras(id) ON DELETE CASCADE,
+  ponto_id   INTEGER NOT NULL REFERENCES pontos(id) ON DELETE CASCADE,
+  canto      TEXT NOT NULL DEFAULT 'sd' CHECK (canto IN ('se', 'sd', 'ie', 'id')), -- superior/inferior esquerdo/direito
+  tamanho    TEXT NOT NULL DEFAULT 'm'  CHECK (tamanho IN ('p', 'm', 'g')),
+  manter_s   INTEGER NOT NULL DEFAULT 0 CHECK (manter_s BETWEEN 0 AND 300),     -- segue aberta N s após desligar
+  UNIQUE (camera_id, ponto_id)
+);
