@@ -40,17 +40,30 @@ async function main() {
   app.use('/uploads', express.static(config.diretorioUploads, { maxAge: '7d' }));
   app.use(express.static(path.join(__dirname, '..', 'public')));
 
+  // vídeo das câmeras: um WebSocket por câmera aberta no navegador (/ws/camera/<id>), separado do /ws
+  // para não receber as mensagens de notificar(); cada mensagem binária é um quadro JPEG
+  const wssCameras = new WebSocketServer({ noServer: true });
+
   server.on('upgrade', (req, socket, head) => {
-    if (req.url !== '/ws' || !auth.usuarioDaRequisicao(req)) {
+    const camera = /^\/ws\/camera\/(\d+)$/.exec(req.url);
+    if ((req.url !== '/ws' && !camera) || !auth.usuarioDaRequisicao(req)) {
       socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
       return socket.destroy();
+    }
+    if (camera) {
+      return wssCameras.handleUpgrade(req, socket, head, (ws) => {
+        ws.vivo = true;
+        ws.on('pong', () => { ws.vivo = true; });
+        ws.on('error', () => {});
+        cameras.assistir(Number(camera[1]), ws).catch((e) => { console.error('[camera]', e.message); ws.close(1011); });
+      });
     }
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   });
 
   // keep-alive dos WebSockets
   setInterval(() => {
-    for (const ws of wss.clients) {
+    for (const ws of [...wss.clients, ...wssCameras.clients]) {
       if (ws.vivo === false) { ws.terminate(); continue; }
       ws.vivo = false;
       ws.ping();
@@ -74,7 +87,7 @@ async function main() {
     await modbus.desligarPulsos().catch(() => {});
     modbus.parar();
     cameras.pararTudo();
-    for (const ws of wss.clients) ws.terminate();
+    for (const ws of [...wss.clients, ...wssCameras.clients]) ws.terminate();
     server.close();
     setTimeout(() => process.exit(0), 40000).unref();
     await db.encerrar().catch(() => {});
