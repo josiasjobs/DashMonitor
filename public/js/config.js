@@ -102,8 +102,9 @@ function abaCameras() {
   const botao = store.estado.saloes.length ? '<button class="btn primario" data-novo="camera">+ Nova câmera</button>' : '<span class="mudo pequeno">Cadastre um salão primeiro</span>';
   const gatilhos = (id) => (store.estado.camera_gatilhos || []).filter((g) => g.camera_id === id).length;
   return cartao('Câmeras IP (RTSP)', botao, `
-    <p class="mudo pequeno" style="margin-top:-6px">Somente visualização. As câmeras aparecem na tela <b>Câmeras</b> e, com <b>gatilhos</b>,
-      abrem sozinhas na <b>Tela do mapa</b> enquanto um ponto (entrada ou saída) estiver ligado.</p>
+    <p class="mudo pequeno" style="margin-top:-6px">Somente visualização. As câmeras aparecem na tela <b>Câmeras</b> e podem abrir sozinhas na
+      <b>Tela do mapa</b> enquanto um ponto (entrada ou saída) estiver ligado — configure isso no botão 📷 da linha do ponto,
+      ao editar o dispositivo (CLP).</p>
     ${lista.length ? `<div class="tabela-wrap"><table><thead><tr><th>Câmera</th><th>Salão</th><th>URL RTSP</th><th>Gatilhos</th><th>Status</th><th></th></tr></thead><tbody>
     ${lista.map((c) => `<tr><td><strong>${esc(c.nome)}</strong></td><td>${esc(store.salao(c.salao_id)?.nome || '')}</td>
       <td class="mono pequeno">${esc(c.url)}${c.tem_senha ? ' <span class="mudo" title="Com usuário e senha">🔒</span>' : ''}</td>
@@ -339,6 +340,9 @@ async function formDispositivo(id) {
   };
   if (id) {
     try { d = await api(`/dispositivos/${id}`); } catch (err) { return toast(err.message, 'erro'); }
+    // câmeras que cada ponto abre na Tela do mapa (configuradas pelo botão 📷 da linha)
+    d.pontos = d.pontos.map((p) => ({ ...p, gatilhos: (store.estado.camera_gatilhos || []).filter((g) => g.ponto_id === p.id)
+      .map(({ camera_id, canto, tamanho, manter_s }) => ({ camera_id, canto, tamanho, manter_s })) }));
   }
 
   const opcoesEdificio = store.estado.saloes.map((s) => `<optgroup label="${esc(s.nome)}">${store.edificiosDo(s.id)
@@ -409,6 +413,8 @@ async function formDispositivo(id) {
   c.querySelector('.io-tabela tbody').addEventListener('click', (e) => {
     const b = e.target.closest('[data-horario]');
     if (b) abrirPopupHorario(b.closest('tr'));
+    const cam = e.target.closest('[data-cameras]');
+    if (cam) abrirPopupCameras(cam.closest('tr'), store.edificio(Number(c.querySelector('[name=edificio_id]').value))?.salao_id);
   });
   c.querySelector('tbody').addEventListener('change', (e) => {
     const tr = e.target.closest('tr');
@@ -493,9 +499,12 @@ function linhasIO(expansoes, pontos) {
       <td><input type="checkbox" name="monitorar" ${p.monitorar ? 'checked' : ''} title="Monitorar"></td>
       <td class="end" title="${(t === 'I' ? n > 8 : n > 4) ? 'Módulo de expansão DM8' : 'CPU LOGO!'}">${t}${n}${(t === 'I' ? n > 8 : n > 4) ? '<sup class="mudo">DM8</sup>' : ''} <span class="leitura" data-leitura></span></td>
       <td><div class="nome-cel"><input name="nome" value="${esc(p.nome || '')}" placeholder="${t === 'I' ? 'Ex.: Sensor presença portão' : 'Ex.: Sirene'}">
-        <button type="button" class="btn-relogio ${p.horario_ativo ? 'ativo' : ''}" data-horario title="Programação de horário">${ICONE_RELOGIO}</button></div>
+        <button type="button" class="btn-relogio ${p.horario_ativo ? 'ativo' : ''}" data-horario title="Programação de horário">${ICONE_RELOGIO}</button>
+        <button type="button" class="btn-relogio ${p.gatilhos?.length ? 'ativo' : ''}" data-cameras title="Câmeras que abrem na Tela do mapa quando este ponto liga">${ICONE_CAMERA}</button></div>
         <input type="hidden" name="horario_json" value="${esc(JSON.stringify({ ativo: !!p.horario_ativo, faixas: p.horario?.faixas || [] }))}">
-        <div class="horario-resumo">${esc(resumirHorario(!!p.horario_ativo, p.horario?.faixas || []))}</div></td>
+        <input type="hidden" name="gatilhos_json" value="${esc(JSON.stringify(p.gatilhos || []))}">
+        <div class="horario-resumo">${esc(resumirHorario(!!p.horario_ativo, p.horario?.faixas || []))}</div>
+        <div class="horario-resumo camera-resumo">${esc(resumirCameras(p.gatilhos || []))}</div></td>
       <td><select name="categoria">${Object.entries(NOMES_CATEGORIA).map(([k, v]) => `<option value="${k}" ${k === p.categoria ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
       <td style="text-align:center"><input type="checkbox" name="inverter" ${p.inverter ? 'checked' : ''} title="Inverter lógica (contato NF)"></td>
       <td><select name="alarme_quando">
@@ -547,6 +556,7 @@ function habilitarCritico(tr) {
 }
 
 // ------------------------------------------------------------------ programação de horário do sensor
+const ICONE_CAMERA = '<svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 10l6-3v10l-6-3z"/></svg>';
 const ICONE_RELOGIO = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 const DIAS_CURTOS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const DIAS_NOMES = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -678,6 +688,7 @@ function lerLinhasIO(raizForm) {
       pulso_s: v('pulso_s')?.value ?? '',
       pulso_ms: v('permite_comando')?.checked && v('pulso_s').value !== '' ? Math.round(Number(v('pulso_s').value) * 1000) : null,
       ...lerHorarioLinha(tr),
+      gatilhos: lerGatilhosLinha(tr),
       card: v('card').checked,
       card_posicao: v('card').checked && tr.dataset.cardPosicao !== '' ? Number(tr.dataset.cardPosicao) : null,
     };
@@ -687,26 +698,96 @@ function lerLinhasIO(raizForm) {
 // ------------------------------------------------------------------ câmeras
 const CANTOS_CAMERA = { se: 'Superior esquerdo', sd: 'Superior direito', ie: 'Inferior esquerdo', id: 'Inferior direito' };
 const TAMANHOS_CAMERA = { p: 'Pequeno', m: 'Médio', g: 'Grande' };
-
-/** Pontos monitorados dos CLPs do salão, para o select do gatilho ("CLP · I3 — Nome"). */
-function opcoesPontos(salaoId, selecionado) {
-  const pontos = store.edificiosDo(salaoId).flatMap((e) => store.dispositivosDo(e.id))
-    .flatMap((d) => store.pontosDo(d.id).map((p) => ({ p, d })));
-  if (!pontos.length) return '<option value="">Nenhum ponto monitorado neste salão</option>';
-  return '<option value="">Escolha o ponto…</option>' + pontos.map(({ p, d }) =>
-    `<option value="${p.id}" ${p.id === selecionado ? 'selected' : ''}>${esc(`${d.nome} · ${p.tipo_io}${p.numero}${p.nome ? ` — ${p.nome}` : ''}`)}</option>`).join('');
-}
-
 const opcoes = (mapa, atual) => Object.entries(mapa).map(([k, v]) => `<option value="${k}" ${k === atual ? 'selected' : ''}>${v}</option>`).join('');
 
-function linhaGatilho(salaoId, g = {}) {
-  return `<tr data-gatilho="${g.id ?? ''}">
-    <td><select name="gat_ponto" style="min-width:220px">${opcoesPontos(salaoId, g.ponto_id)}</select></td>
-    <td><select name="gat_canto">${opcoes(CANTOS_CAMERA, g.canto || 'sd')}</select></td>
-    <td><select name="gat_tamanho">${opcoes(TAMANHOS_CAMERA, g.tamanho || 'm')}</select></td>
-    <td><input name="gat_manter" type="number" min="0" max="300" step="1" value="${g.manter_s ?? 0}" style="width:80px"></td>
-    <td style="text-align:right"><button type="button" class="btn pequeno perigo" data-remover-gatilho title="Remover gatilho">✕</button></td>
-  </tr>`;
+/** "📷 Cam Portão, Cam Guarita" — resumo abaixo do nome do ponto no formulário do CLP. */
+function resumirCameras(gatilhos) {
+  if (!gatilhos.length) return '';
+  const nome = (id) => (store.estado.cameras || []).find((c) => c.id === id)?.nome || `Câmera #${id}`;
+  return `📷 ${gatilhos.map((g) => nome(g.camera_id)).join(', ')}`;
+}
+
+function lerGatilhosLinha(tr) {
+  try { return JSON.parse(tr.querySelector('[name=gatilhos_json]').value) || []; } catch { return []; }
+}
+
+/** Popup (sobre o formulário do CLP) com as câmeras que este ponto abre na Tela do mapa. Grava ao salvar o CLP. */
+function abrirPopupCameras(tr, salaoId) {
+  const io = tr.dataset.io;
+  const nome = tr.querySelector('[name=nome]').value.trim();
+  const cameras = (store.estado.cameras || []).filter((c) => c.salao_id === salaoId);
+  const gatilhos = lerGatilhosLinha(tr).map((g) => ({ ...g }));
+
+  const ov = document.createElement('div');
+  ov.className = 'modal';
+  ov.style.zIndex = 110;
+  ov.innerHTML = `<div class="modal-caixa estreito" style="width:min(680px,100%)">
+    <div class="modal-cab"><h2>Câmeras · ${esc(io)}${nome ? ` · ${esc(nome)}` : ''}</h2><button type="button" class="btn fantasma" data-x>✕</button></div>
+    <div class="modal-corpo">
+      <p style="margin:0">Enquanto este ponto estiver <b>ligado</b>, as câmeras abaixo abrem no canto escolhido da <b>Tela do mapa</b>
+        e fecham quando ele desliga (ou depois do tempo de "manter aberta").</p>
+      <p class="mudo pequeno" style="margin:0">Só funciona com o ponto marcado como <b>monitorado</b>. A alteração é gravada ao salvar o dispositivo.</p>
+      ${cameras.length ? `<div class="tabela-wrap"><table class="io-tabela">
+        <thead><tr><th>Câmera</th><th>Canto</th><th>Tamanho</th><th title="Segue aberta por estes segundos depois que o ponto desliga">Manter (s)</th><th></th></tr></thead>
+        <tbody id="g-linhas"></tbody></table></div>
+        <div><button type="button" class="btn" id="g-add">+ Adicionar câmera</button></div>`
+        : `<div class="cartao vazio" style="padding:14px">Nenhuma câmera cadastrada no salão deste dispositivo.
+            Cadastre em <b>Configurações › Câmeras</b>.</div>`}
+      <p class="teste-erro pequeno" id="g-erro" style="margin:0"></p>
+    </div>
+    <div class="modal-rod"><button type="button" class="btn" data-x>Cancelar</button>${cameras.length ? '<button type="button" class="btn primario" id="g-salvar">Salvar</button>' : ''}</div>
+  </div>`;
+  document.body.append(ov);
+
+  const fechar = () => { document.removeEventListener('keydown', aoTecla, true); ov.remove(); };
+  const aoTecla = (e) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); fechar(); } };
+  document.addEventListener('keydown', aoTecla, true);
+  ov.addEventListener('mousedown', (e) => { if (e.target === ov) fechar(); });
+  ov.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', fechar));
+  if (!cameras.length) return;
+
+  const corpo = ov.querySelector('#g-linhas');
+  const opcoesCamera = (atual) => '<option value="">Escolha a câmera…</option>'
+    + cameras.map((c) => `<option value="${c.id}" ${c.id === atual ? 'selected' : ''}>${esc(c.nome)}${c.ativo ? '' : ' (desativada)'}</option>`).join('');
+  const desenhar = () => {
+    corpo.innerHTML = gatilhos.map((g, i) => `<tr data-i="${i}">
+      <td><select data-campo="camera_id" style="min-width:170px">${opcoesCamera(g.camera_id)}</select></td>
+      <td><select data-campo="canto">${opcoes(CANTOS_CAMERA, g.canto || 'sd')}</select></td>
+      <td><select data-campo="tamanho">${opcoes(TAMANHOS_CAMERA, g.tamanho || 'm')}</select></td>
+      <td><input data-campo="manter_s" type="number" min="0" max="300" step="1" value="${g.manter_s ?? 0}" style="width:76px"></td>
+      <td style="text-align:right"><button type="button" class="btn pequeno perigo" data-remover title="Remover">✕</button></td></tr>`).join('')
+      || '<tr><td colspan="5" class="mudo pequeno">Nenhuma câmera ligada a este ponto.</td></tr>';
+  };
+  desenhar();
+  ov.querySelector('#g-add').addEventListener('click', () => { gatilhos.push({ camera_id: null, canto: 'sd', tamanho: 'm', manter_s: 0 }); desenhar(); });
+  corpo.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-remover]')) return;
+    gatilhos.splice(Number(e.target.closest('tr').dataset.i), 1);
+    desenhar();
+  });
+  corpo.addEventListener('change', (e) => {
+    const campo = e.target.dataset.campo;
+    if (!campo) return;
+    const g = gatilhos[Number(e.target.closest('tr').dataset.i)];
+    g[campo] = campo === 'camera_id' ? (Number(e.target.value) || null) : campo === 'manter_s' ? e.target.value : e.target.value;
+  });
+
+  ov.querySelector('#g-salvar').addEventListener('click', () => {
+    const erro = ov.querySelector('#g-erro');
+    const usadas = new Set();
+    for (const [i, g] of gatilhos.entries()) {
+      if (!g.camera_id) { erro.textContent = `Linha ${i + 1}: escolha a câmera.`; return; }
+      if (usadas.has(g.camera_id)) { erro.textContent = 'A mesma câmera aparece duas vezes.'; return; }
+      usadas.add(g.camera_id);
+      const m = g.manter_s === '' ? 0 : Number(g.manter_s);
+      if (!Number.isInteger(m) || m < 0 || m > 300) { erro.textContent = `Linha ${i + 1}: "manter" deve ser de 0 a 300 segundos.`; return; }
+      g.manter_s = m;
+    }
+    tr.querySelector('[name=gatilhos_json]').value = JSON.stringify(gatilhos);
+    tr.querySelector('[data-cameras]').classList.toggle('ativo', gatilhos.length > 0);
+    tr.querySelector('.camera-resumo').textContent = resumirCameras(gatilhos);
+    fechar();
+  });
 }
 
 async function formCamera(id) {
@@ -736,23 +817,15 @@ async function formCamera(id) {
     <div class="barra"><button type="button" class="btn" data-testar-camera>Testar</button><span class="mudo pequeno" id="teste-camera"></span></div>
     <div id="preview-camera" style="max-width:480px" hidden></div>
     <div>
-      <h3 style="margin-bottom:4px">Gatilhos na Tela do mapa</h3>
-      <p class="mudo pequeno" style="margin:0 0 8px">Enquanto o ponto estiver <b>ligado</b>, a câmera abre no canto escolhido da Tela do mapa
-        e fecha quando ele desliga (ou depois do tempo de "manter aberta"). Só aparecem os pontos monitorados dos CLPs deste salão.</p>
-      <div class="tabela-wrap"><table class="io-tabela">
-        <thead><tr><th>Ponto</th><th>Canto</th><th>Tamanho</th><th title="Segue aberta por estes segundos depois que o ponto desliga">Manter aberta por (s)</th><th></th></tr></thead>
-        <tbody id="gatilhos">${(c.gatilhos || []).map((g) => linhaGatilho(c.salao_id, g)).join('')}</tbody></table></div>
-      <button type="button" class="btn pequeno" data-novo-gatilho style="margin-top:8px">+ Adicionar gatilho</button>
+      <h3 style="margin-bottom:4px">Acionada por (Tela do mapa)</h3>
+      ${acionadaPor(c.gatilhos || [])}
+      <p class="mudo pequeno" style="margin:6px 0 0">Para escolher quais entradas ou saídas abrem esta câmera, use o botão 📷 na linha do ponto
+        em <b>Configurações › Dispositivos (CLP) › Editar</b>.</p>
     </div>`,
   async (f) => {
     const corpo = {
       salao_id: salaoDoForm(f), nome: f.nome.value, url: f.url.value.trim(), usuario: f.usuario.value.trim(), senha: f.senha.value,
       ativo: f.ativo.value === '1', ordem: Number(f.ordem.value) || 0,
-      gatilhos: [...f.querySelectorAll('#gatilhos tr')].map((tr) => {
-        const v = (n) => tr.querySelector(`[name=${n}]`).value;
-        return { id: tr.dataset.gatilho ? Number(tr.dataset.gatilho) : null, ponto_id: Number(v('gat_ponto')) || null,
-                 canto: v('gat_canto'), tamanho: v('gat_tamanho'), manter_s: v('gat_manter') === '' ? 0 : Number(v('gat_manter')) };
-      }),
     };
     pararTeste();
     await api(id ? `/cameras/${id}` : '/cameras', { metodo: id ? 'PUT' : 'POST', corpo });
@@ -775,16 +848,17 @@ async function formCamera(id) {
     preview.innerHTML = htmlQuadro();
     video = ligarQuadro(preview.querySelector('.camera-quadro'), id);
   });
-  caixa.querySelector('[data-novo-gatilho]').addEventListener('click', () => {
-    caixa.querySelector('#gatilhos').insertAdjacentHTML('beforeend', linhaGatilho(salaoDoForm(form)));
-  });
-  caixa.querySelector('#gatilhos').addEventListener('click', (e) => {
-    if (e.target.closest('[data-remover-gatilho]')) e.target.closest('tr').remove();
-  });
-  // câmera nova: trocar o salão refaz as opções de ponto dos gatilhos
-  form.salao_id?.addEventListener('change', () => {
-    for (const sel of caixa.querySelectorAll('[name=gat_ponto]')) sel.innerHTML = opcoesPontos(salaoDoForm(form), Number(sel.value));
-  });
+}
+
+/** Lista (só leitura) dos pontos que abrem a câmera: "CLP Guarita · I1 — Portão · superior esquerdo, médio". */
+function acionadaPor(gatilhos) {
+  if (!gatilhos.length) return '<p class="mudo pequeno" style="margin:0">Nenhum ponto abre esta câmera.</p>';
+  return `<ul class="pequeno" style="margin:0;padding-left:18px">${gatilhos.map((g) => {
+    const p = store.estado.pontos.find((x) => x.id === g.ponto_id);
+    const d = p && store.dispositivo(p.dispositivo_id);
+    const ponto = p ? `${d?.nome || 'CLP'} · ${p.tipo_io}${p.numero}${p.nome ? ` — ${p.nome}` : ''}` : `Ponto #${g.ponto_id}`;
+    return `<li>${esc(ponto)} <span class="mudo">· ${CANTOS_CAMERA[g.canto].toLowerCase()}, ${TAMANHOS_CAMERA[g.tamanho].toLowerCase()}${g.manter_s ? `, mantém ${g.manter_s} s` : ''}</span></li>`;
+  }).join('')}</ul>`;
 }
 
 function mostrarLeitura(c, io, valor) {

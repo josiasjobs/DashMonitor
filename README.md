@@ -130,8 +130,9 @@ com câmeras em H.264 ou H.265 e com atraso abaixo de 1 segundo.
   câmera (a resolução menor), que pesa bem menos no computador — ex.: `rtsp://192.168.1.20:554/Streaming/Channels/102`.
   Não coloque usuário e senha na URL. O botão **Testar** mostra o vídeo ali mesmo (com os dados já salvos).
 - **Tela Câmeras**: grade com as câmeras ativas do salão.
-- **Gatilhos na Tela do mapa**: ligue a câmera a um ponto monitorado (entrada I ou saída Q) de um CLP do mesmo salão e
-  escolha o **canto** do mapa, o **tamanho** (pequeno, médio, grande = 25%, 35% ou 50% da largura do mapa) e por quantos
+- **Gatilhos na Tela do mapa**: no cadastro do CLP (Configurações › Dispositivos › Editar), o botão 📷 ao lado do nome de
+  cada entrada/saída abre a lista de câmeras que aquele ponto aciona (câmeras do mesmo salão; gravado ao salvar o CLP).
+  Para cada câmera escolha o **canto** do mapa, o **tamanho** (pequeno, médio, grande = 25%, 35% ou 50% da largura do mapa) e por quantos
   segundos ela **continua aberta** depois que o ponto desliga (0–300). Enquanto o ponto estiver ligado (CLP online e dentro
   do horário do sensor) a câmera aparece por cima do mapa; várias podem abrir ao mesmo tempo e, no mesmo canto, ficam
   empilhadas. O ✕ fecha a janela até o próximo acionamento. Abrir a tela com o ponto já ligado também mostra a câmera.
@@ -328,13 +329,13 @@ tools/seed-demo.js       dados de demonstração
 |---|---|---|
 | POST | `/api/login` · `/api/logout` | sessão |
 | GET | `/api/estado` | salões, edifícios, dispositivos e pontos com status atual |
-| POST/PUT/DELETE | `/api/saloes`, `/api/edificios`, `/api/dispositivos` | cadastro (admin) |
+| POST/PUT/DELETE | `/api/saloes`, `/api/edificios`, `/api/dispositivos` | cadastro (admin); em `/api/dispositivos`, `pontos[].gatilhos` = câmeras que o ponto abre na Tela do mapa |
 | PUT | `/api/saloes/:id/ativo` | ativa/desativa o monitoramento do salão — corpo `{ "ativo": true\|false }` (admin) |
 | POST | `/api/saloes/:id/imagem` | upload da imagem do mapa (admin) |
 | GET | `/api/backup` | baixa o backup do cadastro em JSON (admin) |
 | POST | `/api/backup/restaurar` | restaura o cadastro a partir de um backup — campo `arquivo` multipart (admin) |
 | POST/PUT/DELETE | `/api/categorias` | cria/edita/exclui categorias de sensores — nome, ícone, comportamento, textos sugeridos (admin) |
-| GET/POST/PUT/DELETE | `/api/cameras` | câmeras IP e seus gatilhos — a senha nunca é devolvida; vazia no PUT mantém a atual (admin) |
+| GET/POST/PUT/DELETE | `/api/cameras` | câmeras IP — a senha nunca é devolvida; vazia no PUT mantém a atual (admin) |
 | POST | `/api/testar-conexao` | lê um CLP sem salvar (admin) |
 | PUT | `/api/mapa/posicao` | posição de CLP/ponto no mapa (admin) |
 | POST | `/api/comandos/:id/acionar` | aciona um comando de rede (NI/VM/M): pulso, ou `{ "valor": true\|false }` (operador) |
