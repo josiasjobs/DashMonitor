@@ -447,11 +447,31 @@ body.modo-tela main { padding: 0; }
   border-radius: var(--raio); overflow: hidden; cursor: zoom-in; }
 .tc-item .camera-quadro { flex: 1; aspect-ratio: auto; min-height: 0; }
 .tc-item .camera-titulo { padding: 5px 10px; font-size: 13px; }
-.tc-grade.com-ampliada .tc-item:not(.ampliada) { visibility: hidden; }
+.tc-grade.com-ampliada > :not(.ampliada) { visibility: hidden; }
+.tc-grade.layout-destaque { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); }
+.tc-item[hidden], .tc-vazio-lugar[hidden], .tc-vazio[hidden] { display: none; }
+.tc-item.destaque { border-color: var(--primario); }
+.tc-vazio-lugar { display: grid; place-items: center; min-height: 0; border: 1px dashed var(--borda); border-radius: var(--raio);
+  color: var(--texto-3); font-size: 13px; }
+.tc-nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tc-botao { flex: none; border: 0; background: transparent; color: var(--texto-2); cursor: pointer; font-size: 15px; line-height: 1;
+  padding: 2px 5px; border-radius: 4px; }
+.tc-botao:hover { background: var(--painel-2); color: var(--texto); }
+.tc-botao.ativo { color: #eab308; }
+.tc-botao[hidden] { display: none; }
+.tc-layout { width: auto; }
+.tc-escolha { display: grid; gap: 4px; max-height: 55vh; overflow-y: auto; }
+.tc-escolha-linha { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; }
+.tc-escolha-linha.sel { background: var(--painel-2); }
+.tc-escolha-linha label { display: flex; align-items: center; gap: 6px; margin: 0; }
+.tc-escolha-num { width: 18px; text-align: right; color: var(--texto-3); font-size: 12px; }
 .tc-item.ampliada { position: absolute; inset: 8px; z-index: 5; cursor: zoom-out; }
 .tc-vazio { grid-column: 1 / -1; align-self: center; }
 @media (max-width: 760px) {
-  .tc-grade { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: auto; }
+  .tc-grade, .tc-grade.layout-destaque { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: auto; }
+  .tc-grade > * { grid-area: auto !important; }
+  .tc-item.destaque { order: -1; }
+  .tc-vazio-lugar { display: none; }
   .tc-item .camera-quadro { aspect-ratio: 16 / 9; flex: none; }
 }
 .tm-topo a.btn { text-decoration: none; }

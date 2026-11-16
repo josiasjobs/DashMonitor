@@ -75,6 +75,12 @@ ligados em rede via **Modbus TCP**. O status de cada entrada/saída é gravado n
   ativas do salão que se ajusta à tela (1 câmera ocupa tudo; até 4 → 2×2; até 9 → 3×3; mais → 4 colunas), clique para
   ampliar, relógio, troca de salão e **⛶ Tela cheia**. Os botões **🗺 Mapa** / **📷 Câmeras** alternam entre ela e a
   Tela do mapa do mesmo salão.
+  - Layout **Destaque (10)** (seletor no topo): uma câmera grande e 9 menores — 4 na lateral direita e 5 embaixo.
+    **☆** marca as favoritas que ocupam esses lugares (até 9); **⤢** coloca a câmera em destaque (ela troca de lugar com a
+    que estava em destaque); **☆ Escolher câmeras** define quais e em que ordem (1–4 lateral, 5–9 embaixo). Sem favoritas,
+    entram as câmeras na ordem do cadastro. Câmeras sem lugar ficam ocultas e sem vídeo.
+  - Layout, favoritas e destaque ficam guardados **no navegador**, por salão (cada TV tem o seu arranjo; limpar os dados
+    do navegador volta ao padrão).
 - **Eventos**: histórico gravado no PostgreSQL (mudanças, alarmes, normalização, comandos, CLP
   online/offline), filtros, **reconhecimento de alarmes** e exportação **CSV**.
 - Faixa de alarme no topo, notificações e **alerta sonoro** (pode ser desligado).
