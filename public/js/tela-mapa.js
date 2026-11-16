@@ -168,8 +168,15 @@ function atualizarCameras() {
     palco.querySelector(`.tm-canto.${d.canto}`).append(el);
     janelas.set(d.camera_id, { el, video: ligarQuadro(el.querySelector('.camera-quadro'), d.camera_id), canto: d.canto, tamanho: d.tamanho, gatilhos: ids });
   }
-  // mantém a ordem (gatilho de menor id primeiro) dentro de cada canto
-  for (const d of desejadas) janelas.get(d.camera_id).el.parentElement.append(janelas.get(d.camera_id).el);
+  // mantém a ordem (gatilho de menor id primeiro) dentro de cada canto. Só move o que está fora de lugar:
+  // reinserir um elemento no DOM reinicia a animação de abertura e faz a janela piscar a cada atualização.
+  const posicao = {};
+  for (const d of desejadas) {
+    const { el } = janelas.get(d.camera_id);
+    const canto = el.parentElement;
+    const i = (posicao[d.canto] = (posicao[d.canto] ?? -1) + 1);
+    if (canto.children[i] !== el) canto.insertBefore(el, canto.children[i] ?? null);
+  }
   if (proximaRevisaoMs !== null) timerCameras = setTimeout(atualizarCameras, proximaRevisaoMs + 50);
 }
 

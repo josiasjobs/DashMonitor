@@ -23,13 +23,29 @@ export function abrirVideo(img, cameraId, aoEstado = () => {}) {
     aoEstado(novo, mensagem);
   };
 
+  // Troca de quadro sem piscar: o JPEG novo é decodificado fora da tela e só então vai para o <img>
+  // (trocar o src direto deixa a imagem vazia até o navegador decodificar). Enquanto um quadro decodifica,
+  // só o mais recente que chegar fica na fila; os intermediários são descartados.
+  let decodificando = false;
+  let proximo = null;
   const mostrar = (dados) => {
+    if (decodificando) { proximo = dados; return; }
+    decodificando = true;
     const url = URL.createObjectURL(new Blob([dados], { type: 'image/jpeg' }));
-    const anterior = urlAtual;
-    urlAtual = url;
-    img.src = url;
-    if (anterior) URL.revokeObjectURL(anterior); // o quadro anterior já foi decodificado ou será substituído
-    definir('ao-vivo');
+    const previa = new Image();
+    previa.src = url;
+    previa.decode().then(() => {
+      if (fechado) { URL.revokeObjectURL(url); return; }
+      const anterior = urlAtual;
+      urlAtual = url;
+      img.src = url; // já decodificada: aparece na hora
+      if (anterior) URL.revokeObjectURL(anterior);
+      definir('ao-vivo');
+    }, () => URL.revokeObjectURL(url)) // quadro corrompido: ignora
+      .finally(() => {
+        decodificando = false;
+        if (proximo && !fechado) { const d = proximo; proximo = null; mostrar(d); }
+      });
   };
 
   const conectar = () => {
@@ -60,6 +76,7 @@ export function abrirVideo(img, cameraId, aoEstado = () => {}) {
       fechado = true;
       clearTimeout(timer);
       if (ws) { ws.onclose = null; ws.onmessage = null; ws.close(); ws = null; }
+      proximo = null;
       if (urlAtual) { URL.revokeObjectURL(urlAtual); urlAtual = null; }
       img.removeAttribute('src');
     },
