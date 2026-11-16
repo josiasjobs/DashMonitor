@@ -342,7 +342,7 @@ async function formDispositivo(id) {
     try { d = await api(`/dispositivos/${id}`); } catch (err) { return toast(err.message, 'erro'); }
     // câmeras que cada ponto abre na Tela do mapa (configuradas pelo botão 📷 da linha)
     d.pontos = d.pontos.map((p) => ({ ...p, gatilhos: (store.estado.camera_gatilhos || []).filter((g) => g.ponto_id === p.id)
-      .map(({ camera_id, canto, tamanho, manter_s }) => ({ camera_id, canto, tamanho, manter_s })) }));
+      .map(({ camera_id, canto, tamanho, manter_s, quando }) => ({ camera_id, canto, tamanho, manter_s, quando })) }));
   }
 
   const opcoesEdificio = store.estado.saloes.map((s) => `<optgroup label="${esc(s.nome)}">${store.edificiosDo(s.id)
@@ -503,8 +503,7 @@ function linhasIO(expansoes, pontos) {
         <button type="button" class="btn-relogio ${p.gatilhos?.length ? 'ativo' : ''}" data-cameras title="Câmeras que abrem na Tela do mapa quando este ponto liga">${ICONE_CAMERA}</button></div>
         <input type="hidden" name="horario_json" value="${esc(JSON.stringify({ ativo: !!p.horario_ativo, faixas: p.horario?.faixas || [] }))}">
         <input type="hidden" name="gatilhos_json" value="${esc(JSON.stringify(p.gatilhos || []))}">
-        <div class="horario-resumo">${esc(resumirHorario(!!p.horario_ativo, p.horario?.faixas || []))}</div>
-        <div class="horario-resumo camera-resumo">${esc(resumirCameras(p.gatilhos || []))}</div></td>
+        <div class="horario-resumo">${esc(resumirHorario(!!p.horario_ativo, p.horario?.faixas || []))}</div></td>
       <td><select name="categoria">${Object.entries(NOMES_CATEGORIA).map(([k, v]) => `<option value="${k}" ${k === p.categoria ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
       <td style="text-align:center"><input type="checkbox" name="inverter" ${p.inverter ? 'checked' : ''} title="Inverter lógica (contato NF)"></td>
       <td><select name="alarme_quando">
@@ -698,14 +697,8 @@ function lerLinhasIO(raizForm) {
 // ------------------------------------------------------------------ câmeras
 const CANTOS_CAMERA = { se: 'Superior esquerdo', sd: 'Superior direito', ie: 'Inferior esquerdo', id: 'Inferior direito' };
 const TAMANHOS_CAMERA = { p: 'Pequeno', m: 'Médio', g: 'Grande' };
+const QUANDO_CAMERA = { ligado: 'Ligado', desligado: 'Desligado' };
 const opcoes = (mapa, atual) => Object.entries(mapa).map(([k, v]) => `<option value="${k}" ${k === atual ? 'selected' : ''}>${v}</option>`).join('');
-
-/** "📷 Cam Portão, Cam Guarita" — resumo abaixo do nome do ponto no formulário do CLP. */
-function resumirCameras(gatilhos) {
-  if (!gatilhos.length) return '';
-  const nome = (id) => (store.estado.cameras || []).find((c) => c.id === id)?.nome || `Câmera #${id}`;
-  return `📷 ${gatilhos.map((g) => nome(g.camera_id)).join(', ')}`;
-}
 
 function lerGatilhosLinha(tr) {
   try { return JSON.parse(tr.querySelector('[name=gatilhos_json]').value) || []; } catch { return []; }
@@ -721,14 +714,14 @@ function abrirPopupCameras(tr, salaoId) {
   const ov = document.createElement('div');
   ov.className = 'modal';
   ov.style.zIndex = 110;
-  ov.innerHTML = `<div class="modal-caixa estreito" style="width:min(680px,100%)">
+  ov.innerHTML = `<div class="modal-caixa estreito" style="width:min(860px,100%)">
     <div class="modal-cab"><h2>Câmeras · ${esc(io)}${nome ? ` · ${esc(nome)}` : ''}</h2><button type="button" class="btn fantasma" data-x>✕</button></div>
     <div class="modal-corpo">
-      <p style="margin:0">Enquanto este ponto estiver <b>ligado</b>, as câmeras abaixo abrem no canto escolhido da <b>Tela do mapa</b>
-        e fecham quando ele desliga (ou depois do tempo de "manter aberta").</p>
+      <p style="margin:0">Cada câmera abre no canto escolhido da <b>Tela do mapa</b> enquanto este ponto estiver no estado de
+        <b>Abrir quando</b> (ligado ou desligado) e fecha quando ele muda (ou depois do tempo de "manter aberta").</p>
       <p class="mudo pequeno" style="margin:0">Só funciona com o ponto marcado como <b>monitorado</b>. A alteração é gravada ao salvar o dispositivo.</p>
       ${cameras.length ? `<div class="tabela-wrap"><table class="io-tabela">
-        <thead><tr><th>Câmera</th><th>Canto</th><th>Tamanho</th><th title="Segue aberta por estes segundos depois que o ponto desliga">Manter (s)</th><th></th></tr></thead>
+        <thead><tr><th>Câmera</th><th>Abrir quando</th><th>Canto</th><th>Tamanho</th><th title="Segue aberta por estes segundos depois que o ponto desliga">Manter (s)</th><th></th></tr></thead>
         <tbody id="g-linhas"></tbody></table></div>
         <div><button type="button" class="btn" id="g-add">+ Adicionar câmera</button></div>`
         : `<div class="cartao vazio" style="padding:14px">Nenhuma câmera cadastrada no salão deste dispositivo.
@@ -752,14 +745,15 @@ function abrirPopupCameras(tr, salaoId) {
   const desenhar = () => {
     corpo.innerHTML = gatilhos.map((g, i) => `<tr data-i="${i}">
       <td><select data-campo="camera_id" style="min-width:170px">${opcoesCamera(g.camera_id)}</select></td>
+      <td><select data-campo="quando">${opcoes(QUANDO_CAMERA, g.quando || 'ligado')}</select></td>
       <td><select data-campo="canto">${opcoes(CANTOS_CAMERA, g.canto || 'sd')}</select></td>
       <td><select data-campo="tamanho">${opcoes(TAMANHOS_CAMERA, g.tamanho || 'm')}</select></td>
       <td><input data-campo="manter_s" type="number" min="0" max="300" step="1" value="${g.manter_s ?? 0}" style="width:76px"></td>
       <td style="text-align:right"><button type="button" class="btn pequeno perigo" data-remover title="Remover">✕</button></td></tr>`).join('')
-      || '<tr><td colspan="5" class="mudo pequeno">Nenhuma câmera ligada a este ponto.</td></tr>';
+      || '<tr><td colspan="6" class="mudo pequeno">Nenhuma câmera ligada a este ponto.</td></tr>';
   };
   desenhar();
-  ov.querySelector('#g-add').addEventListener('click', () => { gatilhos.push({ camera_id: null, canto: 'sd', tamanho: 'm', manter_s: 0 }); desenhar(); });
+  ov.querySelector('#g-add').addEventListener('click', () => { gatilhos.push({ camera_id: null, quando: 'ligado', canto: 'sd', tamanho: 'm', manter_s: 0 }); desenhar(); });
   corpo.addEventListener('click', (e) => {
     if (!e.target.closest('[data-remover]')) return;
     gatilhos.splice(Number(e.target.closest('tr').dataset.i), 1);
@@ -769,7 +763,7 @@ function abrirPopupCameras(tr, salaoId) {
     const campo = e.target.dataset.campo;
     if (!campo) return;
     const g = gatilhos[Number(e.target.closest('tr').dataset.i)];
-    g[campo] = campo === 'camera_id' ? (Number(e.target.value) || null) : campo === 'manter_s' ? e.target.value : e.target.value;
+    g[campo] = campo === 'camera_id' ? (Number(e.target.value) || null) : e.target.value;
   });
 
   ov.querySelector('#g-salvar').addEventListener('click', () => {
@@ -785,7 +779,6 @@ function abrirPopupCameras(tr, salaoId) {
     }
     tr.querySelector('[name=gatilhos_json]').value = JSON.stringify(gatilhos);
     tr.querySelector('[data-cameras]').classList.toggle('ativo', gatilhos.length > 0);
-    tr.querySelector('.camera-resumo').textContent = resumirCameras(gatilhos);
     fechar();
   });
 }
@@ -857,7 +850,7 @@ function acionadaPor(gatilhos) {
     const p = store.estado.pontos.find((x) => x.id === g.ponto_id);
     const d = p && store.dispositivo(p.dispositivo_id);
     const ponto = p ? `${d?.nome || 'CLP'} · ${p.tipo_io}${p.numero}${p.nome ? ` — ${p.nome}` : ''}` : `Ponto #${g.ponto_id}`;
-    return `<li>${esc(ponto)} <span class="mudo">· ${CANTOS_CAMERA[g.canto].toLowerCase()}, ${TAMANHOS_CAMERA[g.tamanho].toLowerCase()}${g.manter_s ? `, mantém ${g.manter_s} s` : ''}</span></li>`;
+    return `<li>${esc(ponto)} <span class="mudo">· ${g.quando === 'desligado' ? 'quando desligado' : 'quando ligado'}, ${CANTOS_CAMERA[g.canto].toLowerCase()}, ${TAMANHOS_CAMERA[g.tamanho].toLowerCase()}${g.manter_s ? `, mantém ${g.manter_s} s` : ''}</span></li>`;
   }).join('')}</ul>`;
 }
 

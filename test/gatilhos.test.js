@@ -21,6 +21,15 @@ test('gatilhoAtivo respeita online e horário', () => {
   assert.strictEqual(g.gatilhoAtivo({ valor: true }, undefined), false);
 });
 
+test('gatilhoAtivo com quando = desligado', () => {
+  assert.strictEqual(g.gatilhoAtivo({ valor: false }, { online: true }, 'desligado'), true);
+  assert.strictEqual(g.gatilhoAtivo({ valor: true }, { online: true }, 'desligado'), false);
+  assert.strictEqual(g.gatilhoAtivo({ valor: null }, { online: true }, 'desligado'), false, 'sem leitura não aciona');
+  assert.strictEqual(g.gatilhoAtivo({ valor: false }, { online: false }, 'desligado'), false);
+  assert.strictEqual(g.gatilhoAtivo({ valor: false, fora_horario: true }, { online: true }, 'desligado'), false);
+  assert.strictEqual(g.gatilhoAtivo({ valor: true }, { online: true }, 'ligado'), true);
+});
+
 test('abre quando ativo e fecha ao desligar sem manter_s', () => {
   const estado = new Map();
   const gs = [GAT(1, 5)];

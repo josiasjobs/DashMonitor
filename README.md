@@ -132,9 +132,9 @@ com câmeras em H.264 ou H.265 e com atraso abaixo de 1 segundo.
 - **Tela Câmeras**: grade com as câmeras ativas do salão.
 - **Gatilhos na Tela do mapa**: no cadastro do CLP (Configurações › Dispositivos › Editar), o botão 📷 ao lado do nome de
   cada entrada/saída abre a lista de câmeras que aquele ponto aciona (câmeras do mesmo salão; gravado ao salvar o CLP).
-  Para cada câmera escolha o **canto** do mapa, o **tamanho** (pequeno, médio, grande = 25%, 35% ou 50% da largura do mapa) e por quantos
-  segundos ela **continua aberta** depois que o ponto desliga (0–300). Enquanto o ponto estiver ligado (CLP online e dentro
-  do horário do sensor) a câmera aparece por cima do mapa; várias podem abrir ao mesmo tempo e, no mesmo canto, ficam
+  Para cada câmera escolha **quando abre** (ponto ligado ou desligado), o **canto** do mapa, o **tamanho** (pequeno, médio, grande = 25%, 35% ou 50% da largura do mapa) e por quantos
+  segundos ela **continua aberta** depois que o ponto sai desse estado (0–300). Enquanto o ponto estiver no estado escolhido
+  (CLP online e dentro do horário do sensor) a câmera aparece por cima do mapa; várias podem abrir ao mesmo tempo e, no mesmo canto, ficam
   empilhadas. O ✕ fecha a janela até o próximo acionamento. Abrir a tela com o ponto já ligado também mostra a câmera.
 - Cada câmera usa **um único ffmpeg**, compartilhado por todas as telas abertas, que só roda enquanto alguém assiste
   (é encerrado 15 s depois que a última tela fecha). Câmera fora do ar aparece como *Sem sinal* e o servidor tenta de novo

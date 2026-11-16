@@ -14,8 +14,8 @@ test('normaliza uma câmera completa', () => {
   assert.deepStrictEqual(c, {
     nome: 'Portão', url: 'rtsp://10.0.0.5:554/sub', usuario: 'adm', senha: 'p@ss ', ativo: false, ordem: 3,
     gatilhos: [
-      { id: 7, ponto_id: 12, canto: 'ie', tamanho: 'g', manter_s: 10 },
-      { id: null, ponto_id: 13, canto: 'sd', tamanho: 'm', manter_s: 0 },
+      { id: 7, ponto_id: 12, canto: 'ie', tamanho: 'g', manter_s: 10, quando: 'ligado' },
+      { id: null, ponto_id: 13, canto: 'sd', tamanho: 'm', manter_s: 0, quando: 'ligado' },
     ],
   });
 });
@@ -55,9 +55,10 @@ test('validarGatilhosPonto normaliza e aplica padrões', () => {
     { camera_id: '3', canto: 'ie', tamanho: 'g', manter_s: '10' },
     { camera_id: 4 },
   ], 'I1', exigir), [
-    { camera_id: 3, canto: 'ie', tamanho: 'g', manter_s: 10 },
-    { camera_id: 4, canto: 'sd', tamanho: 'm', manter_s: 0 },
+    { camera_id: 3, canto: 'ie', tamanho: 'g', manter_s: 10, quando: 'ligado' },
+    { camera_id: 4, canto: 'sd', tamanho: 'm', manter_s: 0, quando: 'ligado' },
   ]);
+  assert.strictEqual(validarGatilhosPonto([{ camera_id: 1, quando: 'desligado' }], 'I1', exigir)[0].quando, 'desligado');
   assert.deepStrictEqual(validarGatilhosPonto([], 'I1', exigir), []);
 });
 
@@ -68,6 +69,7 @@ test('mensagens de validação do gatilho no ponto', () => {
   e([{ camera_id: 1, canto: 'x' }], 'I3: canto inválido');
   e([{ camera_id: 1, tamanho: 'x' }], 'I3: tamanho inválido');
   e([{ camera_id: 1, manter_s: 999 }], 'I3: tempo para manter aberta deve ser de 0 a 300 s');
+  e([{ camera_id: 1, quando: 'sempre' }], 'I3: escolha se abre com o ponto ligado ou desligado');
 });
 
 test('validarCamera sem lista não mexe nos gatilhos', () => {

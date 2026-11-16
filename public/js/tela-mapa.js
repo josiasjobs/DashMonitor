@@ -147,7 +147,7 @@ function atualizarCameras() {
   const pontos = new Map(store.estado.pontos.map((p) => [p.id, p]));
   const { janelas: desejadas, proximaRevisaoMs } = calcularJanelas({
     gatilhos,
-    ativo: (g) => { const p = pontos.get(g.ponto_id); return gatilhoAtivo(p, p && store.dispositivo(p.dispositivo_id)); },
+    ativo: (g) => { const p = pontos.get(g.ponto_id); return gatilhoAtivo(p, p && store.dispositivo(p.dispositivo_id), g.quando); },
     estado: estadoGatilhos,
     agora: Date.now(),
   });

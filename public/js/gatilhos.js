@@ -2,9 +2,13 @@
 // ponto está ligado a câmera fica aberta e, depois que desliga, continua aberta por manter_s segundos.
 // É calculada por estado (não por borda): abrir a tela com o ponto já ligado mostra a câmera.
 
-/** O gatilho conta como acionado: ponto ligado (lógica já invertida), CLP online e dentro do horário. */
-export function gatilhoAtivo(ponto, dispositivo) {
-  return ponto?.valor === true && dispositivo?.online === true && !ponto.fora_horario;
+/**
+ * O gatilho conta como acionado: ponto no estado escolhido (lógica já invertida; "ligado" é o padrão),
+ * CLP online e dentro do horário. Ponto sem leitura (valor null) nunca aciona.
+ */
+export function gatilhoAtivo(ponto, dispositivo, quando = 'ligado') {
+  const esperado = quando !== 'desligado';
+  return ponto?.valor === esperado && dispositivo?.online === true && !ponto.fora_horario;
 }
 
 /**

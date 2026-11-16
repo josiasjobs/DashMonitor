@@ -289,11 +289,11 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     for (const g of gatilhos) {
       exigir(camerasDoSalao.has(g.camera_id), `${rotulo}: a câmera escolhida é de outro salão`);
       const { rowCount } = await cx.query(
-        'UPDATE camera_gatilhos SET canto = $3, tamanho = $4, manter_s = $5 WHERE ponto_id = $1 AND camera_id = $2',
-        [pontoId, g.camera_id, g.canto, g.tamanho, g.manter_s]);
+        'UPDATE camera_gatilhos SET canto = $3, tamanho = $4, manter_s = $5, quando = $6 WHERE ponto_id = $1 AND camera_id = $2',
+        [pontoId, g.camera_id, g.canto, g.tamanho, g.manter_s, g.quando]);
       if (!rowCount) {
-        await cx.query('INSERT INTO camera_gatilhos (camera_id, ponto_id, canto, tamanho, manter_s) VALUES ($1,$2,$3,$4,$5)',
-          [g.camera_id, pontoId, g.canto, g.tamanho, g.manter_s]);
+        await cx.query('INSERT INTO camera_gatilhos (camera_id, ponto_id, canto, tamanho, manter_s, quando) VALUES ($1,$2,$3,$4,$5,$6)',
+          [g.camera_id, pontoId, g.canto, g.tamanho, g.manter_s, g.quando]);
       }
     }
     await cx.query('DELETE FROM camera_gatilhos WHERE ponto_id = $1 AND NOT (camera_id = ANY($2::int[]))',
@@ -704,15 +704,15 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
         `SELECT e.salao_id FROM pontos p JOIN dispositivos d ON d.id = p.dispositivo_id JOIN edificios e ON e.id = d.edificio_id
           WHERE p.id = $1`, [g.ponto_id]);
       exigir(ponto && ponto.salao_id === salaoId, 'O ponto do gatilho precisa ser de um CLP do mesmo salão da câmera');
-      const valores = [g.ponto_id, g.canto, g.tamanho, g.manter_s];
+      const valores = [g.ponto_id, g.canto, g.tamanho, g.manter_s, g.quando];
       if (g.id) {
         const { rows } = await cx.query(
-          'UPDATE camera_gatilhos SET ponto_id = $3, canto = $4, tamanho = $5, manter_s = $6 WHERE id = $1 AND camera_id = $2 RETURNING id',
+          'UPDATE camera_gatilhos SET ponto_id = $3, canto = $4, tamanho = $5, manter_s = $6, quando = $7 WHERE id = $1 AND camera_id = $2 RETURNING id',
           [g.id, cameraId, ...valores]);
         if (rows[0]) { manter.push(rows[0].id); continue; }
       }
       const { rows } = await cx.query(
-        'INSERT INTO camera_gatilhos (camera_id, ponto_id, canto, tamanho, manter_s) VALUES ($1,$2,$3,$4,$5) RETURNING id',
+        'INSERT INTO camera_gatilhos (camera_id, ponto_id, canto, tamanho, manter_s, quando) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id',
         [cameraId, ...valores]);
       manter.push(rows[0].id);
     }

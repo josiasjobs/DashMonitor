@@ -206,6 +206,8 @@ CREATE TABLE IF NOT EXISTS camera_gatilhos (
   -- conferido só no fim da transação: permite trocar os pontos entre gatilhos da mesma câmera num único salvamento
   CONSTRAINT camera_gatilhos_camera_ponto UNIQUE (camera_id, ponto_id) DEFERRABLE INITIALLY DEFERRED
 );
+-- quando a câmera abre: com o ponto ligado (padrão) ou desligado (ex.: sensor de porta que desliga com a porta aberta)
+ALTER TABLE camera_gatilhos ADD COLUMN IF NOT EXISTS quando TEXT NOT NULL DEFAULT 'ligado' CHECK (quando IN ('ligado', 'desligado'));
 -- bancos criados com a versão anterior (UNIQUE comum, nome automático): troca pela restrição adiável
 DO $$
 BEGIN

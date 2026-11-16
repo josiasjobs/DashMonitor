@@ -1,6 +1,7 @@
 // Validação/normalização do corpo da API de câmeras. "exigir" vem da API (gera HTTP 400).
 const CANTOS = ['se', 'sd', 'ie', 'id'];
 const TAMANHOS = ['p', 'm', 'g'];
+const QUANDO = ['ligado', 'desligado'];
 const texto = (v) => (v === undefined || v === null ? null : String(v).trim() || null);
 
 /**
@@ -30,7 +31,9 @@ function validarCamera(corpo, exigir) {
     exigir(TAMANHOS.includes(tamanho), 'Tamanho inválido');
     const manter = g.manter_s === undefined || g.manter_s === null || g.manter_s === '' ? 0 : Number(g.manter_s);
     exigir(Number.isInteger(manter) && manter >= 0 && manter <= 300, 'Tempo para manter aberta deve ser de 0 a 300 s');
-    return { id: Number(g.id) || null, ponto_id: pontoId, canto, tamanho, manter_s: manter };
+    const quando = g.quando ?? 'ligado';
+    exigir(QUANDO.includes(quando), 'Escolha se abre com o ponto ligado ou desligado');
+    return { id: Number(g.id) || null, ponto_id: pontoId, canto, tamanho, manter_s: manter, quando };
   });
 
   return { nome, url, usuario: texto(corpo.usuario), senha, ativo: corpo.ativo !== false, ordem, gatilhos };
@@ -38,9 +41,9 @@ function validarCamera(corpo, exigir) {
 
 /**
  * Câmeras que um ponto abre na Tela do mapa (formulário do CLP).
- * @param {Array} lista  [{ camera_id, canto?, tamanho?, manter_s? }]
+ * @param {Array} lista  [{ camera_id, canto?, tamanho?, manter_s?, quando? }]
  * @param {string} rotulo  ex.: "I3" (prefixo das mensagens)
- * @returns {Array<{camera_id, canto, tamanho, manter_s}>}
+ * @returns {Array<{camera_id, canto, tamanho, manter_s, quando}>}
  */
 function validarGatilhosPonto(lista, rotulo, exigir) {
   const usadas = new Set();
@@ -55,8 +58,10 @@ function validarGatilhosPonto(lista, rotulo, exigir) {
     exigir(TAMANHOS.includes(tamanho), `${rotulo}: tamanho inválido`);
     const manter = g.manter_s === undefined || g.manter_s === null || g.manter_s === '' ? 0 : Number(g.manter_s);
     exigir(Number.isInteger(manter) && manter >= 0 && manter <= 300, `${rotulo}: tempo para manter aberta deve ser de 0 a 300 s`);
-    return { camera_id: cameraId, canto, tamanho, manter_s: manter };
+    const quando = g.quando ?? 'ligado';
+    exigir(QUANDO.includes(quando), `${rotulo}: escolha se abre com o ponto ligado ou desligado`);
+    return { camera_id: cameraId, canto, tamanho, manter_s: manter, quando };
   });
 }
 
-module.exports = { validarCamera, validarGatilhosPonto, CANTOS, TAMANHOS };
+module.exports = { validarCamera, validarGatilhosPonto, CANTOS, TAMANHOS, QUANDO };
