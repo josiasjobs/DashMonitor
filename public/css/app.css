@@ -278,7 +278,7 @@ tr.pendente td { background: rgba(239, 68, 68, .08); }
   .app { grid-template-columns: 1fr; }
   .lateral { position: fixed; bottom: 0; top: auto; left: 0; right: 0; height: auto; z-index: 50; padding: 4px; border-right: 0; border-top: 1px solid var(--borda); }
   .lateral .marca { display: none; }
-  .lateral nav { grid-template-columns: repeat(4, 1fr); }
+  .lateral nav { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
   .lateral nav a { flex-direction: column; gap: 2px; font-size: 11px; padding: 6px 2px; }
   .lateral nav .contador { position: absolute; top: 2px; right: 10%; }
   .principal { padding-bottom: 64px; }
@@ -398,3 +398,24 @@ body.modo-tela main { padding: 0; }
   color: var(--texto-2); cursor: pointer; }
 .icone-op:hover { color: var(--texto); border-color: var(--texto-3); }
 .icone-op.sel { background: var(--primario); border-color: var(--primario); color: #fff; }
+
+/* ------------------------------------------------------------------ câmeras IP */
+.camera-quadro { position: relative; aspect-ratio: 16 / 9; background: #05080c; overflow: hidden; }
+.camera-quadro img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.camera-quadro img:not([src]) { visibility: hidden; }
+.camera-aviso { position: absolute; inset: 0; display: grid; place-items: center; padding: 8px; text-align: center; font-size: 13px;
+  color: var(--texto-2); pointer-events: none; }
+.camera-aviso:empty { display: none; }
+.camera-quadro[data-estado="sem-sinal"] .camera-aviso { color: #fff; background: rgba(60, 12, 14, .72); }
+.camera-quadro[data-estado="sem-sinal"] img { opacity: .35; }
+.camera-ponto { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--offline); }
+:has(> .camera-quadro[data-estado="ao-vivo"]) .camera-ponto { background: var(--ok); }
+:has(> .camera-quadro[data-estado="sem-sinal"]) .camera-ponto { background: var(--alarme); }
+.camera-titulo { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-weight: 600; font-size: 14px; min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.cameras-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.camera-item { background: var(--painel); border: 1px solid var(--borda); border-radius: var(--raio); overflow: hidden; cursor: zoom-in; }
+.camera-item.ampliada { position: fixed; inset: 16px; z-index: 90; cursor: zoom-out; display: flex; flex-direction: column; box-shadow: var(--sombra); }
+.camera-item.ampliada .camera-quadro { flex: 1; aspect-ratio: auto; min-height: 0; }
+@media (max-width: 760px) { .cameras-grade { grid-template-columns: 1fr; } }

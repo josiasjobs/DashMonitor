@@ -5,12 +5,13 @@ import mapa from './mapa.js';
 import eventos from './eventos.js';
 import configuracoes from './config.js';
 import telaMapa from './tela-mapa.js';
+import cameras from './cameras.js';
 
-const ROTAS = { painel, mapa, eventos, config: configuracoes, 'tela-mapa': telaMapa };
+const ROTAS = { painel, mapa, eventos, cameras, config: configuracoes, 'tela-mapa': telaMapa };
 
 export const store = {
   usuario: null,
-  estado: { saloes: [], edificios: [], dispositivos: [], pontos: [], categorias: [], alarmes_pendentes: 0 },
+  estado: { saloes: [], edificios: [], dispositivos: [], pontos: [], categorias: [], cameras: [], camera_gatilhos: [], alarmes_pendentes: 0 },
   salaoId: armazenado('salaoId', null),
   som: armazenado('som', true),
 
@@ -221,7 +222,7 @@ function navegar() {
     location.replace(`#/tela-mapa/${store.salaoAtual() ?? ''}`);
     return;
   }
-  if (!ROTAS[nome] || (nome === 'config' && !store.pode('admin'))) nome = 'painel';
+  if (!ROTAS[nome] || (nome === 'config' && !store.pode('admin')) || (nome === 'cameras' && !store.pode('operador'))) nome = 'painel';
   rotaAtual?.sair?.();
   rotaAtual = ROTAS[nome];
   document.body.classList.toggle('modo-tela', nome === 'tela-mapa'); // esconde menu lateral e cabeçalho
