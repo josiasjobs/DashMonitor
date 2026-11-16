@@ -5,6 +5,8 @@
 import { store } from './app.js';
 import { api, esc, toast, icone, statusPonto, textoStatus, relativo, comportamento } from './util.js';
 import { criarVista } from './mapa-vista.js';
+import { ligarQuadro, htmlQuadro } from './camera-video.js';
+import { gatilhoAtivo, calcularJanelas, dispensar } from './gatilhos.js';
 
 const POR_LADO = 4;
 const TOTAL = POR_LADO * 2;
@@ -17,6 +19,11 @@ let organizando = false;
 let escolhido = null;   // ponto selecionado para troca por clique (modo organizar)
 let relogio = null;
 let observador = null;
+// câmeras abertas por gatilho (ponto ligado): estado dos gatilhos sobrevive aos re-renders
+const estadoGatilhos = new Map();
+const janelas = new Map(); // camera_id -> { el, video, canto, tamanho, gatilhos }
+let timerCameras = null;
+const CANTOS = ['se', 'sd', 'ie', 'id'];
 
 const vista = criarVista({
   obterPalco: () => raiz?.querySelector('#palco'),
@@ -62,6 +69,7 @@ function render(el) {
         <span class="conexao ${document.getElementById('conexao').classList.contains('on') ? 'on' : ''}" id="tm-conexao">● tempo real</span>
         <span class="tm-relogio mono" id="tm-relogio"></span>
         ${store.pode('admin') ? `<button class="btn ${organizando ? 'primario' : ''}" data-acao="organizar">${organizando ? 'Concluir' : 'Organizar cards'}</button>` : ''}
+        <a class="btn" href="#/tela-cameras/${salaoId}" title="Ver as câmeras deste salão em grade">📷 Câmeras</a>
         <button class="btn" data-acao="tela-cheia" title="Tela cheia (F11)">⛶ Tela cheia</button>
         ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Sair</button>' : ''}
       </header>
@@ -72,6 +80,7 @@ function render(el) {
         <div class="tm-mapa" id="tm-mapa">
           ${salao.imagem_mapa
             ? `<div class="mapa-palco" id="palco"><img src="${esc(salao.imagem_mapa)}" alt="Mapa do salão ${esc(salao.nome)}">
+                 <div class="tm-cameras">${CANTOS.map((c) => `<div class="tm-canto ${c}"></div>`).join('')}</div>
                  <div id="marcadores"></div><div id="popup"></div></div>`
             : '<div class="mapa-vazio"><div style="font-size:40px">🗺️</div><div><strong>Nenhuma imagem para este salão</strong><br>Carregue a imagem na tela Mapa.</div></div>'}
         </div>
@@ -80,9 +89,10 @@ function render(el) {
     </div>`;
 
   el.onclick = aoClicar;
+  fecharCameras(); // o DOM foi recriado; as janelas voltam em atualizarCameras()
   const palco = el.querySelector('#palco');
   if (palco) {
-    palco.addEventListener('click', (ev) => vista.clicar(ev));
+    palco.addEventListener('click', (ev) => { if (!ev.target.closest('.tm-camera')) vista.clicar(ev); });
     palco.querySelector('img').addEventListener('load', ajustarMapa);
     observador?.disconnect();
     observador = new ResizeObserver(ajustarMapa);
@@ -94,6 +104,7 @@ function render(el) {
   atualizarTopo();
   desenharCards();
   vista.desenhar();
+  atualizarCameras();
 }
 
 /** Faz a imagem caber inteira no espaço central (largura e altura), centralizada. */
@@ -119,6 +130,62 @@ function atualizarTopo() {
   const el = raiz.querySelector('#tm-alarmes');
   el.className = `tm-alarmes ${ativos.length ? 'ativo' : ''}`;
   el.textContent = ativos.length ? `⚠ ${ativos.length} alarme(s) ativo(s)` : '✔ Sem alarmes';
+}
+
+// ------------------------------------------------------------------ câmeras por gatilho
+function gatilhosDoSalao() {
+  const cameras = new Map((store.estado.cameras || []).filter((c) => c.salao_id === salaoId && c.ativo).map((c) => [c.id, c]));
+  return (store.estado.camera_gatilhos || []).filter((g) => cameras.has(g.camera_id));
+}
+
+/** Abre/fecha as janelas de câmera conforme o estado dos pontos (chamado a cada atualização e por timer). */
+function atualizarCameras() {
+  clearTimeout(timerCameras);
+  timerCameras = null;
+  const palco = raiz?.querySelector('#palco');
+  if (!palco) return fecharCameras();
+  const gatilhos = gatilhosDoSalao();
+  const pontos = new Map(store.estado.pontos.map((p) => [p.id, p]));
+  const { janelas: desejadas, proximaRevisaoMs } = calcularJanelas({
+    gatilhos,
+    ativo: (g) => { const p = pontos.get(g.ponto_id); return gatilhoAtivo(p, p && store.dispositivo(p.dispositivo_id), g.quando); },
+    estado: estadoGatilhos,
+    agora: Date.now(),
+  });
+
+  const manter = new Set(desejadas.map((j) => j.camera_id));
+  for (const [id, j] of janelas) if (!manter.has(id)) { j.video.fechar(); j.el.remove(); janelas.delete(id); }
+  for (const d of desejadas) {
+    const ids = gatilhos.filter((g) => g.camera_id === d.camera_id).map((g) => g.id);
+    let j = janelas.get(d.camera_id);
+    if (j && (j.canto !== d.canto || j.tamanho !== d.tamanho)) { j.video.fechar(); j.el.remove(); janelas.delete(d.camera_id); j = null; }
+    if (j) { j.gatilhos = ids; continue; }
+    const camera = store.estado.cameras.find((c) => c.id === d.camera_id);
+    const el = document.createElement('div');
+    el.className = `tm-camera tam-${d.tamanho}`;
+    el.dataset.camera = d.camera_id;
+    el.innerHTML = `<div class="tm-camera-topo"><span class="camera-ponto"></span><span class="tm-camera-nome">${esc(camera?.nome || 'Câmera')}</span>
+      <button class="tm-camera-fechar" data-acao="fechar-camera" data-camera="${d.camera_id}" title="Fechar até o próximo acionamento">✕</button></div>${htmlQuadro()}`;
+    palco.querySelector(`.tm-canto.${d.canto}`).append(el);
+    janelas.set(d.camera_id, { el, video: ligarQuadro(el.querySelector('.camera-quadro'), d.camera_id), canto: d.canto, tamanho: d.tamanho, gatilhos: ids });
+  }
+  // mantém a ordem (gatilho de menor id primeiro) dentro de cada canto. Só move o que está fora de lugar:
+  // reinserir um elemento no DOM reinicia a animação de abertura e faz a janela piscar a cada atualização.
+  const posicao = {};
+  for (const d of desejadas) {
+    const { el } = janelas.get(d.camera_id);
+    const canto = el.parentElement;
+    const i = (posicao[d.canto] = (posicao[d.canto] ?? -1) + 1);
+    if (canto.children[i] !== el) canto.insertBefore(el, canto.children[i] ?? null);
+  }
+  if (proximaRevisaoMs !== null) timerCameras = setTimeout(atualizarCameras, proximaRevisaoMs + 50);
+}
+
+function fecharCameras() {
+  clearTimeout(timerCameras);
+  timerCameras = null;
+  for (const j of janelas.values()) { j.video.fechar(); j.el.remove(); }
+  janelas.clear();
 }
 
 // ------------------------------------------------------------------ cards
@@ -200,6 +267,12 @@ function ligarArrasto() {
 async function aoClicar(e) {
   const acao = e.target.closest('[data-acao]')?.dataset.acao;
   if (acao === 'sair') return document.getElementById('btn-sair').click(); // reaproveita o encerramento de sessão do app
+  if (acao === 'fechar-camera') {
+    e.stopPropagation();
+    const j = janelas.get(Number(e.target.closest('[data-camera]').dataset.camera));
+    if (j) { dispensar(estadoGatilhos, j.gatilhos); atualizarCameras(); }
+    return;
+  }
   if (acao === 'organizar') { organizando = !organizando; escolhido = null; return render(raiz); }
   if (acao === 'tela-cheia') {
     if (document.fullscreenElement) document.exitFullscreen();
@@ -230,11 +303,13 @@ export default {
     desenharCards();
     if (motivo === 'pontos') vista.desenhar();
     atualizarTopo();
+    atualizarCameras();
   },
   sair() {
     clearInterval(relogio);
     observador?.disconnect();
     vista.limpar();
+    fecharCameras();
     organizando = false;
     escolhido = null;
     document.title = 'DashMonitor · Salões de Assembleia';

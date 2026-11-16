@@ -11,6 +11,7 @@ const auth = require('../auth');
 const LOGO = require('../modbus/logo');
 const backup = require('../backup');
 const horarios = require('../horario');
+const { validarCamera, validarGatilhosPonto } = require('../cameras/validar');
 
 // extensão derivada do tipo MIME (nunca do nome enviado) para evitar servir HTML/SVG
 const EXTENSOES = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif' };
@@ -29,9 +30,11 @@ function pulsoMs(v, rotulo) {
   exigir(Number.isFinite(ms) && ms >= 200 && ms <= 30000, `${rotulo}: o pulso deve ter entre 0,2 e 30 segundos`);
   return ms;
 }
+// colunas da câmera que podem ir ao navegador (usuário e senha ficam só no servidor)
+const COLUNAS_CAMERA = "id, salao_id, nome, url, ativo, ordem, senha IS NOT NULL AND senha <> '' AS tem_senha";
 const posicao = (v) => (v === null || v === undefined || v === '' ? null : Math.min(100, Math.max(0, Number(v))));
 
-module.exports = function criarApi({ modbus, notificar }) {
+module.exports = function criarApi({ modbus, notificar, cameras }) {
   const r = express.Router();
   const admin = auth.exigirPapel('admin');
   const operador = auth.exigirPapel('operador');
@@ -53,7 +56,7 @@ module.exports = function criarApi({ modbus, notificar }) {
 
   // ------------------------------------------------------------------ visão geral
   r.get('/estado', async (_req, res) => {
-    const [saloes, edificios, dispositivos, pontos, alarmes, comandos, categorias] = await Promise.all([
+    const [saloes, edificios, dispositivos, pontos, alarmes, comandos, categorias, listaCameras, gatilhos] = await Promise.all([
       db.query('SELECT * FROM saloes ORDER BY nome'),
       db.query('SELECT * FROM edificios ORDER BY nome'),
       // "monitorando": o CLP está sendo coletado (ele e o salão dele estão ativos)
@@ -65,6 +68,8 @@ module.exports = function criarApi({ modbus, notificar }) {
       db.query("SELECT count(*)::int AS n FROM eventos WHERE tipo = 'alarme' AND NOT reconhecido"),
       db.query('SELECT * FROM comandos ORDER BY dispositivo_id, ordem, id'),
       db.query("SELECT * FROM categorias ORDER BY chave = 'generico', id"),
+      db.query(`SELECT ${COLUNAS_CAMERA} FROM cameras ORDER BY ordem, nome, id`), // sem usuário/senha
+      db.query('SELECT * FROM camera_gatilhos ORDER BY id'),
     ]);
     res.json({
       categorias: categorias.rows,
@@ -73,6 +78,8 @@ module.exports = function criarApi({ modbus, notificar }) {
       dispositivos: dispositivos.rows.map(numerosMapa),
       pontos: pontos.rows.map(numerosMapa),
       comandos: comandos.rows,
+      cameras: listaCameras.rows,
+      camera_gatilhos: gatilhos.rows,
       alarmes_pendentes: alarmes.rows[0].n,
       servidor_hora: new Date().toISOString(),
     });
@@ -231,6 +238,9 @@ module.exports = function criarApi({ modbus, notificar }) {
     for (let n = 1; n <= qtd.entradas; n++) lista.push(['I', n]);
     for (let n = 1; n <= qtd.saidas; n++) lista.push(['Q', n]);
     const novos = []; // pontos marcados como card que ainda não têm posição
+    const { rows: [s] } = await cx.query(
+      'SELECT e.salao_id FROM dispositivos d JOIN edificios e ON e.id = d.edificio_id WHERE d.id = $1', [dispositivoId]);
+    const camerasDoSalao = new Set((await cx.query('SELECT id FROM cameras WHERE salao_id = $1', [s.salao_id])).rows.map((c) => c.id));
     const chavesCategoria = new Set((await cx.query('SELECT chave FROM categorias')).rows.map((c) => c.chave));
     for (const [tipo, numero] of lista) {
       const p = pontos.find((x) => x.tipo_io === tipo && Number(x.numero) === numero) || {};
@@ -265,10 +275,29 @@ module.exports = function criarApi({ modbus, notificar }) {
           !!p.horario_ativo, horario ? JSON.stringify(horario) : null]
       );
       if (p.card && p.monitorar && rows[0].card_posicao === null) novos.push(rows[0].id);
+      if (Array.isArray(p.gatilhos)) await salvarGatilhosPonto(cx, rows[0].id, `${tipo}${numero}`, p.gatilhos, camerasDoSalao);
     }
-    const { rows: [s] } = await cx.query(
-      'SELECT e.salao_id FROM dispositivos d JOIN edificios e ON e.id = d.edificio_id WHERE d.id = $1', [dispositivoId]);
     await acomodarCards(cx, s.salao_id, novos);
+  }
+
+  /**
+   * Câmeras que o ponto abre na Tela do mapa (lista completa vinda do formulário do CLP). Atualiza pelo camera_id,
+   * insere as novas e apaga as que saíram — os ids se mantêm (o ✕ dado na Tela do mapa continua valendo).
+   */
+  async function salvarGatilhosPonto(cx, pontoId, rotulo, lista, camerasDoSalao) {
+    const gatilhos = validarGatilhosPonto(lista, rotulo, exigir);
+    for (const g of gatilhos) {
+      exigir(camerasDoSalao.has(g.camera_id), `${rotulo}: a câmera escolhida é de outro salão`);
+      const { rowCount } = await cx.query(
+        'UPDATE camera_gatilhos SET canto = $3, tamanho = $4, manter_s = $5, quando = $6 WHERE ponto_id = $1 AND camera_id = $2',
+        [pontoId, g.camera_id, g.canto, g.tamanho, g.manter_s, g.quando]);
+      if (!rowCount) {
+        await cx.query('INSERT INTO camera_gatilhos (camera_id, ponto_id, canto, tamanho, manter_s, quando) VALUES ($1,$2,$3,$4,$5,$6)',
+          [g.camera_id, pontoId, g.canto, g.tamanho, g.manter_s, g.quando]);
+      }
+    }
+    await cx.query('DELETE FROM camera_gatilhos WHERE ponto_id = $1 AND NOT (camera_id = ANY($2::int[]))',
+      [pontoId, gatilhos.map((g) => g.camera_id)]);
   }
 
   /**
@@ -660,6 +689,83 @@ module.exports = function criarApi({ modbus, notificar }) {
     res.json({ ok: true, pontos_afetados: afetados });
   });
 
+  // ------------------------------------------------------------------ câmeras IP
+  // Só visualização: o vídeo sai por /ws/camera/:id (ver src/cameras/servico.js). Usuário e senha nunca vão em
+  // /api/estado; o usuário só aparece aqui (admin) para preencher o formulário, e a senha não sai do servidor.
+
+  /** Grava a lista completa de gatilhos da câmera (atualiza por id, cria os novos, remove os que saíram). */
+  async function salvarGatilhos(cx, cameraId, salaoId, gatilhos) {
+    const manter = [];
+    // remove antes os que saíram, para um ponto poder "trocar de linha" sem esbarrar no UNIQUE
+    await cx.query('DELETE FROM camera_gatilhos WHERE camera_id = $1 AND NOT (id = ANY($2::int[]))',
+      [cameraId, gatilhos.map((g) => g.id).filter(Boolean)]);
+    for (const g of gatilhos) {
+      const { rows: [ponto] } = await cx.query(
+        `SELECT e.salao_id FROM pontos p JOIN dispositivos d ON d.id = p.dispositivo_id JOIN edificios e ON e.id = d.edificio_id
+          WHERE p.id = $1`, [g.ponto_id]);
+      exigir(ponto && ponto.salao_id === salaoId, 'O ponto do gatilho precisa ser de um CLP do mesmo salão da câmera');
+      const valores = [g.ponto_id, g.canto, g.tamanho, g.manter_s, g.quando];
+      if (g.id) {
+        const { rows } = await cx.query(
+          'UPDATE camera_gatilhos SET ponto_id = $3, canto = $4, tamanho = $5, manter_s = $6, quando = $7 WHERE id = $1 AND camera_id = $2 RETURNING id',
+          [g.id, cameraId, ...valores]);
+        if (rows[0]) { manter.push(rows[0].id); continue; }
+      }
+      const { rows } = await cx.query(
+        'INSERT INTO camera_gatilhos (camera_id, ponto_id, canto, tamanho, manter_s, quando) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id',
+        [cameraId, ...valores]);
+      manter.push(rows[0].id);
+    }
+    await cx.query('DELETE FROM camera_gatilhos WHERE camera_id = $1 AND NOT (id = ANY($2::int[]))', [cameraId, manter]);
+  }
+
+  r.get('/cameras/:id', admin, async (req, res) => {
+    const { rows } = await db.query(`SELECT ${COLUNAS_CAMERA}, usuario FROM cameras WHERE id = $1`, [req.params.id]);
+    exigir(rows[0], 'Câmera não encontrada');
+    const gatilhos = await db.query('SELECT * FROM camera_gatilhos WHERE camera_id = $1 ORDER BY id', [req.params.id]);
+    res.json({ ...rows[0], gatilhos: gatilhos.rows });
+  });
+
+  r.post('/cameras', admin, async (req, res) => {
+    const c = validarCamera(req.body, exigir);
+    const salaoId = Number(req.body.salao_id);
+    exigir(Number.isInteger(salaoId) && salaoId > 0, 'Informe o salão da câmera');
+    const nova = await db.transacao(async (cx) => {
+      const { rows } = await cx.query(
+        `INSERT INTO cameras (salao_id, nome, url, usuario, senha, ativo, ordem) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING ${COLUNAS_CAMERA}`,
+        [salaoId, c.nome, c.url, c.usuario, c.senha ?? null, c.ativo, c.ordem]);
+      if (c.gatilhos) await salvarGatilhos(cx, rows[0].id, salaoId, c.gatilhos);
+      return rows[0];
+    });
+    res.status(201).json(nova);
+    notificar('config', {});
+  });
+
+  r.put('/cameras/:id', admin, async (req, res) => {
+    const c = validarCamera(req.body, exigir);
+    const camera = await db.transacao(async (cx) => {
+      // senha ausente/vazia = mantém a atual; sem usuário não há senha
+      const { rows } = await cx.query(
+        `UPDATE cameras SET nome = $2, url = $3, usuario = $4, ativo = $5, ordem = $6,
+                senha = CASE WHEN $4::text IS NULL THEN NULL WHEN $7::boolean THEN $8 ELSE senha END
+          WHERE id = $1 RETURNING ${COLUNAS_CAMERA}`,
+        [req.params.id, c.nome, c.url, c.usuario, c.ativo, c.ordem, c.senha !== undefined, c.senha ?? null]);
+      exigir(rows[0], 'Câmera não encontrada');
+      if (c.gatilhos) await salvarGatilhos(cx, rows[0].id, rows[0].salao_id, c.gatilhos);
+      return rows[0];
+    });
+    cameras.recarregar(camera.id);
+    res.json(camera);
+    notificar('config', {});
+  });
+
+  r.delete('/cameras/:id', admin, async (req, res) => {
+    await db.query('DELETE FROM cameras WHERE id = $1', [req.params.id]);
+    cameras.recarregar(Number(req.params.id));
+    res.json({ ok: true });
+    notificar('config', {});
+  });
+
   // ------------------------------------------------------------------ backup / restauração do cadastro
   const uploadBackup = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 } });
 
@@ -678,6 +784,7 @@ module.exports = function criarApi({ modbus, notificar }) {
     try { dados = JSON.parse(req.file.buffer.toString('utf8')); } catch { exigir(false, 'O arquivo não é um JSON válido'); }
     const resumo = await backup.restaurar(dados);
     await modbus.recarregar();
+    cameras.recarregarTudo();
     notificar('config', {});
     res.json({ ok: true, resumo });
   });

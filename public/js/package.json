@@ -1,0 +1,4 @@
+{
+  "//": "Os arquivos daqui são ES modules carregados pelo navegador; isto só informa o Node (testes).",
+  "type": "module"
+}

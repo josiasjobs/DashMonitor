@@ -11,7 +11,9 @@ local, sem internet. Toda a interface, código, mensagens e documentação são 
 - Frontend: HTML/CSS/JS puro com **ES modules** em `public/` (sem framework, sem bundler, sem CDN —
   nada pode depender de internet).
 - PostgreSQL 13+ externo **ou** PostgreSQL embutido (`DB_EMBUTIDO=true`, usado no pacote portátil).
-- Não há suíte de testes automatizados nem linter configurados.
+- **ffmpeg** (binário externo, não é pacote npm) para as câmeras IP: `FFMPEG_PATH`, senão `<pacote>/ffmpeg/ffmpeg(.exe)`,
+  senão o `ffmpeg` do PATH (ver `src/config.js`).
+- Testes com `node:test` (embutido, sem dependências) em `test/`; não há linter.
 
 ## Comandos
 
@@ -19,6 +21,7 @@ local, sem internet. Toda a interface, código, mensagens e documentação são 
 npm install
 npm start              # node src/server.js (porta PORT, padrão 3000)
 npm run dev            # node --watch src/server.js
+npm test               # node --test (Node 22.12+; testes em test/, apoio em tools/teste/)
 npm run simulador      # 3 LOGO! simulados em 127.0.0.1:5020–5022
 npm run seed           # salão de demonstração apontando para o simulador
 npm run empacotar      # pacotes portáteis Windows / Raspberry Pi em dist/ (precisa de internet)
@@ -29,7 +32,7 @@ docker compose --profile demo up -d          # + simulador
 Para rodar com o PostgreSQL embutido usando o Postgres do sistema (Linux):
 `PORT=3001 DB_EMBUTIDO=true PG_DIR=/usr/lib/postgresql/16 node src/server.js` (banco em `dados/postgres`, porta 5433).
 
-Verificação mínima após alterar código: `node --check <arquivo>` nos arquivos do backend e
+Verificação mínima após alterar código: `npm test`, `node --check <arquivo>` nos arquivos do backend e
 `node --input-type=module --check < public/js/<arquivo>.js` no frontend; depois teste no navegador
 (Playwright CLI: `playwright-cli open --browser chromium http://localhost:<porta>`).
 
@@ -43,16 +46,22 @@ src/auth.js            scrypt + cookie de sessão assinado (HMAC), perfis, admin
 src/routes/api.js      API REST inteira (/api/*)
 src/modbus/logo.js     mapa de endereços do LOGO! (offsets I/Q, expansões DM8)
 src/modbus/poller.js   ServicoModbus: um coletor por CLP, detecção de mudanças/alarmes, comandos
+src/cameras/           câmeras IP: ServicoCameras (ffmpeg sob demanda), util.js (URL, args, separador JPEG), validar.js
 src/pg-embutido.js     initdb/start/stop do PostgreSQL embutido
 db/schema.sql          esquema completo, idempotente, executado a cada inicialização
 public/js/app.js       store global, sessão, WebSocket, roteamento por hash (#/painel, #/mapa...)
-public/js/*.js         uma tela por arquivo (painel, mapa, tela-mapa, eventos, config) + util.js
+public/js/*.js         uma tela por arquivo (painel, mapa, tela-mapa, tela-cameras, cameras, eventos, config) + util.js
+public/js/camera-video.js  vídeo de câmera por WebSocket num <img>; gatilhos.js: regra (pura) de abrir câmeras na Tela do mapa;
+                       arranjo-cameras.js: regra (pura) do layout "Destaque (10)" da Tela de câmeras
+public/js/package.json só marca os módulos como ESM para os testes do Node
+test/, tools/teste/    testes node:test; ffmpeg falso e cliente de WebSocket de câmera para testes
 tools/                 simulador, seed, empacotadores e scripts dos pacotes portáteis
 dados/, uploads/       dados de execução (banco embutido, logs, imagens) — fora do git
 ```
 
 Hierarquia de dados: **salão → edifício → dispositivo (CLP) → ponto (I/Q)**; cada CLP também tem `comandos`
 (comandos de rede: escrevem um bit V/M, ligado a uma entrada NI do programa do LOGO!); `eventos` guarda o histórico.
+Cada salão tem `cameras` (RTSP) e cada câmera tem `camera_gatilhos` (ponto que a abre na Tela do mapa).
 
 ## Convenções
 
@@ -63,10 +72,12 @@ Hierarquia de dados: **salão → edifício → dispositivo (CLP) → ponto (I/Q
   arquivo roda inteiro em toda inicialização e precisa funcionar em bancos já existentes.
 - **API**: validação com `exigir(cond, msg)` (gera HTTP 400 com `{ erro }`); erros não tratados viram
   500 "Erro interno". Proteja rotas com `admin` / `operador` (`auth.exigirPapel`). Perfis:
-  `admin` > `operador` > `visualizador`.
+  `admin` > `operador` > `visualizador`. O visualizador só usa as telas dedicadas (`TELAS_DEDICADAS` em `app.js`: tela-mapa e
+  tela-cameras); na API, só `GET /me`, `GET /estado` e o vídeo em `/ws/camera/:id`.
 - Depois de alterar cadastro que afete a coleta (salões, edifícios, dispositivos), chame
   `await modbus.recarregar()` e `notificar('config', {})` para os navegadores recarregarem o estado.
-- Mensagens WebSocket: `pontos`, `dispositivo`, `eventos`, `config`, `posicao`, `cards`.
+- Mensagens WebSocket: `pontos`, `dispositivo`, `eventos`, `config`, `posicao`, `cards`. Vídeo das câmeras em
+  canal próprio `/ws/camera/:id` (binário = quadro JPEG, texto = JSON de estado, fechamento 4404 = indisponível).
 - Um CLP só é coletado quando `dispositivos.ativo` **e** `saloes.ativo` são verdadeiros; a API expõe
   isso em `/api/estado` como `dispositivos[].monitorando`. No frontend use `monitorando` (não `ativo`)
   para decidir se o CLP está em coleta.
@@ -83,6 +94,9 @@ Hierarquia de dados: **salão → edifício → dispositivo (CLP) → ponto (I/Q
 - O LOGO! real pode atender **um único cliente Modbus por vez**: uma 2ª conexão abre o TCP mas recebe
   timeout. Qualquer leitura/escrita avulsa num CLP que já está sendo coletado deve usar a conexão do
   coletor (`coletorDoEndereco()` / `lerAvulso()`), nunca abrir outra. O simulador não tem esse limite.
+- Câmeras: a senha nunca vai ao navegador (`/api/estado` usa `COLUNAS_CAMERA`, sem `usuario`/`senha`) nem aos logs
+  (`mascarar()`). Sempre passe pelo `ServicoCameras` (um ffmpeg por câmera, compartilhado); nunca abra outro ffmpeg
+  para a mesma câmera. Depois de alterar câmeras chame `cameras.recarregar(id)` e `notificar('config', {})`.
 - Scripts `.bat`/`.ps1` dos pacotes portáteis precisam de CRLF (ver `.gitattributes`).
 - Credenciais padrão do admin inicial: `admin` / `admin123` (`ADMIN_LOGIN`/`ADMIN_PASSWORD`), criado só
   se a tabela `usuarios` estiver vazia.

@@ -181,3 +181,40 @@ SELECT * FROM (VALUES
   ('generico',    'Genérico',                  'generico',    'nenhum',  'Ligado',             'Desligado')
 ) AS v(chave, nome, icone, comportamento, texto_ligado, texto_desligado)
 WHERE NOT EXISTS (SELECT 1 FROM categorias);
+
+-- Câmeras IP (somente visualização): o servidor lê o RTSP com o ffmpeg e repassa os quadros ao navegador.
+CREATE TABLE IF NOT EXISTS cameras (
+  id        SERIAL PRIMARY KEY,
+  salao_id  INTEGER NOT NULL REFERENCES saloes(id) ON DELETE CASCADE,
+  nome      TEXT NOT NULL,
+  url       TEXT NOT NULL,            -- rtsp://host[:porta]/caminho (sem usuário/senha)
+  usuario   TEXT,
+  senha     TEXT,                     -- texto puro: o servidor precisa dela para conectar; nunca vai ao navegador
+  ativo     BOOLEAN NOT NULL DEFAULT TRUE,
+  ordem     SMALLINT NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_cameras_salao ON cameras (salao_id);
+
+-- Gatilho: abre a câmera na "Tela do mapa" enquanto o ponto está ligado.
+CREATE TABLE IF NOT EXISTS camera_gatilhos (
+  id         SERIAL PRIMARY KEY,
+  camera_id  INTEGER NOT NULL REFERENCES cameras(id) ON DELETE CASCADE,
+  ponto_id   INTEGER NOT NULL REFERENCES pontos(id) ON DELETE CASCADE,
+  canto      TEXT NOT NULL DEFAULT 'sd' CHECK (canto IN ('se', 'sd', 'ie', 'id')), -- superior/inferior esquerdo/direito
+  tamanho    TEXT NOT NULL DEFAULT 'm'  CHECK (tamanho IN ('p', 'm', 'g')),
+  manter_s   INTEGER NOT NULL DEFAULT 0 CHECK (manter_s BETWEEN 0 AND 300),     -- segue aberta N s após desligar
+  -- conferido só no fim da transação: permite trocar os pontos entre gatilhos da mesma câmera num único salvamento
+  CONSTRAINT camera_gatilhos_camera_ponto UNIQUE (camera_id, ponto_id) DEFERRABLE INITIALLY DEFERRED
+);
+-- quando a câmera abre: com o ponto ligado (padrão) ou desligado (ex.: sensor de porta que desliga com a porta aberta)
+ALTER TABLE camera_gatilhos ADD COLUMN IF NOT EXISTS quando TEXT NOT NULL DEFAULT 'ligado' CHECK (quando IN ('ligado', 'desligado'));
+-- bancos criados com a versão anterior (UNIQUE comum, nome automático): troca pela restrição adiável
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'camera_gatilhos_camera_id_ponto_id_key') THEN
+    ALTER TABLE camera_gatilhos DROP CONSTRAINT camera_gatilhos_camera_id_ponto_id_key;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'camera_gatilhos_camera_ponto') THEN
+    ALTER TABLE camera_gatilhos ADD CONSTRAINT camera_gatilhos_camera_ponto UNIQUE (camera_id, ponto_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;

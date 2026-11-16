@@ -278,7 +278,7 @@ tr.pendente td { background: rgba(239, 68, 68, .08); }
   .app { grid-template-columns: 1fr; }
   .lateral { position: fixed; bottom: 0; top: auto; left: 0; right: 0; height: auto; z-index: 50; padding: 4px; border-right: 0; border-top: 1px solid var(--borda); }
   .lateral .marca { display: none; }
-  .lateral nav { grid-template-columns: repeat(4, 1fr); }
+  .lateral nav { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
   .lateral nav a { flex-direction: column; gap: 2px; font-size: 11px; padding: 6px 2px; }
   .lateral nav .contador { position: absolute; top: 2px; right: 10%; }
   .principal { padding-bottom: 64px; }
@@ -398,3 +398,83 @@ body.modo-tela main { padding: 0; }
   color: var(--texto-2); cursor: pointer; }
 .icone-op:hover { color: var(--texto); border-color: var(--texto-3); }
 .icone-op.sel { background: var(--primario); border-color: var(--primario); color: #fff; }
+
+/* ------------------------------------------------------------------ câmeras IP */
+.camera-quadro { position: relative; aspect-ratio: 16 / 9; background: #05080c; overflow: hidden; }
+.camera-quadro img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.camera-quadro img:not([src]) { visibility: hidden; }
+.camera-aviso { position: absolute; inset: 0; display: grid; place-items: center; padding: 8px; text-align: center; font-size: 13px;
+  color: var(--texto-2); pointer-events: none; }
+.camera-aviso:empty { display: none; }
+.camera-quadro[data-estado="sem-sinal"] .camera-aviso { color: #fff; background: rgba(60, 12, 14, .72); }
+.camera-quadro[data-estado="sem-sinal"] img { opacity: .35; }
+.camera-ponto { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--offline); }
+:has(> .camera-quadro[data-estado="ao-vivo"]) .camera-ponto { background: var(--ok); }
+:has(> .camera-quadro[data-estado="sem-sinal"]) .camera-ponto { background: var(--alarme); }
+.camera-titulo { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-weight: 600; font-size: 14px; min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.cameras-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.camera-item { background: var(--painel); border: 1px solid var(--borda); border-radius: var(--raio); overflow: hidden; cursor: zoom-in; }
+.camera-item.ampliada { position: fixed; inset: 16px; z-index: 90; cursor: zoom-out; display: flex; flex-direction: column; box-shadow: var(--sombra); }
+.camera-item.ampliada .camera-quadro { flex: 1; aspect-ratio: auto; min-height: 0; }
+@media (max-width: 760px) { .cameras-grade { grid-template-columns: 1fr; } }
+
+/* Tela do mapa: câmeras abertas por gatilho, nos cantos do mapa (acima dos marcadores, abaixo do balão do CLP) */
+.tm-cameras { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.tm-canto { position: absolute; width: calc(100% - 16px); display: flex; gap: 8px; max-height: calc(100% - 16px); overflow: hidden; }
+.tm-canto.se, .tm-canto.sd { top: 8px; flex-direction: column; }
+.tm-canto.ie, .tm-canto.id { bottom: 8px; flex-direction: column-reverse; }
+.tm-canto.se, .tm-canto.ie { left: 8px; align-items: flex-start; }
+.tm-canto.sd, .tm-canto.id { right: 8px; align-items: flex-end; }
+.tm-camera { flex: none; pointer-events: auto; background: var(--painel); border: 1px solid var(--borda); border-radius: 8px; overflow: hidden;
+  box-shadow: var(--sombra); animation: tm-camera-abrir .18s ease-out; }
+.tm-camera.tam-p { width: 25%; }
+.tm-camera.tam-m { width: 35%; }
+.tm-camera.tam-g { width: 50%; }
+.tm-camera-topo { display: flex; align-items: center; gap: 6px; padding: 3px 4px 3px 8px; font-size: 12px; font-weight: 600; min-width: 0; }
+.tm-camera-nome { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-camera-fechar { flex: none; border: 0; background: transparent; color: var(--texto-2); cursor: pointer; font-size: 13px; line-height: 1;
+  padding: 3px 6px; border-radius: 4px; }
+.tm-camera-fechar:hover { background: var(--painel-2); color: var(--texto); }
+@keyframes tm-camera-abrir { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+
+/* Tela de câmeras (janela dedicada): grade que ocupa toda a área abaixo do topo, sem rolagem */
+.tc-salao { width: auto; min-width: 150px; }
+.tc-grade { --colunas: 1; --linhas: 1; position: relative; flex: 1; min-height: 0; padding: 8px; display: grid; gap: 8px;
+  grid-template-columns: repeat(var(--colunas), minmax(0, 1fr)); grid-template-rows: repeat(var(--linhas), minmax(0, 1fr)); }
+.tc-item { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--painel); border: 1px solid var(--borda);
+  border-radius: var(--raio); overflow: hidden; cursor: zoom-in; }
+.tc-item .camera-quadro { flex: 1; aspect-ratio: auto; min-height: 0; }
+.tc-item .camera-titulo { padding: 5px 10px; font-size: 13px; }
+.tc-grade.layout-destaque { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); }
+.tc-item[hidden], .tc-vazio-lugar[hidden], .tc-vazio[hidden] { display: none; }
+.tc-item.destaque { border-color: var(--primario); }
+.tc-vazio-lugar { display: grid; place-items: center; min-height: 0; border: 1px dashed var(--borda); border-radius: var(--raio);
+  color: var(--texto-3); font-size: 13px; }
+.tc-nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tc-botao { flex: none; border: 0; background: transparent; color: var(--texto-2); cursor: pointer; font-size: 15px; line-height: 1;
+  padding: 2px 5px; border-radius: 4px; }
+.tc-botao:hover { background: var(--painel-2); color: var(--texto); }
+.tc-botao.ativo { color: #eab308; }
+.tc-botao[hidden] { display: none; }
+.tc-layout { width: auto; }
+.tc-escolha { display: grid; gap: 4px; max-height: 55vh; overflow-y: auto; }
+.tc-escolha-linha { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; }
+.tc-escolha-linha.sel { background: var(--painel-2); }
+.tc-escolha-linha label { display: flex; align-items: center; gap: 6px; margin: 0; }
+.tc-escolha-num { width: 18px; text-align: right; color: var(--texto-3); font-size: 12px; }
+/* câmera em tela maior (modal): clique fora, ✕ ou Esc fecham */
+.tc-modal-fundo { cursor: zoom-out; }
+.tc-modal { width: min(92vw, calc((92vh - 34px) * 16 / 9)); display: flex; flex-direction: column; background: var(--painel);
+  border: 1px solid var(--borda); border-radius: var(--raio); overflow: hidden; box-shadow: var(--sombra); cursor: default; }
+.tc-modal .camera-titulo { padding: 6px 10px; font-size: 15px; }
+.tc-vazio { grid-column: 1 / -1; align-self: center; }
+@media (max-width: 760px) {
+  .tc-grade, .tc-grade.layout-destaque { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: auto; }
+  .tc-grade > * { grid-area: auto !important; }
+  .tc-item.destaque { order: -1; }
+  .tc-vazio-lugar { display: none; }
+  .tc-item .camera-quadro { aspect-ratio: 16 / 9; flex: none; }
+}
+.tm-topo a.btn { text-decoration: none; }
