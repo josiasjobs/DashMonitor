@@ -419,3 +419,22 @@ body.modo-tela main { padding: 0; }
 .camera-item.ampliada { position: fixed; inset: 16px; z-index: 90; cursor: zoom-out; display: flex; flex-direction: column; box-shadow: var(--sombra); }
 .camera-item.ampliada .camera-quadro { flex: 1; aspect-ratio: auto; min-height: 0; }
 @media (max-width: 760px) { .cameras-grade { grid-template-columns: 1fr; } }
+
+/* Tela do mapa: câmeras abertas por gatilho, nos cantos do mapa (acima dos marcadores, abaixo do balão do CLP) */
+.tm-cameras { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.tm-canto { position: absolute; width: calc(100% - 16px); display: flex; gap: 8px; max-height: calc(100% - 16px); overflow: hidden; }
+.tm-canto.se, .tm-canto.sd { top: 8px; flex-direction: column; }
+.tm-canto.ie, .tm-canto.id { bottom: 8px; flex-direction: column-reverse; }
+.tm-canto.se, .tm-canto.ie { left: 8px; align-items: flex-start; }
+.tm-canto.sd, .tm-canto.id { right: 8px; align-items: flex-end; }
+.tm-camera { flex: none; pointer-events: auto; background: var(--painel); border: 1px solid var(--borda); border-radius: 8px; overflow: hidden;
+  box-shadow: var(--sombra); animation: tm-camera-abrir .18s ease-out; }
+.tm-camera.tam-p { width: 25%; }
+.tm-camera.tam-m { width: 35%; }
+.tm-camera.tam-g { width: 50%; }
+.tm-camera-topo { display: flex; align-items: center; gap: 6px; padding: 3px 4px 3px 8px; font-size: 12px; font-weight: 600; min-width: 0; }
+.tm-camera-nome { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-camera-fechar { flex: none; border: 0; background: transparent; color: var(--texto-2); cursor: pointer; font-size: 13px; line-height: 1;
+  padding: 3px 6px; border-radius: 4px; }
+.tm-camera-fechar:hover { background: var(--painel-2); color: var(--texto); }
+@keyframes tm-camera-abrir { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
