@@ -2,6 +2,7 @@
 import { store, recarregarEstado } from './app.js';
 import { api, esc, toast, abrirModal, fecharModal, confirmar, NOMES_CATEGORIA, CATEGORIAS, icone, dataHora } from './util.js';
 import { LISTA_ICONES } from './icones.js';
+import { ligarQuadro, htmlQuadro } from './camera-video.js';
 
 let raiz;
 let aba = 'dispositivos';
@@ -28,7 +29,7 @@ function render(el) {
   raiz = el;
   el.innerHTML = `
     <div class="abas">
-      ${[['dispositivos', 'Dispositivos (CLP)'], ['edificios', 'Edifícios'], ['saloes', 'Salões'], ['categorias', 'Categorias'], ['usuarios', 'Usuários'], ['backup', 'Backup']]
+      ${[['dispositivos', 'Dispositivos (CLP)'], ['edificios', 'Edifícios'], ['saloes', 'Salões'], ['cameras', 'Câmeras'], ['categorias', 'Categorias'], ['usuarios', 'Usuários'], ['backup', 'Backup']]
         .map(([k, v]) => `<button data-aba="${k}" class="${aba === k ? 'ativo' : ''}">${v}</button>`).join('')}
     </div>
     <div id="aba"></div>`;
@@ -44,6 +45,7 @@ function desenharAba() {
   else if (aba === 'dispositivos') el.innerHTML = abaDispositivos();
   else if (aba === 'backup') el.innerHTML = abaBackup();
   else if (aba === 'categorias') el.innerHTML = abaCategorias();
+  else if (aba === 'cameras') el.innerHTML = abaCameras();
   else { el.innerHTML = '<div class="cartao vazio">Carregando…</div>'; abaUsuarios().then((h) => { el.innerHTML = h; }); }
 }
 
@@ -95,6 +97,23 @@ function abaDispositivos() {
     </tbody></table></div>` : '<div class="vazio">Nenhum dispositivo cadastrado.</div>');
 }
 
+function abaCameras() {
+  const lista = store.estado.cameras || [];
+  const botao = store.estado.saloes.length ? '<button class="btn primario" data-novo="camera">+ Nova câmera</button>' : '<span class="mudo pequeno">Cadastre um salão primeiro</span>';
+  const gatilhos = (id) => (store.estado.camera_gatilhos || []).filter((g) => g.camera_id === id).length;
+  return cartao('Câmeras IP (RTSP)', botao, `
+    <p class="mudo pequeno" style="margin-top:-6px">Somente visualização. As câmeras aparecem na tela <b>Câmeras</b> e, com <b>gatilhos</b>,
+      abrem sozinhas na <b>Tela do mapa</b> enquanto um ponto (entrada ou saída) estiver ligado.</p>
+    ${lista.length ? `<div class="tabela-wrap"><table><thead><tr><th>Câmera</th><th>Salão</th><th>URL RTSP</th><th>Gatilhos</th><th>Status</th><th></th></tr></thead><tbody>
+    ${lista.map((c) => `<tr><td><strong>${esc(c.nome)}</strong></td><td>${esc(store.salao(c.salao_id)?.nome || '')}</td>
+      <td class="mono pequeno">${esc(c.url)}${c.tem_senha ? ' <span class="mudo" title="Com usuário e senha">🔒</span>' : ''}</td>
+      <td>${gatilhos(c.id) || '<span class="mudo">—</span>'}</td>
+      <td>${c.ativo ? '<span class="badge on">Ativa</span>' : '<span class="badge ina">Desativada</span>'}</td>
+      <td style="text-align:right;white-space:nowrap"><button class="btn pequeno" data-editar="camera:${c.id}">Editar</button>
+      <button class="btn pequeno perigo" data-excluir="camera:${c.id}">Excluir</button></td></tr>`).join('')}
+    </tbody></table></div>` : '<div class="vazio">Nenhuma câmera cadastrada.</div>'}`);
+}
+
 function abaCategorias() {
   const usos = (chave) => store.estado.pontos.filter((p) => p.categoria === chave).length;
   const lista = Object.values(CATEGORIAS);
@@ -140,7 +159,7 @@ function formCategoria(c) {
 
 function abaBackup() {
   return cartao('Backup das configurações', '', `
-    <p>O backup é um arquivo <span class="mono">.json</span> com o cadastro completo: <b>salões, edifícios, CLPs, pontos, comandos de rede e imagens dos mapas</b>.
+    <p>O backup é um arquivo <span class="mono">.json</span> com o cadastro completo: <b>salões, edifícios, CLPs, pontos, comandos de rede, câmeras (com usuário e senha) e imagens dos mapas</b>.
     Usuários e histórico de eventos <b>não</b> entram.</p>
     <p class="mudo pequeno">Para migrar para outro computador: instale o DashMonitor lá, entre como administrador e restaure o arquivo.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
@@ -157,7 +176,7 @@ async function aoEscolherBackup(e) {
   const arquivo = e.target.files[0];
   e.target.value = '';
   if (!arquivo) return;
-  if (!(await confirmar(`Restaurar "${arquivo.name}"? Todo o cadastro atual (salões, edifícios, CLPs, pontos, comandos e mapas) `
+  if (!(await confirmar(`Restaurar "${arquivo.name}"? Todo o cadastro atual (salões, edifícios, CLPs, pontos, comandos, câmeras e mapas) `
     + 'será substituído pelo conteúdo do arquivo. Faça um backup antes se tiver dúvida.', { botao: 'Restaurar', perigo: true }))) return;
   const formData = new FormData();
   formData.append('arquivo', arquivo);
@@ -220,9 +239,10 @@ async function aoClicar(e) {
       dispositivo: 'Excluir este dispositivo? Os pontos e o histórico dele serão apagados.',
       usuario: 'Excluir este usuário?',
       categoria: avisoExcluirCategoria(Number(id)),
+      camera: 'Excluir esta câmera? Os gatilhos dela na Tela do mapa também serão removidos.',
     };
     if (!(await confirmar(avisos[tipo], { botao: 'Excluir', perigo: true }))) return;
-    const rota = { salao: 'saloes', edificio: 'edificios', dispositivo: 'dispositivos', usuario: 'usuarios', categoria: 'categorias' }[tipo];
+    const rota = { salao: 'saloes', edificio: 'edificios', dispositivo: 'dispositivos', usuario: 'usuarios', categoria: 'categorias', camera: 'cameras' }[tipo];
     try {
       await api(`/${rota}/${id}`, { metodo: 'DELETE' });
       toast('Excluído', 'ok');
@@ -244,6 +264,7 @@ function abrirFormulario(tipo, id, item) {
   if (tipo === 'edificio') return formEdificio(id);
   if (tipo === 'dispositivo') return formDispositivo(id);
   if (tipo === 'usuario') return formUsuario(item);
+  if (tipo === 'camera') return formCamera(id);
 }
 
 function modalForm(titulo, corpo, aoSalvar, { estreito = true } = {}) {
@@ -660,6 +681,109 @@ function lerLinhasIO(raizForm) {
       card: v('card').checked,
       card_posicao: v('card').checked && tr.dataset.cardPosicao !== '' ? Number(tr.dataset.cardPosicao) : null,
     };
+  });
+}
+
+// ------------------------------------------------------------------ câmeras
+const CANTOS_CAMERA = { se: 'Superior esquerdo', sd: 'Superior direito', ie: 'Inferior esquerdo', id: 'Inferior direito' };
+const TAMANHOS_CAMERA = { p: 'Pequeno', m: 'Médio', g: 'Grande' };
+
+/** Pontos monitorados dos CLPs do salão, para o select do gatilho ("CLP · I3 — Nome"). */
+function opcoesPontos(salaoId, selecionado) {
+  const pontos = store.edificiosDo(salaoId).flatMap((e) => store.dispositivosDo(e.id))
+    .flatMap((d) => store.pontosDo(d.id).map((p) => ({ p, d })));
+  if (!pontos.length) return '<option value="">Nenhum ponto monitorado neste salão</option>';
+  return '<option value="">Escolha o ponto…</option>' + pontos.map(({ p, d }) =>
+    `<option value="${p.id}" ${p.id === selecionado ? 'selected' : ''}>${esc(`${d.nome} · ${p.tipo_io}${p.numero}${p.nome ? ` — ${p.nome}` : ''}`)}</option>`).join('');
+}
+
+const opcoes = (mapa, atual) => Object.entries(mapa).map(([k, v]) => `<option value="${k}" ${k === atual ? 'selected' : ''}>${v}</option>`).join('');
+
+function linhaGatilho(salaoId, g = {}) {
+  return `<tr data-gatilho="${g.id ?? ''}">
+    <td><select name="gat_ponto" style="min-width:220px">${opcoesPontos(salaoId, g.ponto_id)}</select></td>
+    <td><select name="gat_canto">${opcoes(CANTOS_CAMERA, g.canto || 'sd')}</select></td>
+    <td><select name="gat_tamanho">${opcoes(TAMANHOS_CAMERA, g.tamanho || 'm')}</select></td>
+    <td><input name="gat_manter" type="number" min="0" max="300" step="1" value="${g.manter_s ?? 0}" style="width:80px"></td>
+    <td style="text-align:right"><button type="button" class="btn pequeno perigo" data-remover-gatilho title="Remover gatilho">✕</button></td>
+  </tr>`;
+}
+
+async function formCamera(id) {
+  let c = { salao_id: store.salaoAtual(), nome: '', url: '', usuario: '', ativo: true, ordem: 0, tem_senha: false, gatilhos: [] };
+  if (id) {
+    try { c = await api(`/cameras/${id}`); } catch (err) { return toast(err.message, 'erro'); }
+  }
+  const salaoDoForm = (f) => (id ? c.salao_id : Number(f.salao_id.value));
+  let video = null;
+  const pararTeste = () => { video?.fechar(); video = null; };
+
+  const caixa = modalForm(id ? 'Editar câmera' : 'Nova câmera', `
+    <div class="grade-form">
+      ${id ? `<label>Salão <input value="${esc(store.salao(c.salao_id)?.nome || '')}" disabled></label>`
+        : `<label>Salão <select name="salao_id">${store.estado.saloes.map((s) => `<option value="${s.id}" ${s.id === c.salao_id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></label>`}
+      <label>Nome <input name="nome" value="${esc(c.nome)}" required placeholder="Ex.: Portão principal"></label>
+      <label>Situação <select name="ativo"><option value="1" ${c.ativo ? 'selected' : ''}>Ativa</option><option value="0" ${c.ativo ? '' : 'selected'}>Desativada</option></select></label>
+      <label>Ordem <input name="ordem" type="number" step="1" value="${c.ordem ?? 0}" title="Ordem na grade da tela Câmeras"></label>
+    </div>
+    <label>URL RTSP <input name="url" value="${esc(c.url)}" required class="mono" placeholder="rtsp://192.168.1.20:554/Streaming/Channels/102"></label>
+    <p class="mudo pequeno" style="margin:-6px 0 0">Use a URL do <b>substream</b> da câmera (resolução menor) — ex.: rtsp://192.168.1.20:554/Streaming/Channels/102.
+      Não coloque usuário e senha na URL; use os campos abaixo.</p>
+    <div class="grade-form">
+      <label>Usuário <input name="usuario" value="${esc(c.usuario || '')}" autocomplete="off"></label>
+      <label>Senha <input name="senha" type="password" autocomplete="new-password" placeholder="${c.tem_senha ? 'mantida' : ''}"></label>
+    </div>
+    <div class="barra"><button type="button" class="btn" data-testar-camera>Testar</button><span class="mudo pequeno" id="teste-camera"></span></div>
+    <div id="preview-camera" style="max-width:480px" hidden></div>
+    <div>
+      <h3 style="margin-bottom:4px">Gatilhos na Tela do mapa</h3>
+      <p class="mudo pequeno" style="margin:0 0 8px">Enquanto o ponto estiver <b>ligado</b>, a câmera abre no canto escolhido da Tela do mapa
+        e fecha quando ele desliga (ou depois do tempo de "manter aberta"). Só aparecem os pontos monitorados dos CLPs deste salão.</p>
+      <div class="tabela-wrap"><table class="io-tabela">
+        <thead><tr><th>Ponto</th><th>Canto</th><th>Tamanho</th><th title="Segue aberta por estes segundos depois que o ponto desliga">Manter aberta por (s)</th><th></th></tr></thead>
+        <tbody id="gatilhos">${(c.gatilhos || []).map((g) => linhaGatilho(c.salao_id, g)).join('')}</tbody></table></div>
+      <button type="button" class="btn pequeno" data-novo-gatilho style="margin-top:8px">+ Adicionar gatilho</button>
+    </div>`,
+  async (f) => {
+    const corpo = {
+      salao_id: salaoDoForm(f), nome: f.nome.value, url: f.url.value.trim(), usuario: f.usuario.value.trim(), senha: f.senha.value,
+      ativo: f.ativo.value === '1', ordem: Number(f.ordem.value) || 0,
+      gatilhos: [...f.querySelectorAll('#gatilhos tr')].map((tr) => {
+        const v = (n) => tr.querySelector(`[name=${n}]`).value;
+        return { id: tr.dataset.gatilho ? Number(tr.dataset.gatilho) : null, ponto_id: Number(v('gat_ponto')) || null,
+                 canto: v('gat_canto'), tamanho: v('gat_tamanho'), manter_s: v('gat_manter') === '' ? 0 : Number(v('gat_manter')) };
+      }),
+    };
+    pararTeste();
+    await api(id ? `/cameras/${id}` : '/cameras', { metodo: id ? 'PUT' : 'POST', corpo });
+  }, { estreito: false });
+
+  const form = caixa.querySelector('form');
+  // ao fechar o modal (✕, Esc, clique fora ou salvar) o conteúdo é apagado: encerra o vídeo de teste
+  const obs = new MutationObserver(() => { if (!caixa.contains(form)) { pararTeste(); obs.disconnect(); } });
+  obs.observe(caixa, { childList: true });
+
+  let alterado = false;
+  form.addEventListener('input', (e) => { if (['url', 'usuario', 'senha'].includes(e.target.name)) alterado = true; });
+  caixa.querySelector('[data-testar-camera]').addEventListener('click', () => {
+    const aviso = caixa.querySelector('#teste-camera');
+    const preview = caixa.querySelector('#preview-camera');
+    if (!id) { aviso.textContent = 'Salve a câmera para testar.'; return; }
+    aviso.textContent = alterado ? 'Salve para testar com os dados novos (mostrando os dados salvos).' : '';
+    pararTeste();
+    preview.hidden = false;
+    preview.innerHTML = htmlQuadro();
+    video = ligarQuadro(preview.querySelector('.camera-quadro'), id);
+  });
+  caixa.querySelector('[data-novo-gatilho]').addEventListener('click', () => {
+    caixa.querySelector('#gatilhos').insertAdjacentHTML('beforeend', linhaGatilho(salaoDoForm(form)));
+  });
+  caixa.querySelector('#gatilhos').addEventListener('click', (e) => {
+    if (e.target.closest('[data-remover-gatilho]')) e.target.closest('tr').remove();
+  });
+  // câmera nova: trocar o salão refaz as opções de ponto dos gatilhos
+  form.salao_id?.addEventListener('change', () => {
+    for (const sel of caixa.querySelectorAll('[name=gat_ponto]')) sel.innerHTML = opcoesPontos(salaoDoForm(form), Number(sel.value));
   });
 }
 
