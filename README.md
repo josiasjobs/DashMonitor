@@ -53,7 +53,8 @@ ligados em rede via **Modbus TCP**. O status de cada entrada/saída é gravado n
     respondeu. Se a porta for **recusada**, o DashMonitor procura o Modbus nas portas comuns (502, 510, 503) e,
     ao achar, avisa em qual o CLP responde, com o botão **Usar porta N**. Também explica falhas de rota e timeout.
   - Usuários com perfis **admin**, **operador** (comanda saídas, reconhece alarmes) e **visualizador**
-    (acessa **somente a Tela do mapa**, sem menus: qualquer outra tela o devolve a ela e a API recusa o resto).
+    (acessa **somente as telas dedicadas — Tela do mapa e Tela de câmeras** —, sem menus: qualquer outra tela o devolve à
+    Tela do mapa e a API recusa o resto).
   - **Câmeras IP** (aba Câmeras): ver a seção [Câmeras IP (RTSP)](#câmeras-ip-rtsp).
   - **Backup das configurações** (aba Backup): baixa um arquivo `.json` com salões, edifícios, CLPs, pontos,
     comandos de rede, câmeras (com usuário e senha) e imagens dos mapas (usuários e eventos não entram). **Restaurar** substitui todo o cadastro
@@ -70,6 +71,10 @@ ligados em rede via **Modbus TCP**. O status de cada entrada/saída é gravado n
   - motor/bomba ligados giram, sirene tocando vibra, iluminação acesa brilha.
   - Zoom, etiquetas e balão com detalhes e comandos ao clicar no marcador.
 - **Câmeras**: grade com o vídeo ao vivo das câmeras IP do salão (admin e operador); clique para ampliar.
+- **Tela de câmeras** (botão **Câmeras ↗** no topo): janela dedicada, sem menus, para deixar numa TV — grade das câmeras
+  ativas do salão que se ajusta à tela (1 câmera ocupa tudo; até 4 → 2×2; até 9 → 3×3; mais → 4 colunas), clique para
+  ampliar, relógio, troca de salão e **⛶ Tela cheia**. Os botões **🗺 Mapa** / **📷 Câmeras** alternam entre ela e a
+  Tela do mapa do mesmo salão.
 - **Eventos**: histórico gravado no PostgreSQL (mudanças, alarmes, normalização, comandos, CLP
   online/offline), filtros, **reconhecimento de alarmes** e exportação **CSV**.
 - Faixa de alarme no topo, notificações e **alerta sonoro** (pode ser desligado).

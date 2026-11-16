@@ -69,6 +69,7 @@ function render(el) {
         <span class="conexao ${document.getElementById('conexao').classList.contains('on') ? 'on' : ''}" id="tm-conexao">● tempo real</span>
         <span class="tm-relogio mono" id="tm-relogio"></span>
         ${store.pode('admin') ? `<button class="btn ${organizando ? 'primario' : ''}" data-acao="organizar">${organizando ? 'Concluir' : 'Organizar cards'}</button>` : ''}
+        <a class="btn" href="#/tela-cameras/${salaoId}" title="Ver as câmeras deste salão em grade">📷 Câmeras</a>
         <button class="btn" data-acao="tela-cheia" title="Tela cheia (F11)">⛶ Tela cheia</button>
         ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Sair</button>' : ''}
       </header>

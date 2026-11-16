@@ -50,7 +50,7 @@ src/cameras/           câmeras IP: ServicoCameras (ffmpeg sob demanda), util.js
 src/pg-embutido.js     initdb/start/stop do PostgreSQL embutido
 db/schema.sql          esquema completo, idempotente, executado a cada inicialização
 public/js/app.js       store global, sessão, WebSocket, roteamento por hash (#/painel, #/mapa...)
-public/js/*.js         uma tela por arquivo (painel, mapa, tela-mapa, cameras, eventos, config) + util.js
+public/js/*.js         uma tela por arquivo (painel, mapa, tela-mapa, tela-cameras, cameras, eventos, config) + util.js
 public/js/camera-video.js  vídeo de câmera por WebSocket num <img>; gatilhos.js: regra (pura) de abrir câmeras na Tela do mapa
 public/js/package.json só marca os módulos como ESM para os testes do Node
 test/, tools/teste/    testes node:test; ffmpeg falso e cliente de WebSocket de câmera para testes
@@ -71,7 +71,8 @@ Cada salão tem `cameras` (RTSP) e cada câmera tem `camera_gatilhos` (ponto que
   arquivo roda inteiro em toda inicialização e precisa funcionar em bancos já existentes.
 - **API**: validação com `exigir(cond, msg)` (gera HTTP 400 com `{ erro }`); erros não tratados viram
   500 "Erro interno". Proteja rotas com `admin` / `operador` (`auth.exigirPapel`). Perfis:
-  `admin` > `operador` > `visualizador`.
+  `admin` > `operador` > `visualizador`. O visualizador só usa as telas dedicadas (`TELAS_DEDICADAS` em `app.js`: tela-mapa e
+  tela-cameras); na API, só `GET /me`, `GET /estado` e o vídeo em `/ws/camera/:id`.
 - Depois de alterar cadastro que afete a coleta (salões, edifícios, dispositivos), chame
   `await modbus.recarregar()` e `notificar('config', {})` para os navegadores recarregarem o estado.
 - Mensagens WebSocket: `pontos`, `dispositivo`, `eventos`, `config`, `posicao`, `cards`. Vídeo das câmeras em

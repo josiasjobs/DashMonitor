@@ -6,8 +6,9 @@ import eventos from './eventos.js';
 import configuracoes from './config.js';
 import telaMapa from './tela-mapa.js';
 import cameras from './cameras.js';
+import telaCameras from './tela-cameras.js';
 
-const ROTAS = { painel, mapa, eventos, cameras, config: configuracoes, 'tela-mapa': telaMapa };
+const ROTAS = { painel, mapa, eventos, cameras, config: configuracoes, 'tela-mapa': telaMapa, 'tela-cameras': telaCameras };
 
 export const store = {
   usuario: null,
@@ -106,6 +107,10 @@ function atualizarBotaoSom() {
 btnSom.addEventListener('click', () => { store.som = !store.som; armazenar('som', store.som); atualizarBotaoSom(); if (store.som) bip(); });
 
 // Abre a "Tela do mapa" (sem menus) do salão selecionado em uma nova janela/aba; a sessão é compartilhada
+// Abre a "Tela de câmeras" (grade sem menus) do salão selecionado em uma nova janela/aba
+document.getElementById('btn-tela-cameras').addEventListener('click', () => {
+  window.open(`${location.pathname}#/tela-cameras/${store.salaoAtual() ?? ''}`, '_blank');
+});
 document.getElementById('btn-tela-mapa').addEventListener('click', () => {
   window.open(`${location.pathname}#/tela-mapa/${store.salaoAtual() ?? ''}`, '_blank');
 });
@@ -214,18 +219,19 @@ export function atualizarAlarmes() {
 }
 
 // ------------------------------------------------------------------ rotas
+const TELAS_DEDICADAS = ['tela-mapa', 'tela-cameras']; // janelas sem menus (TV); as únicas do visualizador
 function navegar() {
   if (!store.usuario) return;
   let nome = location.hash.replace(/^#\//, '').split('/')[0] || 'painel';
-  // visualizador: só a Tela do mapa; qualquer outro endereço o devolve para ela
-  if (store.usuario.papel === 'visualizador' && nome !== 'tela-mapa') {
+  // visualizador: só as telas dedicadas (mapa e câmeras); qualquer outro endereço o devolve para a Tela do mapa
+  if (store.usuario.papel === 'visualizador' && !TELAS_DEDICADAS.includes(nome)) {
     location.replace(`#/tela-mapa/${store.salaoAtual() ?? ''}`);
     return;
   }
   if (!ROTAS[nome] || (nome === 'config' && !store.pode('admin')) || (nome === 'cameras' && !store.pode('operador'))) nome = 'painel';
   rotaAtual?.sair?.();
   rotaAtual = ROTAS[nome];
-  document.body.classList.toggle('modo-tela', nome === 'tela-mapa'); // esconde menu lateral e cabeçalho
+  document.body.classList.toggle('modo-tela', TELAS_DEDICADAS.includes(nome)); // esconde menu lateral e cabeçalho
   document.querySelectorAll('.lateral nav a').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === nome));
   document.getElementById('titulo').textContent = rotaAtual.titulo;
   const el = document.getElementById('conteudo');
