@@ -18,7 +18,8 @@ function validarCamera(corpo, exigir) {
   const ordem = Math.round(Number(corpo.ordem)) || 0;
 
   const usados = new Set();
-  const gatilhos = (Array.isArray(corpo.gatilhos) ? corpo.gatilhos : []).map((g) => {
+  // sem a lista (formulário atual da câmera) os gatilhos não são alterados; eles se configuram no CLP
+  const gatilhos = !Array.isArray(corpo.gatilhos) ? undefined : corpo.gatilhos.map((g) => {
     const pontoId = Number(g?.ponto_id);
     exigir(Number.isInteger(pontoId) && pontoId > 0, 'Escolha o ponto do gatilho');
     exigir(!usados.has(pontoId), 'Ponto repetido nos gatilhos');
@@ -35,4 +36,27 @@ function validarCamera(corpo, exigir) {
   return { nome, url, usuario: texto(corpo.usuario), senha, ativo: corpo.ativo !== false, ordem, gatilhos };
 }
 
-module.exports = { validarCamera, CANTOS, TAMANHOS };
+/**
+ * Câmeras que um ponto abre na Tela do mapa (formulário do CLP).
+ * @param {Array} lista  [{ camera_id, canto?, tamanho?, manter_s? }]
+ * @param {string} rotulo  ex.: "I3" (prefixo das mensagens)
+ * @returns {Array<{camera_id, canto, tamanho, manter_s}>}
+ */
+function validarGatilhosPonto(lista, rotulo, exigir) {
+  const usadas = new Set();
+  return lista.map((g) => {
+    const cameraId = Number(g?.camera_id);
+    exigir(Number.isInteger(cameraId) && cameraId > 0, `${rotulo}: escolha a câmera do gatilho`);
+    exigir(!usadas.has(cameraId), `${rotulo}: câmera repetida no mesmo ponto`);
+    usadas.add(cameraId);
+    const canto = g.canto ?? 'sd';
+    exigir(CANTOS.includes(canto), `${rotulo}: canto inválido`);
+    const tamanho = g.tamanho ?? 'm';
+    exigir(TAMANHOS.includes(tamanho), `${rotulo}: tamanho inválido`);
+    const manter = g.manter_s === undefined || g.manter_s === null || g.manter_s === '' ? 0 : Number(g.manter_s);
+    exigir(Number.isInteger(manter) && manter >= 0 && manter <= 300, `${rotulo}: tempo para manter aberta deve ser de 0 a 300 s`);
+    return { camera_id: cameraId, canto, tamanho, manter_s: manter };
+  });
+}
+
+module.exports = { validarCamera, validarGatilhosPonto, CANTOS, TAMANHOS };

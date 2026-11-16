@@ -11,7 +11,7 @@ const auth = require('../auth');
 const LOGO = require('../modbus/logo');
 const backup = require('../backup');
 const horarios = require('../horario');
-const { validarCamera } = require('../cameras/validar');
+const { validarCamera, validarGatilhosPonto } = require('../cameras/validar');
 
 // extensão derivada do tipo MIME (nunca do nome enviado) para evitar servir HTML/SVG
 const EXTENSOES = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif' };
@@ -238,6 +238,9 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     for (let n = 1; n <= qtd.entradas; n++) lista.push(['I', n]);
     for (let n = 1; n <= qtd.saidas; n++) lista.push(['Q', n]);
     const novos = []; // pontos marcados como card que ainda não têm posição
+    const { rows: [s] } = await cx.query(
+      'SELECT e.salao_id FROM dispositivos d JOIN edificios e ON e.id = d.edificio_id WHERE d.id = $1', [dispositivoId]);
+    const camerasDoSalao = new Set((await cx.query('SELECT id FROM cameras WHERE salao_id = $1', [s.salao_id])).rows.map((c) => c.id));
     const chavesCategoria = new Set((await cx.query('SELECT chave FROM categorias')).rows.map((c) => c.chave));
     for (const [tipo, numero] of lista) {
       const p = pontos.find((x) => x.tipo_io === tipo && Number(x.numero) === numero) || {};
@@ -272,10 +275,29 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
           !!p.horario_ativo, horario ? JSON.stringify(horario) : null]
       );
       if (p.card && p.monitorar && rows[0].card_posicao === null) novos.push(rows[0].id);
+      if (Array.isArray(p.gatilhos)) await salvarGatilhosPonto(cx, rows[0].id, `${tipo}${numero}`, p.gatilhos, camerasDoSalao);
     }
-    const { rows: [s] } = await cx.query(
-      'SELECT e.salao_id FROM dispositivos d JOIN edificios e ON e.id = d.edificio_id WHERE d.id = $1', [dispositivoId]);
     await acomodarCards(cx, s.salao_id, novos);
+  }
+
+  /**
+   * Câmeras que o ponto abre na Tela do mapa (lista completa vinda do formulário do CLP). Atualiza pelo camera_id,
+   * insere as novas e apaga as que saíram — os ids se mantêm (o ✕ dado na Tela do mapa continua valendo).
+   */
+  async function salvarGatilhosPonto(cx, pontoId, rotulo, lista, camerasDoSalao) {
+    const gatilhos = validarGatilhosPonto(lista, rotulo, exigir);
+    for (const g of gatilhos) {
+      exigir(camerasDoSalao.has(g.camera_id), `${rotulo}: a câmera escolhida é de outro salão`);
+      const { rowCount } = await cx.query(
+        'UPDATE camera_gatilhos SET canto = $3, tamanho = $4, manter_s = $5 WHERE ponto_id = $1 AND camera_id = $2',
+        [pontoId, g.camera_id, g.canto, g.tamanho, g.manter_s]);
+      if (!rowCount) {
+        await cx.query('INSERT INTO camera_gatilhos (camera_id, ponto_id, canto, tamanho, manter_s) VALUES ($1,$2,$3,$4,$5)',
+          [g.camera_id, pontoId, g.canto, g.tamanho, g.manter_s]);
+      }
+    }
+    await cx.query('DELETE FROM camera_gatilhos WHERE ponto_id = $1 AND NOT (camera_id = ANY($2::int[]))',
+      [pontoId, gatilhos.map((g) => g.camera_id)]);
   }
 
   /**
@@ -712,7 +734,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
       const { rows } = await cx.query(
         `INSERT INTO cameras (salao_id, nome, url, usuario, senha, ativo, ordem) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING ${COLUNAS_CAMERA}`,
         [salaoId, c.nome, c.url, c.usuario, c.senha ?? null, c.ativo, c.ordem]);
-      await salvarGatilhos(cx, rows[0].id, salaoId, c.gatilhos);
+      if (c.gatilhos) await salvarGatilhos(cx, rows[0].id, salaoId, c.gatilhos);
       return rows[0];
     });
     res.status(201).json(nova);
@@ -729,7 +751,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
           WHERE id = $1 RETURNING ${COLUNAS_CAMERA}`,
         [req.params.id, c.nome, c.url, c.usuario, c.ativo, c.ordem, c.senha !== undefined, c.senha ?? null]);
       exigir(rows[0], 'Câmera não encontrada');
-      await salvarGatilhos(cx, rows[0].id, rows[0].salao_id, c.gatilhos);
+      if (c.gatilhos) await salvarGatilhos(cx, rows[0].id, rows[0].salao_id, c.gatilhos);
       return rows[0];
     });
     cameras.recarregar(camera.id);
