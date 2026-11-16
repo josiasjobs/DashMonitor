@@ -447,7 +447,6 @@ body.modo-tela main { padding: 0; }
   border-radius: var(--raio); overflow: hidden; cursor: zoom-in; }
 .tc-item .camera-quadro { flex: 1; aspect-ratio: auto; min-height: 0; }
 .tc-item .camera-titulo { padding: 5px 10px; font-size: 13px; }
-.tc-grade.com-ampliada > :not(.ampliada) { visibility: hidden; }
 .tc-grade.layout-destaque { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); }
 .tc-item[hidden], .tc-vazio-lugar[hidden], .tc-vazio[hidden] { display: none; }
 .tc-item.destaque { border-color: var(--primario); }
@@ -465,7 +464,11 @@ body.modo-tela main { padding: 0; }
 .tc-escolha-linha.sel { background: var(--painel-2); }
 .tc-escolha-linha label { display: flex; align-items: center; gap: 6px; margin: 0; }
 .tc-escolha-num { width: 18px; text-align: right; color: var(--texto-3); font-size: 12px; }
-.tc-item.ampliada { position: absolute; inset: 8px; z-index: 5; cursor: zoom-out; }
+/* câmera em tela maior (modal): clique fora, ✕ ou Esc fecham */
+.tc-modal-fundo { cursor: zoom-out; }
+.tc-modal { width: min(92vw, calc((92vh - 34px) * 16 / 9)); display: flex; flex-direction: column; background: var(--painel);
+  border: 1px solid var(--borda); border-radius: var(--raio); overflow: hidden; box-shadow: var(--sombra); cursor: default; }
+.tc-modal .camera-titulo { padding: 6px 10px; font-size: 15px; }
 .tc-vazio { grid-column: 1 / -1; align-self: center; }
 @media (max-width: 760px) {
   .tc-grade, .tc-grade.layout-destaque { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: auto; }

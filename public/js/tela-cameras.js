@@ -4,7 +4,8 @@
 //  - Destaque (10): grade 5×5 com uma câmera grande (4×4) e 9 favoritas na lateral direita e embaixo
 //    (lógica em arranjo-cameras.js). ☆ marca favorita; ⤢ põe a câmera em destaque (troca de lugar com a atual).
 // Cada câmera é um elemento fixo: trocar layout/destaque só muda a posição na grade (sem piscar nem reconectar).
-// Câmeras fora do layout (sem lugar) ficam ocultas e com o vídeo fechado. Clicar numa câmera amplia/volta.
+// Câmeras fora do layout (sem lugar) ficam ocultas e com o vídeo fechado. Clicar numa câmera abre ela grande num modal
+// (fecha clicando fora, no ✕ ou com Esc).
 import { store } from './app.js';
 import { esc, toast, armazenado, armazenar } from './util.js';
 import { ligarQuadro, htmlQuadro } from './camera-video.js';
@@ -14,6 +15,7 @@ let raiz;
 let salaoId = null;
 let relogio = null;
 let prefs = null;
+let modalCamera = null; // { ov, video } da câmera aberta em tela maior
 const itens = new Map(); // camera_id -> { el, video: { fechar() } | null }
 
 /** Salão da URL (#/tela-cameras/ID); se inválido, o salão selecionado no app. */
@@ -101,7 +103,7 @@ function sincronizar() {
       const el = document.createElement('div');
       el.className = 'tc-item';
       el.dataset.camera = c.id;
-      el.title = 'Clique para ampliar / voltar';
+      el.title = 'Clique para abrir em tela maior';
       el.innerHTML = `<div class="camera-titulo"><span class="camera-ponto"></span><span class="tc-nome"></span>
           <button class="tc-botao" data-fav title="Favorita (lateral e embaixo no layout Destaque)">☆</button>
           <button class="tc-botao" data-destacar title="Colocar em destaque">⤢</button></div>${htmlQuadro()}`;
@@ -158,9 +160,8 @@ function posicionar() {
     it.el.classList.toggle('destaque', destaqueLayout && id === destaque);
     // vídeo só para o que está visível (câmeras sem lugar no layout não consomem rede nem ffmpeg)
     if (p && !it.video) it.video = ligarQuadro(it.el.querySelector('.camera-quadro'), id);
-    if (!p && it.video) { it.video.fechar(); it.video = null; it.el.classList.remove('ampliada'); }
+    if (!p && it.video) { it.video.fechar(); it.video = null; }
   }
-  if (!grade.querySelector('.tc-item.ampliada:not([hidden])')) grade.classList.remove('com-ampliada');
 }
 
 function aoClicar(e) {
@@ -181,10 +182,37 @@ function aoClicar(e) {
     return salvarPrefs(r.prefs);
   }
   if (e.target.closest('[data-destacar]')) return salvarPrefs(destacar(prefs, idsDoSalao(), id));
-  const ampliar = !item.classList.contains('ampliada');
-  raiz.querySelectorAll('.tc-item.ampliada').forEach((x) => x.classList.remove('ampliada'));
-  item.classList.toggle('ampliada', ampliar);
-  raiz.querySelector('#tc-grade').classList.toggle('com-ampliada', ampliar);
+  abrirModalCamera(id);
+}
+
+/** Câmera em tela maior por cima da grade. O servidor reaproveita o ffmpeg dela: a imagem aparece na hora. */
+function abrirModalCamera(id) {
+  fecharModalCamera();
+  const camera = camerasDoSalao().find((c) => c.id === id);
+  if (!camera) return;
+  const ov = document.createElement('div');
+  ov.className = 'modal tc-modal-fundo';
+  ov.innerHTML = `<div class="tc-modal" role="dialog" aria-label="${esc(camera.nome)}">
+    <div class="camera-titulo"><span class="camera-ponto"></span><span class="tc-nome">${esc(camera.nome)}</span>
+      <button class="tc-botao" data-fechar-camera title="Fechar (Esc)">✕</button></div>
+    ${htmlQuadro()}</div>`;
+  (document.fullscreenElement || document.body).append(ov);
+  ov.addEventListener('mousedown', (ev) => { if (ev.target === ov) fecharModalCamera(); }); // clique fora fecha
+  ov.querySelector('[data-fechar-camera]').addEventListener('click', fecharModalCamera);
+  modalCamera = { id, ov, video: ligarQuadro(ov.querySelector('.camera-quadro'), id) };
+  document.addEventListener('keydown', teclaModal, true);
+}
+
+function teclaModal(ev) {
+  if (ev.key === 'Escape') { ev.stopImmediatePropagation(); fecharModalCamera(); }
+}
+
+function fecharModalCamera() {
+  if (!modalCamera) return;
+  document.removeEventListener('keydown', teclaModal, true);
+  modalCamera.video.fechar();
+  modalCamera.ov.remove();
+  modalCamera = null;
 }
 
 /** Painel para marcar as favoritas (até 9) e definir a ordem dos lugares (1–4 lateral, 5–9 embaixo). */
@@ -268,6 +296,8 @@ export default {
   atualizar(motivo) {
     if (!raiz?.isConnected) return;
     if (motivo === 'config' || motivo === 'tudo') {
+      // câmera do modal desativada/excluída: fecha o modal
+      if (modalCamera && !camerasDoSalao().some((c) => c.id === modalCamera.id)) fecharModalCamera();
       // salão renomeado/excluído muda o topo; câmeras alteradas só sincronizam a grade
       const salao = store.salao(salaoId);
       if (!salao || raiz.querySelector('.tm-titulo')?.textContent !== salao.nome) return render(raiz);
@@ -276,6 +306,7 @@ export default {
   },
   sair() {
     clearInterval(relogio);
+    fecharModalCamera();
     fecharTudo();
     document.title = 'DashMonitor · Salões de Assembleia';
   },

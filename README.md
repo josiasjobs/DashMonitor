@@ -72,8 +72,8 @@ ligados em rede via **Modbus TCP**. O status de cada entrada/saída é gravado n
   - Zoom, etiquetas e balão com detalhes e comandos ao clicar no marcador.
 - **Câmeras**: grade com o vídeo ao vivo das câmeras IP do salão (admin e operador); clique para ampliar.
 - **Tela de câmeras** (botão **Câmeras ↗** no topo): janela dedicada, sem menus, para deixar numa TV — grade das câmeras
-  ativas do salão que se ajusta à tela (1 câmera ocupa tudo; até 4 → 2×2; até 9 → 3×3; mais → 4 colunas), clique para
-  ampliar, relógio, troca de salão e **⛶ Tela cheia**. Os botões **🗺 Mapa** / **📷 Câmeras** alternam entre ela e a
+  ativas do salão que se ajusta à tela (1 câmera ocupa tudo; até 4 → 2×2; até 9 → 3×3; mais → 4 colunas); clicar numa
+  câmera abre ela em tela maior (fecha clicando fora, no ✕ ou com Esc); relógio, troca de salão e **⛶ Tela cheia**. Os botões **🗺 Mapa** / **📷 Câmeras** alternam entre ela e a
   Tela do mapa do mesmo salão.
   - Layout **Destaque (10)** (seletor no topo): uma câmera grande e 9 menores — 4 na lateral direita e 5 embaixo.
     **☆** marca as favoritas que ocupam esses lugares (até 9); **⤢** coloca a câmera em destaque (ela troca de lugar com a
