@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Gera o PACOTE PORTÁTIL do DashMonitor (sem Docker e sem instalar nada no computador do salão):
-// Node.js + PostgreSQL embutido + aplicação, numa única pasta.
+// Node.js + PostgreSQL embutido + ffmpeg (câmeras IP) + aplicação, numa única pasta.
 //
 // Rode em uma máquina COM internet (Windows, Linux ou macOS, com Node.js 20+ e curl/tar):
 //   node tools/empacotar-portatil.js                  -> windows e raspberry
@@ -20,9 +20,9 @@ const NODE_LINHA = 'v22';                     // Node.js LTS
 const PG_PACOTE = '18.6.0-beta.19';           // versão do pacote npm @embedded-postgres (PostgreSQL 18.6)
 
 const ALVOS = {
-  windows: { nome: 'DashMonitor-windows', so: 'windows', node: 'win-x64', pg: 'windows-x64', formato: 'zip' },
-  raspberry: { nome: 'DashMonitor-raspberry-pi', so: 'linux', node: 'linux-arm64', pg: 'linux-arm64', formato: 'tar.gz' },
-  'linux-x64': { nome: 'DashMonitor-linux-x64', so: 'linux', node: 'linux-x64', pg: 'linux-x64', formato: 'tar.gz' },
+  windows: { nome: 'DashMonitor-windows', so: 'windows', node: 'win-x64', pg: 'windows-x64', ffmpeg: 'win64', formato: 'zip' },
+  raspberry: { nome: 'DashMonitor-raspberry-pi', so: 'linux', node: 'linux-arm64', pg: 'linux-arm64', ffmpeg: 'linuxarm64', formato: 'tar.gz' },
+  'linux-x64': { nome: 'DashMonitor-linux-x64', so: 'linux', node: 'linux-x64', pg: 'linux-x64', ffmpeg: 'linux64', formato: 'tar.gz' },
 };
 
 const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'inherit'], shell: process.platform === 'win32', ...opts });
@@ -141,6 +141,31 @@ function prepararNode(alvo, versao) {
   return dir;
 }
 
+// ------------------------------------------------------------------ ffmpeg (câmeras IP)
+// Build estático LGPL do BtbN (https://github.com/BtbN/FFmpeg-Builds). Só o executável e a licença vão no pacote.
+const FFMPEG_URL = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest';
+function prepararFfmpeg(alvo) {
+  const dir = path.join(CACHE, `ffmpeg-${alvo.ffmpeg}`);
+  const exe = alvo.so === 'windows' ? 'ffmpeg.exe' : 'ffmpeg';
+  if (fs.existsSync(path.join(dir, exe))) return dir;
+  const nome = `ffmpeg-master-latest-${alvo.ffmpeg}-lgpl`;
+  const ext = alvo.so === 'windows' ? 'zip' : 'tar.xz';
+  const arq = baixar(`${FFMPEG_URL}/${nome}.${ext}`, path.join(CACHE, `${nome}.${ext}`));
+  const tmp = `${dir}-tmp`;
+  fs.rmSync(tmp, { recursive: true, force: true });
+  fs.mkdirSync(tmp, { recursive: true });
+  const itens = [`${nome}/bin/${exe}`, `${nome}/LICENSE.txt`];
+  if (ext === 'tar.xz') run('tar', ['-xJf', arq, '-C', tmp, ...itens]);
+  else if (process.platform === 'linux') run('unzip', ['-q', arq, ...itens, '-d', tmp]);
+  else run('tar', ['-xf', arq, '-C', tmp, ...itens]); // Windows 10+ e macOS: o tar (bsdtar) abre .zip
+  fs.mkdirSync(dir, { recursive: true });
+  fs.renameSync(path.join(tmp, nome, 'bin', exe), path.join(dir, exe));
+  fs.renameSync(path.join(tmp, nome, 'LICENSE.txt'), path.join(dir, 'LICENSE.txt'));
+  if (alvo.so !== 'windows') fs.chmodSync(path.join(dir, exe), 0o755);
+  fs.rmSync(tmp, { recursive: true, force: true });
+  return dir;
+}
+
 // ------------------------------------------------------------------ ZIP (sem dependências externas)
 const CRC_TABELA = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -210,6 +235,7 @@ function montar(chave, app, nodeVersao) {
   copiar(app, path.join(pasta, 'app'));
   copiar(prepararNode(alvo, nodeVersao), path.join(pasta, 'node'));
   copiar(prepararPostgres(alvo), path.join(pasta, 'pgsql'));
+  copiar(prepararFfmpeg(alvo), path.join(pasta, 'ffmpeg'));  // caminho padrão de config.ffmpeg
   copiar(path.join(__dirname, 'portatil', alvo.so), pasta);
   if (alvo.so === 'windows') {
     // PowerShell 5.1 precisa de BOM para ler acentos em UTF-8

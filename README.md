@@ -54,8 +54,9 @@ ligados em rede via **Modbus TCP**. O status de cada entrada/saída é gravado n
     ao achar, avisa em qual o CLP responde, com o botão **Usar porta N**. Também explica falhas de rota e timeout.
   - Usuários com perfis **admin**, **operador** (comanda saídas, reconhece alarmes) e **visualizador**
     (acessa **somente a Tela do mapa**, sem menus: qualquer outra tela o devolve a ela e a API recusa o resto).
+  - **Câmeras IP** (aba Câmeras): ver a seção [Câmeras IP (RTSP)](#câmeras-ip-rtsp).
   - **Backup das configurações** (aba Backup): baixa um arquivo `.json` com salões, edifícios, CLPs, pontos,
-    comandos de rede e imagens dos mapas (usuários e eventos não entram). **Restaurar** substitui todo o cadastro
+    comandos de rede, câmeras (com usuário e senha) e imagens dos mapas (usuários e eventos não entram). **Restaurar** substitui todo o cadastro
     pelo conteúdo do arquivo, sincronizando pelos IDs: o histórico de eventos dos CLPs que continuam existindo é
     mantido; os eventos de CLPs que não estão no arquivo são apagados junto com eles. Serve para voltar atrás ou
     migrar para outro computador. Arquivo inválido é rejeitado sem alterar nada.
@@ -68,6 +69,7 @@ ligados em rede via **Modbus TCP**. O status de cada entrada/saída é gravado n
     tracejado = sem comunicação;
   - motor/bomba ligados giram, sirene tocando vibra, iluminação acesa brilha.
   - Zoom, etiquetas e balão com detalhes e comandos ao clicar no marcador.
+- **Câmeras**: grade com o vídeo ao vivo das câmeras IP do salão (admin e operador); clique para ampliar.
 - **Eventos**: histórico gravado no PostgreSQL (mudanças, alarmes, normalização, comandos, CLP
   online/offline), filtros, **reconhecimento de alarmes** e exportação **CSV**.
 - Faixa de alarme no topo, notificações e **alerta sonoro** (pode ser desligado).
@@ -118,6 +120,30 @@ Os offsets podem ser alterados por `LOGO_OFFSET_I`, `LOGO_OFFSET_Q`, `LOGO_OFFSE
 > controla essa saída, prefira tratar o comando no programa (ex.: via flag M ou VM) para evitar que a
 > lógica do CLP sobrescreva o comando.
 
+## Câmeras IP (RTSP)
+
+Somente **visualização** (sem gravação, PTZ ou áudio). O navegador não toca RTSP: o servidor abre a câmera com o
+**ffmpeg**, converte o vídeo em imagens JPEG (10 por segundo, até 480 linhas) e as envia por WebSocket. Assim funciona
+com câmeras em H.264 ou H.265 e com atraso abaixo de 1 segundo.
+
+- **Cadastro** (Configurações › Câmeras, admin): salão, nome, URL RTSP, usuário e senha. Use a URL do **substream** da
+  câmera (a resolução menor), que pesa bem menos no computador — ex.: `rtsp://192.168.1.20:554/Streaming/Channels/102`.
+  Não coloque usuário e senha na URL. O botão **Testar** mostra o vídeo ali mesmo (com os dados já salvos).
+- **Tela Câmeras**: grade com as câmeras ativas do salão.
+- **Gatilhos na Tela do mapa**: ligue a câmera a um ponto monitorado (entrada I ou saída Q) de um CLP do mesmo salão e
+  escolha o **canto** do mapa, o **tamanho** (pequeno, médio, grande = 25%, 35% ou 50% da largura do mapa) e por quantos
+  segundos ela **continua aberta** depois que o ponto desliga (0–300). Enquanto o ponto estiver ligado (CLP online e dentro
+  do horário do sensor) a câmera aparece por cima do mapa; várias podem abrir ao mesmo tempo e, no mesmo canto, ficam
+  empilhadas. O ✕ fecha a janela até o próximo acionamento. Abrir a tela com o ponto já ligado também mostra a câmera.
+- Cada câmera usa **um único ffmpeg**, compartilhado por todas as telas abertas, que só roda enquanto alguém assiste
+  (é encerrado 15 s depois que a última tela fecha). Câmera fora do ar aparece como *Sem sinal* e o servidor tenta de novo
+  com espera crescente (2 s até 30 s).
+- **Senha da câmera**: fica guardada no banco (o servidor precisa dela para conectar) e entra no backup das configurações;
+  nunca é enviada ao navegador nem aparece nos registros.
+- **ffmpeg**: o pacote portátil já traz um (`DashMonitor/ffmpeg/`); no Docker ele é instalado na imagem. Em instalação
+  manual, instale o ffmpeg no sistema ou indique o executável em `FFMPEG_PATH`. Sem ffmpeg, as câmeras mostram
+  "ffmpeg não encontrado" e o resto do sistema funciona normalmente.
+
 ## Funcionamento 100% local (sem internet)
 
 O DashMonitor foi feito para rodar **apenas na rede local do salão**, sem acesso à internet:
@@ -132,18 +158,20 @@ O DashMonitor foi feito para rodar **apenas na rede local do salão**, sem acess
 
 ## Instalação no salão: pacote portátil (recomendado)
 
-Uma única pasta com **tudo incluído** — Node.js, **PostgreSQL embutido** e a aplicação.
+Uma única pasta com **tudo incluído** — Node.js, **PostgreSQL embutido**, ffmpeg (câmeras IP) e a aplicação.
 No computador do salão **não é preciso instalar nada** (nem Docker, nem Node.js, nem PostgreSQL).
 O banco de dados é criado sozinho na primeira execução, na pasta `dados/`.
 
 | Pacote | Para | Arquivo |
 |---|---|---|
-| Windows | Windows 10/11 64 bits | `DashMonitor-windows.zip` (~75 MB) |
-| Raspberry Pi | Raspberry Pi 3, 4 ou 5 com **Raspberry Pi OS 64 bits** | `DashMonitor-raspberry-pi.tar.gz` (~65 MB) |
+| Windows | Windows 10/11 64 bits | `DashMonitor-windows.zip` (~120 MB) |
+| Raspberry Pi | Raspberry Pi 3, 4 ou 5 com **Raspberry Pi OS 64 bits** | `DashMonitor-raspberry-pi.tar.gz` (~110 MB) |
 
 ### 1. Gerar os pacotes (numa máquina com internet)
 
-Requer Node.js 20+ (com npm), `curl` e `tar` — no Windows 10/11 o `curl` e o `tar` já vêm instalados.
+Requer Node.js 20+ (com npm), `curl` e `tar` — no Windows 10/11 o `curl` e o `tar` já vêm instalados
+(no Linux, gerar o pacote do Windows também precisa do `unzip`). O ffmpeg é o build estático **LGPL** do
+[BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds); a licença vai junto em `ffmpeg/LICENSE.txt`.
 
 ```bash
 node tools/empacotar-portatil.js              # gera os dois pacotes em dist/
@@ -184,10 +212,10 @@ DashMonitor/
   Fazer backup.bat / fazer-backup.sh
   config.env       configurações (porta, senha inicial, banco)
   dados/           BANCO DE DADOS, imagens dos mapas e registros  <- guardar / fazer backup
-  app/ node/ pgsql/ sistema/              programa (substituídos ao atualizar)
+  app/ node/ pgsql/ ffmpeg/ sistema/      programa (substituídos ao atualizar)
 ```
 
-**Atualizar** para uma nova versão: pare o DashMonitor e substitua as pastas `app`, `node`, `pgsql` e
+**Atualizar** para uma nova versão: pare o DashMonitor e substitua as pastas `app`, `node`, `pgsql`, `ffmpeg` e
 `sistema`. Mantenha `dados/` e `config.env`.
 
 **Acessar o banco** com pgAdmin/Grafana: porta `5433`, usuário `dash`, senha `DB_SENHA` do `config.env`,
@@ -224,7 +252,7 @@ nas portas 5020–5022. No cadastro use o IP do container do simulador
 
 ### Manual (desenvolvimento)
 
-Requisitos: Node.js 20+ e PostgreSQL 13+ instalados.
+Requisitos: Node.js 20+ e PostgreSQL 13+ instalados (e o ffmpeg, para as câmeras IP).
 
 ```bash
 createdb dashmonitor
@@ -232,6 +260,8 @@ cp .env.example .env          # ajuste DATABASE_URL
 npm install
 npm start                     # http://localhost:3000
 ```
+
+Testes automatizados (Node 22.12+): `npm test` (executor `node:test` embutido, sem dependências).
 
 O esquema do banco (`db/schema.sql`) é aplicado automaticamente ao iniciar. No primeiro acesso é
 criado o usuário `ADMIN_LOGIN` / `ADMIN_PASSWORD` (padrão `admin` / `admin123`) — **troque a senha**.
@@ -255,6 +285,8 @@ Depois, na tela **Mapa**, carregue uma imagem do terreno e posicione os itens.
 | `dispositivos` | CLPs: IP, porta, unit id, intervalo, expansões, online/último contato/erro, posição no mapa |
 | `pontos` | I/O de cada CLP: monitorar, categoria, inversão, regra de alarme, **valor atual**, em_alarme, posição no mapa |
 | `comandos` | comandos de rede de cada CLP (nome, NI, endereço VM/M, pulso) |
+| `cameras` | câmeras IP de cada salão (URL RTSP, usuário, senha, ativa, ordem) |
+| `camera_gatilhos` | ponto que abre a câmera na Tela do mapa, com canto, tamanho e tempo para manter aberta |
 | `eventos` | histórico de mudanças, alarmes, comandos e comunicação, com reconhecimento |
 | `usuarios` | usuários e perfis |
 
@@ -277,6 +309,9 @@ src/backup.js            exportação/restauração do cadastro (backup das conf
 src/horario.js           regra da programação de horário dos sensores (dentro/fora das faixas)
 src/modbus/logo.js       mapa de endereços do LOGO! e leitura de I/O
 src/modbus/poller.js     coleta cíclica, detecção de mudanças/alarmes, comandos
+src/cameras/             câmeras IP: serviço do ffmpeg sob demanda, utilitários e validação
+public/js/cameras.js     tela Câmeras; camera-video.js (vídeo por WebSocket) e gatilhos.js (regra da Tela do mapa)
+test/                    testes automatizados (npm test); apoio em tools/teste/
 public/                  interface (HTML/CSS/JS sem etapa de build)
 public/js/icones.js       biblioteca de ícones SVG das categorias (offline)
 tools/simulador-logo.js  simulador de LOGO! (Modbus TCP)
@@ -299,6 +334,7 @@ tools/seed-demo.js       dados de demonstração
 | GET | `/api/backup` | baixa o backup do cadastro em JSON (admin) |
 | POST | `/api/backup/restaurar` | restaura o cadastro a partir de um backup — campo `arquivo` multipart (admin) |
 | POST/PUT/DELETE | `/api/categorias` | cria/edita/exclui categorias de sensores — nome, ícone, comportamento, textos sugeridos (admin) |
+| GET/POST/PUT/DELETE | `/api/cameras` | câmeras IP e seus gatilhos — a senha nunca é devolvida; vazia no PUT mantém a atual (admin) |
 | POST | `/api/testar-conexao` | lê um CLP sem salvar (admin) |
 | PUT | `/api/mapa/posicao` | posição de CLP/ponto no mapa (admin) |
 | POST | `/api/comandos/:id/acionar` | aciona um comando de rede (NI/VM/M): pulso, ou `{ "valor": true\|false }` (operador) |
@@ -307,6 +343,9 @@ tools/seed-demo.js       dados de demonstração
 | POST | `/api/eventos/:id/reconhecer` · `/api/eventos/reconhecer-todos` | reconhecimento (operador) |
 
 Mensagens em tempo real em `ws://<host>/ws`: `pontos`, `dispositivo`, `eventos`, `config`, `posicao`.
+Vídeo das câmeras em `ws://<host>/ws/camera/<id>` (qualquer usuário logado): cada mensagem binária é um quadro JPEG;
+as de texto são JSON de estado (`{"tipo":"conectando"}`, `{"tipo":"erro","mensagem":"..."}`); código de fechamento
+4404 = câmera inexistente ou desativada.
 
 ## Próximos passos sugeridos
 
