@@ -22,6 +22,8 @@ test('argumentosFfmpeg tem os parâmetros fixos', () => {
   assert.deepStrictEqual(a.slice(0, 3), ['-nostdin', '-loglevel', 'error']);
   assert.ok(par('-rtsp_transport', 'tcp'));
   assert.ok(par('-i', 'rtsp://h/x'));
+  assert.ok(par('-timeout', '10000000'), 'timeout de leitura RTSP (µs)');
+  assert.ok(a.indexOf('-timeout') < a.indexOf('-i'), '-timeout é opção de entrada');
   assert.ok(a.includes('-an'));
   assert.ok(par('-vf', "fps=10,scale=-2:'min(480,ih)'"));
   assert.ok(par('-c:v', 'mjpeg'));

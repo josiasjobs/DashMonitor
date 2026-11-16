@@ -203,5 +203,16 @@ CREATE TABLE IF NOT EXISTS camera_gatilhos (
   canto      TEXT NOT NULL DEFAULT 'sd' CHECK (canto IN ('se', 'sd', 'ie', 'id')), -- superior/inferior esquerdo/direito
   tamanho    TEXT NOT NULL DEFAULT 'm'  CHECK (tamanho IN ('p', 'm', 'g')),
   manter_s   INTEGER NOT NULL DEFAULT 0 CHECK (manter_s BETWEEN 0 AND 300),     -- segue aberta N s após desligar
-  UNIQUE (camera_id, ponto_id)
+  -- conferido só no fim da transação: permite trocar os pontos entre gatilhos da mesma câmera num único salvamento
+  CONSTRAINT camera_gatilhos_camera_ponto UNIQUE (camera_id, ponto_id) DEFERRABLE INITIALLY DEFERRED
 );
+-- bancos criados com a versão anterior (UNIQUE comum, nome automático): troca pela restrição adiável
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'camera_gatilhos_camera_id_ponto_id_key') THEN
+    ALTER TABLE camera_gatilhos DROP CONSTRAINT camera_gatilhos_camera_id_ponto_id_key;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'camera_gatilhos_camera_ponto') THEN
+    ALTER TABLE camera_gatilhos ADD CONSTRAINT camera_gatilhos_camera_ponto UNIQUE (camera_id, ponto_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;

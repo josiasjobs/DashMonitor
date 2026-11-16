@@ -16,13 +16,14 @@ class ServicoCameras {
    * @param {number} [o.esperaParadaMs] tempo com o ffmpeg ligado depois que o último espectador sai
    * @param {number} [o.limiteBuffer] acima disso (bytes pendentes no WebSocket) o quadro é descartado para o cliente
    * @param {number} [o.esperaMinMs] / [o.esperaMaxMs] espera entre tentativas de reconexão (dobra a cada falha)
+   * @param {number} [o.semQuadroMs] ffmpeg vivo sem entregar quadro por este tempo é encerrado (stream travado)
    * @param {(id: number) => void} [o.aoIniciar] chamado a cada ffmpeg iniciado (testes)
    */
   constructor({
     buscarCamera, ffmpeg = config.ffmpeg, prefixo = [], esperaParadaMs = 15000, limiteBuffer = 1_000_000,
-    esperaMinMs = 2000, esperaMaxMs = 30000, aoIniciar = null,
+    esperaMinMs = 2000, esperaMaxMs = 30000, semQuadroMs = 20000, aoIniciar = null,
   }) {
-    Object.assign(this, { buscarCamera, ffmpeg, prefixo, esperaParadaMs, limiteBuffer, esperaMinMs, esperaMaxMs, aoIniciar });
+    Object.assign(this, { buscarCamera, ffmpeg, prefixo, esperaParadaMs, limiteBuffer, esperaMinMs, esperaMaxMs, semQuadroMs, aoIniciar });
     this.processos = new Map(); // cameraId -> registro
   }
 
@@ -79,6 +80,8 @@ class ServicoCameras {
   #matar(r) {
     clearTimeout(r.timerReinicio);
     r.timerReinicio = null;
+    clearInterval(r.vigia);
+    r.vigia = null;
     const proc = r.proc;
     r.proc = null;
     r.ultimo = null;
@@ -119,10 +122,18 @@ class ServicoCameras {
     const url = urlComCredenciais(camera.url, camera.usuario, camera.senha);
     const proc = spawn(this.ffmpeg, [...this.prefixo, ...argumentosFfmpeg(url)], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     r.proc = proc;
+    r.quadroEm = Date.now();
     this.aoIniciar?.(r.id);
+    // vigia: sem quadro novo por semQuadroMs (rede/câmera travada sem fechar o TCP), encerra o processo;
+    // a saída dele cai no tratamento normal ("Sem sinal" + nova tentativa com espera crescente)
+    clearInterval(r.vigia);
+    r.vigia = setInterval(() => {
+      if (r.proc === proc && Date.now() - r.quadroEm > this.semQuadroMs) proc.kill();
+    }, Math.min(this.semQuadroMs, 5000) / 2);
 
     const separador = new SeparadorJpeg((quadro) => {
       if (r.proc !== proc) return;
+      r.quadroEm = Date.now();
       r.ultimo = quadro;
       r.erro = null;
       r.espera = this.esperaMinMs;
@@ -141,6 +152,8 @@ class ServicoCameras {
       if (tratado) return;
       tratado = true;
       if (r.proc !== proc) return; // encerrado de propósito
+      clearInterval(r.vigia);
+      r.vigia = null;
       r.proc = null;
       r.ultimo = null;
       this.#avisar(r, mensagem);

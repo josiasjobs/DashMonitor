@@ -180,3 +180,13 @@ caso('recarregarTudo reinicia todas as câmeras em uso', null, async (novo) => {
   await espera(300);
   assert.deepStrictEqual([...inicios].sort(), [1, 1, 2, 2]);
 });
+
+caso('stream travado sem quadros vira "Sem sinal" e reinicia', 'mudo', async (novo) => {
+  const inicios = [];
+  const s = novo({ semQuadroMs: 150, aoIniciar: () => inicios.push(Date.now()) });
+  const a = new WsFalso();
+  await s.assistir(1, a);
+  await espera(500);
+  assert.ok(a.textos.some((m) => m.tipo === 'erro' && m.mensagem === 'Sem sinal da câmera'), 'avisou sem sinal');
+  assert.ok(inicios.length >= 2, `reiniciou: ${inicios.length}`);
+});

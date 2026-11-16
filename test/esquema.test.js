@@ -11,5 +11,6 @@ test('schema tem as tabelas de câmeras', () => {
     "CHECK (canto IN ('se', 'sd', 'ie', 'id'))",
     "CHECK (tamanho IN ('p', 'm', 'g'))",
     'CHECK (manter_s BETWEEN 0 AND 300)',
+    'DEFERRABLE INITIALLY DEFERRED', // trocar pontos entre gatilhos da mesma câmera na mesma transação
   ]) assert.ok(sql.includes(trecho), `faltou: ${trecho}`);
 });

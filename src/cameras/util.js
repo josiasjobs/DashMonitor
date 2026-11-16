@@ -22,6 +22,7 @@ function argumentosFfmpeg(urlCompleta) {
   return [
     '-nostdin', '-loglevel', 'error',
     '-rtsp_transport', 'tcp',
+    '-timeout', '10000000', // 10 s sem dados do RTSP (µs): câmera/rede travada faz o ffmpeg sair
     '-i', urlCompleta,
     '-an',
     '-vf', "fps=10,scale=-2:'min(480,ih)'",
