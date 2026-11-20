@@ -552,7 +552,7 @@ function linhasAI(pontos) {
     const p = existente || { categoria: 'temperatura', ganho: 1, offset_valor: 0, casas: 1, histerese: 0, unidade: UNIDADE_PADRAO.temperatura };
     const temPosicao = p.card_posicao !== null && p.card_posicao !== undefined;
     const card = p.card ?? temPosicao;
-    return `<tr data-ai="${n}" data-card-posicao="${temPosicao ? p.card_posicao : ''}" class="${p.monitorar ? '' : 'desativado'}">
+    return `<tr data-ai="${n}" ${existente?.id || p.existe ? 'data-existe="1"' : ''} data-card-posicao="${temPosicao ? p.card_posicao : ''}" class="${p.monitorar ? '' : 'desativado'}">
       <td><input type="checkbox" name="monitorar" ${p.monitorar ? 'checked' : ''} title="Monitorar"></td>
       <td class="end">AI${n}<span class="mudo pequeno mono" data-leitura-ai style="display:block;font-weight:400;white-space:nowrap"></span></td>
       <td><input name="nome" value="${esc(p.nome || '')}" placeholder="Ex.: Temperatura do boiler" style="min-width:130px"></td>
@@ -570,18 +570,21 @@ function linhasAI(pontos) {
   }).join('');
 }
 
-/** Pontos AI do formulário: só as linhas monitoradas ou com nome (as demais não são cadastradas). */
+/**
+ * Pontos AI do formulário: as linhas já cadastradas (mesmo desmarcadas: desmonitorar não apaga o ponto nem o histórico,
+ * como nos digitais) e as novas que estejam monitoradas ou tenham nome. As demais não são cadastradas.
+ */
 function lerLinhasAI(raizForm) {
   return [...raizForm.querySelectorAll('tr[data-ai]')].map((tr) => {
     const v = (n) => tr.querySelector(`[name=${n}]`);
     return {
-      tipo_io: 'AI', numero: Number(tr.dataset.ai),
+      tipo_io: 'AI', numero: Number(tr.dataset.ai), existe: tr.dataset.existe === '1',
       monitorar: v('monitorar').checked, nome: v('nome').value, categoria: v('categoria').value,
       ganho: v('ganho').value, offset_valor: v('offset_valor').value, unidade: v('unidade').value, casas: v('casas').value,
       alarme_baixo: v('alarme_baixo').value, alarme_alto: v('alarme_alto').value, histerese: v('histerese').value,
       critico: v('critico').checked, card: v('card').checked,
     };
-  }).filter((p) => p.monitorar || p.nome.trim());
+  }).filter((p) => p.existe || p.monitorar || p.nome.trim());
 }
 
 /** Interações da tabela de AI e a leitura ao vivo (bruto → convertido com o ganho/offset digitados). */
