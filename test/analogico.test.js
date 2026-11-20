@@ -79,3 +79,11 @@ test('validar rejeita ganho 0, limites invertidos, casas fora da faixa e histere
   assert.throws(() => A.validar({ ganho: 1, casas: 5 }, 'AI1', exigir), /AI1/);
   assert.throws(() => A.validar({ ganho: 1, histerese: -1 }, 'AI1', exigir), /AI1/);
 });
+
+test('periodoParaSegundos converte os períodos aceitos do histórico', () => {
+  assert.strictEqual(A.periodoParaSegundos('1h'), 3600);
+  assert.strictEqual(A.periodoParaSegundos('24h'), 86400);
+  assert.strictEqual(A.periodoParaSegundos('30d'), 2592000);
+  assert.strictEqual(A.periodoParaSegundos('2h'), null);
+  assert.strictEqual(A.periodoParaSegundos(undefined), null);
+});

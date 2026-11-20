@@ -84,4 +84,10 @@ function validar(p, rotulo, exigir) {
   };
 }
 
-module.exports = { int16, converter, formatar, avaliarAlarme, avaliarLeitura, mensagemEvento, validar };
+const PERIODOS = { '1h': 3600, '6h': 21600, '24h': 86400, '7d': 604800, '30d': 2592000 };
+/** Duração em segundos de um período do histórico (1h, 6h, 24h, 7d, 30d); null se inválido. */
+function periodoParaSegundos(periodo) {
+  return Object.hasOwn(PERIODOS, periodo) ? PERIODOS[periodo] : null;
+}
+
+module.exports = { periodoParaSegundos,  int16, converter, formatar, avaliarAlarme, avaliarLeitura, mensagemEvento, validar };
