@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS dispositivos (
 CREATE TABLE IF NOT EXISTS pontos (
   id               SERIAL PRIMARY KEY,
   dispositivo_id   INTEGER NOT NULL REFERENCES dispositivos(id) ON DELETE CASCADE,
-  tipo_io          CHAR(1) NOT NULL CHECK (tipo_io IN ('I', 'Q')),   -- I = entrada, Q = saída
+  tipo_io          VARCHAR(2) NOT NULL CONSTRAINT pontos_tipo_io_check CHECK (tipo_io IN ('I', 'Q', 'AI')),   -- I = entrada, Q = saída, AI = entrada analógica
   numero           INTEGER NOT NULL CHECK (numero BETWEEN 1 AND 24),
   nome             TEXT,
   categoria        TEXT NOT NULL DEFAULT 'generico',  -- presenca, sirene, motor, nivel, porta, bomba, iluminacao, alarme, generico
@@ -122,6 +122,41 @@ ALTER TABLE pontos ADD COLUMN IF NOT EXISTS horario_ativo BOOLEAN NOT NULL DEFAU
 ALTER TABLE pontos ADD COLUMN IF NOT EXISTS horario JSONB;
 ALTER TABLE pontos ADD COLUMN IF NOT EXISTS fora_horario BOOLEAN NOT NULL DEFAULT FALSE;
 
+-- Pontos analógicos (AI1..AI8 do LOGO!): bancos antigos têm tipo_io CHAR(1) com CHECK só de I/Q.
+-- A view depende da coluna, então é removida antes (ela é recriada mais abaixo).
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+              WHERE table_name = 'pontos' AND column_name = 'tipo_io' AND character_maximum_length = 1) THEN
+    DROP VIEW IF EXISTS vw_status_pontos;
+    ALTER TABLE pontos ALTER COLUMN tipo_io TYPE VARCHAR(2);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'pontos_tipo_io_check'
+                    AND pg_get_constraintdef(oid) LIKE '%''AI''%') THEN
+    ALTER TABLE pontos DROP CONSTRAINT IF EXISTS pontos_tipo_io_check;
+    ALTER TABLE pontos ADD CONSTRAINT pontos_tipo_io_check CHECK (tipo_io IN ('I', 'Q', 'AI'));
+  END IF;
+END $$;
+-- escala como no bloco do LOGO!Soft Comfort: valor = bruto × ganho + offset (DOUBLE PRECISION: o pg devolve NUMERIC como texto)
+ALTER TABLE pontos ADD COLUMN IF NOT EXISTS ganho DOUBLE PRECISION NOT NULL DEFAULT 1;
+ALTER TABLE pontos ADD COLUMN IF NOT EXISTS offset_valor DOUBLE PRECISION NOT NULL DEFAULT 0;
+ALTER TABLE pontos ADD COLUMN IF NOT EXISTS unidade TEXT;
+ALTER TABLE pontos ADD COLUMN IF NOT EXISTS casas SMALLINT NOT NULL DEFAULT 1 CHECK (casas BETWEEN 0 AND 4);
+ALTER TABLE pontos ADD COLUMN IF NOT EXISTS alarme_alto DOUBLE PRECISION;
+ALTER TABLE pontos ADD COLUMN IF NOT EXISTS alarme_baixo DOUBLE PRECISION;
+ALTER TABLE pontos ADD COLUMN IF NOT EXISTS histerese DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (histerese >= 0);
+-- estado atual do ponto analógico (valor convertido e registrador bruto)
+ALTER TABLE pontos ADD COLUMN IF NOT EXISTS valor_num DOUBLE PRECISION;
+ALTER TABLE pontos ADD COLUMN IF NOT EXISTS valor_bruto INTEGER;
+
+-- Histórico dos pontos analógicos (uma amostra a cada AMOSTRA_INTERVALO_S; limpeza por AMOSTRA_RETENCAO_DIAS)
+CREATE TABLE IF NOT EXISTS amostras (
+  ponto_id   INTEGER NOT NULL REFERENCES pontos(id) ON DELETE CASCADE,
+  criado_em  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  valor      DOUBLE PRECISION NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_amostras_ponto ON amostras (ponto_id, criado_em DESC);
+
 CREATE INDEX IF NOT EXISTS idx_eventos_criado_em ON eventos (criado_em DESC);
 CREATE INDEX IF NOT EXISTS idx_eventos_ponto ON eventos (ponto_id, criado_em DESC);
 CREATE INDEX IF NOT EXISTS idx_eventos_pendentes ON eventos (criado_em DESC) WHERE tipo = 'alarme' AND NOT reconhecido;
@@ -144,10 +179,13 @@ SELECT
   p.nome,
   p.categoria,
   p.valor,
-  CASE WHEN p.valor IS NULL THEN NULL
+  CASE WHEN p.tipo_io = 'AI' THEN NULL
+       WHEN p.valor IS NULL THEN NULL
        WHEN p.valor THEN p.texto_ligado ELSE p.texto_desligado END AS status_texto,
   p.em_alarme,
-  p.atualizado_em
+  p.atualizado_em,
+  p.valor_num,
+  p.unidade
 FROM pontos p
 JOIN dispositivos d ON d.id = p.dispositivo_id
 JOIN edificios e    ON e.id = d.edificio_id

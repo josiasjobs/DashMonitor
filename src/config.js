@@ -39,6 +39,9 @@ module.exports = {
   modbusTimeoutMs: num(process.env.MODBUS_TIMEOUT_MS, 2000),
   // Falhas consecutivas de leitura antes de marcar o CLP como offline
   modbusFalhasOffline: num(process.env.MODBUS_OFFLINE_AFTER, 3),
+  // Histórico dos pontos analógicos: intervalo entre amostras (s) e quantos dias manter
+  amostraIntervaloS: num(process.env.AMOSTRA_INTERVALO_S, 60),
+  amostraRetencaoDias: num(process.env.AMOSTRA_RETENCAO_DIAS, 90),
   dirDados,
   ffmpeg: caminhoFfmpeg(),
   diretorioUploads: process.env.UPLOAD_DIR
