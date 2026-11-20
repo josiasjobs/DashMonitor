@@ -2,6 +2,7 @@
 // Mapa centralizado (mesma visualização da tela Mapa: só CLPs, clique mostra os pontos) e, nas laterais,
 // até 4 cards de cada lado com o status dos pontos marcados como "Card" no cadastro do dispositivo.
 // Admin pode reorganizar os cards: arrastar (ou clicar em um e depois na posição) troca os dois de lugar.
+import { abrirGrafico } from './grafico.js';
 import { store } from './app.js';
 import { api, esc, toast, icone, statusPonto, textoStatus, relativo, comportamento } from './util.js';
 import { criarVista } from './mapa-vista.js';
@@ -206,7 +207,8 @@ function card(p, slot) {
   const d = store.dispositivo(p.dispositivo_id);
   const st = statusPonto(p, d);
   const sel = escolhido === p.id;
-  return `<div class="tm-card st-${st} comp-${comportamento(p.categoria)} ${sel ? 'sel' : ''}" data-slot="${slot}" data-ponto="${p.id}"
+  const grafico = p.tipo_io === 'AI' && !organizando && store.pode('operador');
+  return `<div class="tm-card st-${st} comp-${comportamento(p.categoria)} ${sel ? 'sel' : ''}" data-slot="${slot}" data-ponto="${p.id}" ${grafico ? `data-grafico="${p.id}" style="cursor:pointer"` : ''}
       ${organizando ? 'draggable="true"' : ''} title="${esc(`${p.nome || ''} — ${ROTULO_STATUS[st]}`)}">
     <div class="tm-card-topo"><span class="tm-card-ic">${icone(p.categoria)}</span>
       <span class="tm-card-nome">${esc(p.nome || `${p.tipo_io}${p.numero}`)}</span></div>
@@ -265,6 +267,8 @@ function ligarArrasto() {
 }
 
 async function aoClicar(e) {
+  const gr = e.target.closest('[data-grafico]');
+  if (gr && !organizando) return abrirGrafico(store.estado.pontos.find((x) => x.id === Number(gr.dataset.grafico)));
   const acao = e.target.closest('[data-acao]')?.dataset.acao;
   if (acao === 'sair') return document.getElementById('btn-sair').click(); // reaproveita o encerramento de sessão do app
   if (acao === 'fechar-camera') {
