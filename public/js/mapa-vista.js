@@ -56,7 +56,7 @@ export function criarVista({ obterPalco, salaoId, editando = () => false, obterB
       if (!edit && p.dispositivo_id !== clpAberto && statusPonto(p, d) !== 'al') continue;
       html.push(`<div class="marcador ${statusPonto(p, d)} comp-${comportamento(p.categoria)}" data-tipo="ponto" data-id="${p.id}" style="left:${p.mapa_x}%;top:${p.mapa_y}%"
         title="${esc(`${p.nome || p.tipo_io + p.numero} — ${textoStatus(p, d)}`)}">
-        <div class="bola">${icone(p.categoria)}</div><div class="etiqueta">${esc(p.nome || `${d.nome} ${p.tipo_io}${p.numero}`)}</div></div>`);
+        <div class="bola">${icone(p.categoria)}</div><div class="etiqueta">${esc(p.nome || `${d.nome} ${p.tipo_io}${p.numero}`)}${p.tipo_io === 'AI' ? ` · ${esc(textoStatus(p, d))}` : ''}</div></div>`);
     }
     cont.innerHTML = html.join('');
     desenharPopup();

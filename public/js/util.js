@@ -93,19 +93,8 @@ export const icone = (chave) => BIBLIOTECA[CATEGORIAS[chave]?.icone] || BIBLIOTE
 /** Comportamento do marcador no mapa quando ligado: nenhum | girar | tremer | acender | pulsar. */
 export const comportamento = (chave) => CATEGORIAS[chave]?.comportamento || 'nenhum';
 
-/** Classe de status de um ponto: on | off | al | nd | of (offline) */
-export function statusPonto(p, disp) {
-  if (disp && (!disp.monitorando || !disp.online)) return 'of';
-  if (p.valor === null || p.valor === undefined) return 'nd';
-  if (p.em_alarme) return 'al';
-  return p.valor ? 'on' : 'off';
-}
-export function textoStatus(p, disp) {
-  const s = statusPonto(p, disp);
-  if (s === 'of') return disp && !disp.monitorando ? 'Monitoramento parado' : 'Sem comunicação';
-  if (s === 'nd') return p.fora_horario ? 'Fora do horário' : 'Aguardando leitura';
-  return p.valor ? p.texto_ligado : p.texto_desligado;
-}
+// statusPonto, textoStatus e formatarValor ficam em status-ponto.js (sem DOM, para os testes) e são reexportados aqui
+export { statusPonto, textoStatus, formatarValor } from './status-ponto.js';
 
 /** Som curto de alerta usando Web Audio (sem arquivos). */
 let ctxAudio;
