@@ -87,3 +87,17 @@ test('periodoParaSegundos converte os períodos aceitos do histórico', () => {
   assert.strictEqual(A.periodoParaSegundos('2h'), null);
   assert.strictEqual(A.periodoParaSegundos(undefined), null);
 });
+
+test('avaliarAlarme com os dois limites: a histerese de um lado não prende o alarme do outro', () => {
+  const a = (valor, emAlarme) => A.avaliarAlarme({ valor, alto: 30, baixo: 20, histerese: 4, emAlarme });
+  assert.strictEqual(a(25, true), false); // no meio da faixa normaliza
+  assert.strictEqual(a(27, true), true);  // ainda dentro da histerese do alto
+  assert.strictEqual(a(23, true), true);  // ainda dentro da histerese do baixo
+  assert.strictEqual(a(25.5, true), false);
+});
+
+test('validar rejeita histerese que não deixa faixa normal entre os dois limites', () => {
+  assert.throws(() => A.validar({ ganho: 1, alarme_baixo: 20, alarme_alto: 30, histerese: 6 }, 'AI3', exigir), /AI3: a histerese/);
+  assert.throws(() => A.validar({ ganho: 1, alarme_baixo: 20, alarme_alto: 30, histerese: 5 }, 'AI3', exigir), /AI3/);
+  assert.strictEqual(A.validar({ ganho: 1, alarme_baixo: 20, alarme_alto: 30, histerese: 4 }, 'AI3', exigir).histerese, 4);
+});

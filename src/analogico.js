@@ -24,12 +24,16 @@ const temLimite = (v) => v !== null && v !== undefined;
 /**
  * Alarme com histerese. Alto: entra com valor >= alto e só sai com valor <= alto − histerese.
  * Baixo: entra com valor <= baixo e só sai com valor >= baixo + histerese. Limite null = desligado.
+ * Com os dois limites, só a histerese do lado mais próximo (acima ou abaixo do meio da faixa) segura o alarme,
+ * para a histerese de um limite não prender o alarme do outro.
  */
 function avaliarAlarme({ valor, alto, baixo, histerese, emAlarme }) {
   const h = histerese || 0;
-  const acima = temLimite(alto) && (emAlarme ? valor > alto - h : valor >= alto);
-  const abaixo = temLimite(baixo) && (emAlarme ? valor < baixo + h : valor <= baixo);
-  return acima || abaixo;
+  if ((temLimite(alto) && valor >= alto) || (temLimite(baixo) && valor <= baixo)) return true;
+  if (!emAlarme) return false;
+  const ladoAlto = temLimite(alto) && (!temLimite(baixo) || valor >= (alto + baixo) / 2);
+  if (ladoAlto) return valor > alto - h;
+  return temLimite(baixo) && valor < baixo + h;
 }
 
 /** Interpreta o registrador lido de um ponto AI e diz se houve transição de alarme em relação a `ponto.em_alarme`. */
@@ -76,6 +80,8 @@ function validar(p, rotulo, exigir) {
   exigir(baixo === null || Number.isFinite(baixo), `${rotulo}: limite baixo inválido`);
   exigir(alto === null || baixo === null || baixo < alto, `${rotulo}: o limite baixo deve ser menor que o alto`);
   exigir(histerese === null || (Number.isFinite(histerese) && histerese >= 0), `${rotulo}: a histerese não pode ser negativa`);
+  exigir(alto === null || baixo === null || histerese === null || histerese * 2 < alto - baixo,
+    `${rotulo}: a histerese deve ser menor que a metade da distância entre os limites (senão o alarme não normaliza)`);
   const unidade = String(p.unidade ?? '').trim();
   exigir(unidade.length <= 10, `${rotulo}: a unidade pode ter até 10 caracteres`);
   return {
