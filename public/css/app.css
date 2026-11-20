@@ -250,6 +250,7 @@ tr.pendente td { background: rgba(239, 68, 68, .08); }
 .modal-caixa { background: var(--painel); border: 1px solid var(--borda); border-radius: 14px; width: min(980px, 100%);
   max-height: calc(100vh - 32px); overflow: auto; box-shadow: var(--sombra); }
 .modal-caixa.estreito { width: min(460px, 100%); }
+.modal-caixa.largo { width: min(1600px, 100%); }
 .modal-cab { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--borda); position: sticky; top: 0; background: var(--painel); z-index: 2; }
 .modal-corpo { padding: 20px; display: grid; gap: 16px; }
 .modal-rod { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--borda); position: sticky; bottom: 0; background: var(--painel); }

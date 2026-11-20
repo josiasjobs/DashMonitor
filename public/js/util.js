@@ -46,10 +46,10 @@ export function relativo(iso) {
 }
 
 // ------------------------------------------------------------------ modal
-export function abrirModal(html, { estreito = false } = {}) {
+export function abrirModal(html, { estreito = false, largo = false } = {}) {
   const m = document.getElementById('modal');
   const caixa = document.getElementById('modal-caixa');
-  caixa.className = `modal-caixa${estreito ? ' estreito' : ''}`;
+  caixa.className = `modal-caixa${estreito ? ' estreito' : ''}${largo ? ' largo' : ''}`;
   caixa.innerHTML = html;
   m.hidden = false;
   caixa.querySelectorAll('[data-fechar]').forEach((b) => b.addEventListener('click', fecharModal));

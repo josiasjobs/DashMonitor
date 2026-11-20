@@ -268,12 +268,12 @@ function abrirFormulario(tipo, id, item) {
   if (tipo === 'camera') return formCamera(id);
 }
 
-function modalForm(titulo, corpo, aoSalvar, { estreito = true } = {}) {
+function modalForm(titulo, corpo, aoSalvar, { estreito = true, largo = false } = {}) {
   const c = abrirModal(`<form novalidate>
     <div class="modal-cab"><h2>${titulo}</h2><button type="button" class="btn fantasma" data-fechar>✕</button></div>
     <div class="modal-corpo">${corpo}<p class="erro" id="form-erro"></p></div>
     <div class="modal-rod"><button type="button" class="btn" data-fechar>Cancelar</button><button class="btn primario" type="submit">Salvar</button></div>
-  </form>`, { estreito });
+  </form>`, { estreito, largo });
   const form = c.querySelector('form');
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -402,7 +402,7 @@ async function formDispositivo(id) {
       expansoes: Number(f.expansoes.value), ativo: f.ativo.value === '1', pontos, comandos: lerComandos(f),
     };
     await api(id ? `/dispositivos/${id}` : '/dispositivos', { metodo: id ? 'PUT' : 'POST', corpo });
-  }, { estreito: false });
+  }, { estreito: false, largo: true }); // tabelas de I/O e AI largas: usa quase toda a tela
 
   c.querySelector('[data-novo-comando]').addEventListener('click', () => {
     const tb = c.querySelector('#comandos');
