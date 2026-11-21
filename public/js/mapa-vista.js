@@ -3,6 +3,7 @@
 // Fora da edição só os CLPs aparecem; ao clicar em um CLP aparecem os pontos (sensores, sirenes...) dele.
 // Pontos em alarme aparecem sempre (piscando, na posição definida); pontos críticos em alarme
 // também acendem o banner e a moldura vermelha do mapa.
+import { abrirGrafico } from './grafico.js';
 import { store } from './app.js';
 import { esc, icone, ICONES, statusPonto, textoStatus, NOMES_CATEGORIA, relativo, comportamento } from './util.js';
 import { comandar, acionarComando, botoesComandos } from './painel.js';
@@ -56,7 +57,7 @@ export function criarVista({ obterPalco, salaoId, editando = () => false, obterB
       if (!edit && p.dispositivo_id !== clpAberto && statusPonto(p, d) !== 'al') continue;
       html.push(`<div class="marcador ${statusPonto(p, d)} comp-${comportamento(p.categoria)}" data-tipo="ponto" data-id="${p.id}" style="left:${p.mapa_x}%;top:${p.mapa_y}%"
         title="${esc(`${p.nome || p.tipo_io + p.numero} — ${textoStatus(p, d)}`)}">
-        <div class="bola">${icone(p.categoria)}</div><div class="etiqueta">${esc(p.nome || `${d.nome} ${p.tipo_io}${p.numero}`)}</div></div>`);
+        <div class="bola">${icone(p.categoria)}</div><div class="etiqueta">${esc(p.nome || `${d.nome} ${p.tipo_io}${p.numero}`)}${p.tipo_io === 'AI' ? ` · ${esc(textoStatus(p, d))}` : ''}</div></div>`);
     }
     cont.innerHTML = html.join('');
     desenharPopup();
@@ -113,6 +114,7 @@ export function criarVista({ obterPalco, salaoId, editando = () => false, obterB
     }
     el.innerHTML = `<div class="popup" style="left:${x}%;top:${y}%">${corpo}
       <div class="acoes" style="margin-top:8px">${store.usuario.papel === 'visualizador' ? '' : '<a class="btn pequeno" href="#/eventos">Histórico</a>'}
+      ${popup.tipo === 'ponto' && store.estado.pontos.find((i) => i.id === popup.id)?.tipo_io === 'AI' && store.pode('operador') ? `<button class="btn pequeno" data-grafico="${popup.id}">Gráfico</button>` : ''}
       <button class="btn pequeno fantasma" data-acao="fechar-popup">Fechar</button></div></div>`;
     if (popup.tipo === 'dispositivo') afastarDoGrupo(palco, el.firstElementChild, popup.id);
   }
@@ -120,6 +122,8 @@ export function criarVista({ obterPalco, salaoId, editando = () => false, obterB
   /** Clique dentro do palco fora do modo de edição: abre CLP/ponto, fecha, comanda saída. */
   function clicar(ev) {
     if (editando()) return;
+    const gr = ev.target.closest('[data-grafico]');
+    if (gr) { abrirGrafico(store.estado.pontos.find((x) => x.id === Number(gr.dataset.grafico))); return; }
     const cmd = ev.target.closest('[data-cmd]');
     if (cmd) { comandar(Number(cmd.dataset.cmd), cmd.dataset.valor === '1'); return; }
     const rede = ev.target.closest('[data-cmd-rede]');

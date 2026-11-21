@@ -44,7 +44,8 @@ src/config.js          variáveis de ambiente (.env ou DASH_CONFIG) e padrões
 src/db.js              pool pg, migrar() (aplica db/schema.sql), transacao()
 src/auth.js            scrypt + cookie de sessão assinado (HMAC), perfis, admin inicial
 src/routes/api.js      API REST inteira (/api/*)
-src/modbus/logo.js     mapa de endereços do LOGO! (offsets I/Q, expansões DM8)
+src/modbus/logo.js     mapa de endereços do LOGO! (offsets I/Q/AI, expansões DM8)
+src/analogico.js       regras puras dos pontos AI: escala ganho/offset, alarme com histerese, mensagens, validação
 src/modbus/poller.js   ServicoModbus: um coletor por CLP, detecção de mudanças/alarmes, comandos
 src/cameras/           câmeras IP: ServicoCameras (ffmpeg sob demanda), util.js (URL, args, separador JPEG), validar.js
 src/pg-embutido.js     initdb/start/stop do PostgreSQL embutido
@@ -53,13 +54,14 @@ public/js/app.js       store global, sessão, WebSocket, roteamento por hash (#/
 public/js/*.js         uma tela por arquivo (painel, mapa, tela-mapa, tela-cameras, cameras, eventos, config) + util.js
 public/js/camera-video.js  vídeo de câmera por WebSocket num <img>; gatilhos.js: regra (pura) de abrir câmeras na Tela do mapa;
                        arranjo-cameras.js: regra (pura) do layout "Destaque (10)" da Tela de câmeras
+public/js/grafico.js   gráfico SVG (sem biblioteca) do histórico dos AI; status-ponto.js: status/texto do ponto (sem DOM)
 public/js/package.json só marca os módulos como ESM para os testes do Node
 test/, tools/teste/    testes node:test; ffmpeg falso e cliente de WebSocket de câmera para testes
 tools/                 simulador, seed, empacotadores e scripts dos pacotes portáteis
 dados/, uploads/       dados de execução (banco embutido, logs, imagens) — fora do git
 ```
 
-Hierarquia de dados: **salão → edifício → dispositivo (CLP) → ponto (I/Q)**; cada CLP também tem `comandos`
+Hierarquia de dados: **salão → edifício → dispositivo (CLP) → ponto (I/Q/AI)**; cada CLP também tem `comandos`
 (comandos de rede: escrevem um bit V/M, ligado a uma entrada NI do programa do LOGO!); `eventos` guarda o histórico.
 Cada salão tem `cameras` (RTSP) e cada câmera tem `camera_gatilhos` (ponto que a abre na Tela do mapa).
 
@@ -81,6 +83,14 @@ Cada salão tem `cameras` (RTSP) e cada câmera tem `camera_gatilhos` (ponto que
 - Um CLP só é coletado quando `dispositivos.ativo` **e** `saloes.ativo` são verdadeiros; a API expõe
   isso em `/api/estado` como `dispositivos[].monitorando`. No frontend use `monitorando` (não `ativo`)
   para decidir se o CLP está em coleta.
+- **Pontos analógicos (`tipo_io = 'AI'`, AI1–AI8)**: o valor é `bruto × ganho + offset` (mesma escala do bloco do
+  LOGO!Soft Comfort), em `valor_num`; o booleano `valor` fica nulo. Alarme por `alarme_alto`/`alarme_baixo` com
+  `histerese`; eventos só nas transições. Regras em `src/analogico.js` (testadas); o coletor só lê AI se o CLP tem
+  ponto AI monitorado (`qtd_ai`). Amostras vão para `amostras` a cada `AMOSTRA_INTERVALO_S`; o histórico
+  (`/api/pontos/:id/historico`) agrupa no SQL sem `date_bin` (precisa rodar no PostgreSQL 13).
+- Colunas numéricas lidas pelo frontend usam `DOUBLE PRECISION`, não `NUMERIC` (o `pg` devolve NUMERIC como texto).
+- Módulos do frontend testados no Node não podem tocar `document` ao serem importados (`util.js` toca): ponha a parte
+  pura num módulo próprio (ex.: `status-ponto.js`, `grafico.js`) e reexporte se preciso.
 - Frontend: renderização por template strings; sempre escape dados com `esc()` de `util.js`.
   Chamadas HTTP via `api(url, { metodo, corpo })`.
 
@@ -101,3 +111,7 @@ Cada salão tem `cameras` (RTSP) e cada câmera tem `camera_gatilhos` (ponto que
 - Credenciais padrão do admin inicial: `admin` / `admin123` (`ADMIN_LOGIN`/`ADMIN_PASSWORD`), criado só
   se a tabela `usuarios` estiver vazia.
 - Ao atualizar funcionalidades ou rotas, mantenha o `README.md` em sincronia.
+- `LOGO_OFFSET_AI` (padrão 0 = AI1 no input register 0) foi validado só no simulador; confira no primeiro CLP real.
+- Para testar com o app rodando use porta e banco próprios (ex.: `PORT=3101`, `DATABASE_URL` de um Postgres
+  descartável e `DB_EMBUTIDO=false`): o `.env` local liga o banco embutido e o usuário pode estar com o servidor
+  dele aberto na porta padrão.

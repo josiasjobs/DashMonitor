@@ -34,7 +34,7 @@ async function main() {
         ['Q', 1, 'Bomba de recalque', 'bomba', 'nunca', 'Ligada', 'Desligada', 78, 28, true],
       ], 82, 26],
     ];
-    let porta = 5020;
+    let porta = Number(process.env.SIM_PORTA || 5020);
     for (const [nome, tipo, pontos, mx, my] of edificios) {
       const { rows: [e] } = await cx.query('INSERT INTO edificios (salao_id, nome, tipo) VALUES ($1,$2,$3) RETURNING id', [s.id, nome, tipo]);
       const { rows: [d] } = await cx.query(
@@ -49,6 +49,18 @@ async function main() {
             p ? [d.id, t, n, p[2], p[3], true, p[4], p[5], p[6], p[7], p[8], !!p[9]]
               : [d.id, t, n, null, 'generico', false, 'nunca', 'Ligado', 'Desligado', null, null, false]);
         }
+      }
+      // entradas analógicas de exemplo (ganho/offset como no bloco do LOGO!Soft Comfort)
+      const analogicas = {
+        Guarita: [[1, 'Temperatura do boiler', 'temperatura', 0.12, -20, '°C', 45, null, 2, 24, 76]],
+        "Caixa d'água": [[2, 'Nível da caixa d\'água', 'nivel', 0.1, 0, 'm', null, 20, 2, 80, 20]],
+      }[nome] || [];
+      for (const [n, nomeAI, cat, ganho, offset, unidade, alto, baixo, histerese, ax, ay] of analogicas) {
+        await cx.query(
+          `INSERT INTO pontos (dispositivo_id, tipo_io, numero, nome, categoria, monitorar, ganho, offset_valor, unidade, casas,
+                               alarme_alto, alarme_baixo, histerese, mapa_x, mapa_y)
+           VALUES ($1,'AI',$2,$3,$4,TRUE,$5,$6,$7,1,$8,$9,$10,$11,$12)`,
+          [d.id, n, nomeAI, cat, ganho, offset, unidade, alto, baixo, histerese, ax, ay]);
       }
     }
   });

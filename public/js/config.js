@@ -1,6 +1,6 @@
 // Tela "Configurações" (somente administradores): salões, edifícios, CLPs LOGO! e usuários.
 import { store, recarregarEstado } from './app.js';
-import { api, esc, toast, abrirModal, fecharModal, confirmar, NOMES_CATEGORIA, CATEGORIAS, icone, dataHora } from './util.js';
+import { api, esc, toast, abrirModal, fecharModal, confirmar, NOMES_CATEGORIA, CATEGORIAS, icone, dataHora, formatarValor } from './util.js';
 import { LISTA_ICONES } from './icones.js';
 import { ligarQuadro, htmlQuadro } from './camera-video.js';
 
@@ -268,12 +268,12 @@ function abrirFormulario(tipo, id, item) {
   if (tipo === 'camera') return formCamera(id);
 }
 
-function modalForm(titulo, corpo, aoSalvar, { estreito = true } = {}) {
+function modalForm(titulo, corpo, aoSalvar, { estreito = true, largo = false } = {}) {
   const c = abrirModal(`<form novalidate>
     <div class="modal-cab"><h2>${titulo}</h2><button type="button" class="btn fantasma" data-fechar>✕</button></div>
     <div class="modal-corpo">${corpo}<p class="erro" id="form-erro"></p></div>
     <div class="modal-rod"><button type="button" class="btn" data-fechar>Cancelar</button><button class="btn primario" type="submit">Salvar</button></div>
-  </form>`, { estreito });
+  </form>`, { estreito, largo });
   const form = c.querySelector('form');
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -373,6 +373,16 @@ async function formDispositivo(id) {
         <tbody>${linhasIO(d.expansoes, d.pontos)}</tbody></table></div>
     </div>
     <div>
+      <h3 style="margin-bottom:4px">Entradas analógicas (AI)</h3>
+      <p class="mudo pequeno" style="margin:0 0 8px">Sensores com sinal analógico (0–10 V), como temperatura (PT100) e nível. O app lê o valor bruto da entrada
+        e calcula <b>bruto × ganho + offset</b>: copie <b>Gain</b> e <b>Offset</b> do bloco analógico no LOGO!Soft Comfort (ex.: boiler 0,12 e −20).
+        Os limites geram alarme; a <b>histerese</b> evita que o alarme liga/desliga quando o valor oscila perto do limite.
+        O valor lido aparece ao lado do endereço (bruto → convertido).</p>
+      <div class="tabela-wrap"><table class="io-tabela">
+        <thead><tr><th title="Monitorar">Mon.</th><th>AI</th><th>Nome / função</th><th>Categoria</th><th title="Gain do bloco analógico">Ganho</th><th title="Offset do bloco analógico">Offset</th><th>Unid.</th><th title="Casas decimais (0–4)">Casas</th><th title="Alarme quando o valor ficar menor ou igual a este limite">Alarme abaixo de</th><th title="Alarme quando o valor ficar maior ou igual a este limite">Alarme acima de</th><th title="Quanto o valor precisa voltar do limite para o alarme normalizar">Histerese</th><th title="Crítico: em alarme, mostra um banner e uma faixa vermelha piscando em volta do mapa">Crít.</th><th title="Exibir o valor em um card lateral da Tela do mapa">Card</th></tr></thead>
+        <tbody id="analogicas">${linhasAI(d.pontos)}</tbody></table></div>
+    </div>
+    <div>
       <h3 style="margin-bottom:4px">Comandos de rede (entradas NI)</h3>
       <p class="mudo pequeno" style="margin:0 0 8px">Botões que escrevem um bit no CLP — use para acionar uma <b>entrada de rede NI</b> do programa
         (ex.: abrir o portão). No LOGO!Soft Comfort, veja nas propriedades do bloco NI o <b>endereço VM</b> ligado a ele (ex.: <span class="mono">V0.0</span>)
@@ -384,7 +394,7 @@ async function formDispositivo(id) {
       <button type="button" class="btn pequeno" data-novo-comando style="margin-top:8px">+ Adicionar comando</button>
     </div>`,
   async (f) => {
-    const pontos = lerLinhasIO(f);
+    const pontos = [...lerLinhasIO(f), ...lerLinhasAI(f)];
     const corpo = {
       // as linhas de I/O também têm campos "nome": f.nome seria uma lista, então busca o do cabeçalho
       nome: f.querySelector('.grade-form [name=nome]').value, edificio_id: Number(f.edificio_id.value), modelo: f.modelo.value, ip: f.ip.value.trim(),
@@ -392,7 +402,7 @@ async function formDispositivo(id) {
       expansoes: Number(f.expansoes.value), ativo: f.ativo.value === '1', pontos, comandos: lerComandos(f),
     };
     await api(id ? `/dispositivos/${id}` : '/dispositivos', { metodo: id ? 'PUT' : 'POST', corpo });
-  }, { estreito: false });
+  }, { estreito: false, largo: true }); // tabelas de I/O e AI largas: usa quase toda a tela
 
   c.querySelector('[data-novo-comando]').addEventListener('click', () => {
     const tb = c.querySelector('#comandos');
@@ -416,6 +426,7 @@ async function formDispositivo(id) {
     const cam = e.target.closest('[data-cameras]');
     if (cam) abrirPopupCameras(cam.closest('tr'), store.edificio(Number(c.querySelector('[name=edificio_id]').value))?.salao_id);
   });
+  ligarAnalogicas(c, id);
   c.querySelector('tbody').addEventListener('change', (e) => {
     const tr = e.target.closest('tr');
     if (e.target.name === 'monitorar') {
@@ -523,6 +534,100 @@ function linhasIO(expansoes, pontos) {
         temPosicao ? ` <span class="mudo pequeno mono" title="Posição atual na Tela do mapa">${p.card_posicao < 4 ? 'E' : 'D'}${(p.card_posicao % 4) + 1}</span>` : ''}</td>
     </tr>`;
   }).join('');
+}
+
+const UNIDADE_PADRAO = { temperatura: '°C', nivel: 'm' };
+const NUMERO_AI = 8; // LOGO! 8: AI1..AI8
+
+/** Texto de um campo numérico do formulário: vírgula decimal vira ponto; vazio = null. */
+const numeroDe = (v) => {
+  const t = String(v ?? '').trim().replace(',', '.');
+  return t === '' || Number.isNaN(Number(t)) ? null : Number(t);
+};
+const campoNumero = (nome, valor, largura = 64, titulo = '') => `<input name="${nome}" value="${valor ?? ''}" inputmode="decimal" class="mono" style="width:${largura}px" ${titulo ? `title="${titulo}"` : ''}>`;
+
+function linhasAI(pontos) {
+  return Array.from({ length: NUMERO_AI }, (_, i) => i + 1).map((n) => {
+    const existente = pontos.find((x) => x.tipo_io === 'AI' && x.numero === n);
+    const p = existente || { categoria: 'temperatura', ganho: 1, offset_valor: 0, casas: 1, histerese: 0, unidade: UNIDADE_PADRAO.temperatura };
+    const temPosicao = p.card_posicao !== null && p.card_posicao !== undefined;
+    const card = p.card ?? temPosicao;
+    return `<tr data-ai="${n}" ${existente?.id || p.existe ? 'data-existe="1"' : ''} data-card-posicao="${temPosicao ? p.card_posicao : ''}" class="${p.monitorar ? '' : 'desativado'}">
+      <td><input type="checkbox" name="monitorar" ${p.monitorar ? 'checked' : ''} title="Monitorar"></td>
+      <td class="end">AI${n}<span class="mudo pequeno mono" data-leitura-ai style="display:block;font-weight:400;white-space:nowrap"></span></td>
+      <td><input name="nome" value="${esc(p.nome || '')}" placeholder="Ex.: Temperatura do boiler" style="min-width:130px"></td>
+      <td><select name="categoria">${Object.entries(NOMES_CATEGORIA).map(([k, v]) => `<option value="${k}" ${k === p.categoria ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+      <td>${campoNumero('ganho', p.ganho)}</td>
+      <td>${campoNumero('offset_valor', p.offset_valor)}</td>
+      <td><input name="unidade" value="${esc(p.unidade || '')}" maxlength="10" placeholder="°C" style="width:56px"></td>
+      <td><input name="casas" type="number" min="0" max="4" value="${p.casas ?? 1}" style="width:56px"></td>
+      <td>${campoNumero('alarme_baixo', p.alarme_baixo)}</td>
+      <td>${campoNumero('alarme_alto', p.alarme_alto)}</td>
+      <td>${campoNumero('histerese', p.histerese || '', 70, 'Vazio = sem histerese')}</td>
+      <td style="text-align:center"><input type="checkbox" name="critico" ${p.critico ? 'checked' : ''} title="Crítico: em alarme, mostra banner e faixa vermelha piscando no mapa (exige um limite de alarme)"></td>
+      <td style="text-align:center"><input type="checkbox" name="card" ${card ? 'checked' : ''} title="Exibir em um card lateral da Tela do mapa"></td>
+    </tr>`;
+  }).join('');
+}
+
+/**
+ * Pontos AI do formulário: as linhas já cadastradas (mesmo desmarcadas: desmonitorar não apaga o ponto nem o histórico,
+ * como nos digitais) e as novas que estejam monitoradas ou tenham nome. As demais não são cadastradas.
+ */
+function lerLinhasAI(raizForm) {
+  return [...raizForm.querySelectorAll('tr[data-ai]')].map((tr) => {
+    const v = (n) => tr.querySelector(`[name=${n}]`);
+    return {
+      tipo_io: 'AI', numero: Number(tr.dataset.ai), existe: tr.dataset.existe === '1',
+      monitorar: v('monitorar').checked, nome: v('nome').value, categoria: v('categoria').value,
+      ganho: v('ganho').value, offset_valor: v('offset_valor').value, unidade: v('unidade').value, casas: v('casas').value,
+      alarme_baixo: v('alarme_baixo').value, alarme_alto: v('alarme_alto').value, histerese: v('histerese').value,
+      critico: v('critico').checked, card: v('card').checked,
+    };
+  }).filter((p) => p.existe || p.monitorar || p.nome.trim());
+}
+
+/** Interações da tabela de AI e a leitura ao vivo (bruto → convertido com o ganho/offset digitados). */
+function ligarAnalogicas(c, dispositivoId) {
+  const tb = c.querySelector('#analogicas');
+  tb.addEventListener('change', (e) => {
+    const tr = e.target.closest('tr');
+    if (e.target.name === 'monitorar') {
+      tr.classList.toggle('desativado', !e.target.checked);
+      if (!e.target.checked) tr.querySelector('[name=card]').checked = false;
+    }
+    if (e.target.name === 'card' && e.target.checked) {
+      tr.querySelector('[name=monitorar]').checked = true;
+      tr.classList.remove('desativado');
+    }
+    if (e.target.name === 'categoria') {
+      const un = tr.querySelector('[name=unidade]');
+      if (!un.value.trim() && UNIDADE_PADRAO[e.target.value]) un.value = UNIDADE_PADRAO[e.target.value];
+      tr.querySelector('[name=monitorar]').checked = true;
+      tr.classList.remove('desativado');
+    }
+    mostrarLeituraAI(tr, dispositivoId);
+  });
+  tb.addEventListener('input', (e) => {
+    if (['ganho', 'offset_valor', 'unidade', 'casas'].includes(e.target.name)) mostrarLeituraAI(e.target.closest('tr'), dispositivoId);
+  });
+  const atualizar = () => {
+    if (!c.isConnected) return clearInterval(timer);
+    tb.querySelectorAll('tr').forEach((tr) => mostrarLeituraAI(tr, dispositivoId));
+  };
+  const timer = setInterval(atualizar, 2000);
+  atualizar();
+}
+
+function mostrarLeituraAI(tr, dispositivoId) {
+  const el = tr.querySelector('[data-leitura-ai]');
+  const p = dispositivoId && store.estado.pontos.find((x) => x.dispositivo_id === dispositivoId && x.tipo_io === 'AI' && x.numero === Number(tr.dataset.ai));
+  if (!p || p.valor_bruto === null || p.valor_bruto === undefined) { el.textContent = ''; return; }
+  const ganho = numeroDe(tr.querySelector('[name=ganho]').value);
+  const offset = numeroDe(tr.querySelector('[name=offset_valor]').value) ?? 0;
+  const casas = Math.min(4, Math.max(0, Math.round(numeroDe(tr.querySelector('[name=casas]').value) ?? 1)));
+  el.textContent = ganho === null ? `${p.valor_bruto}`
+    : `${p.valor_bruto} → ${formatarValor(p.valor_bruto * ganho + offset, casas, tr.querySelector('[name=unidade]').value.trim())}`;
 }
 
 function linhaComando(c) {

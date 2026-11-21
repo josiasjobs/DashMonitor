@@ -17,6 +17,8 @@
 // Para habilitar: LOGO!Soft Comfort > Ferramentas > Conexões Ethernet > marcar
 // "Permitir acesso Modbus" e transferir o programa para o CLP. Porta padrão 502.
 
+const { int16 } = require('../analogico');
+
 const BASE_I = 8;
 const BASE_Q = 4;
 const POR_EXPANSAO = 4;
@@ -26,6 +28,8 @@ const MAX_Q = 20;
 module.exports = {
   OFFSET_I: Number(process.env.LOGO_OFFSET_I || 0),
   OFFSET_Q: Number(process.env.LOGO_OFFSET_Q || 8192),
+  OFFSET_AI: Number(process.env.LOGO_OFFSET_AI || 0), // AI1 = input register 0 (confirmar no CLP real)
+  MAX_AI: 8,
   PORTA_PADRAO: 502,
   MAX_EXPANSOES: 4,
 
@@ -44,6 +48,12 @@ module.exports = {
     const i = await client.readDiscreteInputs(this.OFFSET_I, q.entradas);
     const o = await client.readCoils(this.OFFSET_Q, q.saidas);
     return { entradas: i.data.slice(0, q.entradas), saidas: o.data.slice(0, q.saidas) };
+  },
+
+  /** Lê as `qtd` primeiras entradas analógicas (AI1..) como inteiros com sinal (valor bruto, antes de ganho/offset). */
+  async lerAnalogicas(client, qtd) {
+    const r = await client.readInputRegisters(this.OFFSET_AI, qtd);
+    return r.data.slice(0, qtd).map(int16);
   },
 
   /** Offset Modbus (coil) de uma saída Q<n>. */

@@ -5,6 +5,7 @@ const db = require('../db');
 const config = require('../config');
 const LOGO = require('./logo');
 const { foraDoHorario } = require('../horario');
+const analogico = require('../analogico');
 
 class ColetorDispositivo {
   constructor(servico, dispositivo) {
@@ -52,13 +53,16 @@ class ColetorDispositivo {
   async ciclo() {
     if (this.parado) return;
     try {
-      const { entradas, saidas } = await this.exclusivo(async () => {
+      const { entradas, saidas, analogicas } = await this.exclusivo(async () => {
         await this.conectar();
-        return LOGO.lerTudo(this.client, this.d.expansoes);
+        const leitura = await LOGO.lerTudo(this.client, this.d.expansoes);
+        // entradas analógicas só são lidas se o CLP tem algum ponto AI monitorado (mesma conexão, mesmo ciclo)
+        const analogicas = this.d.qtd_ai > 0 ? await LOGO.lerAnalogicas(this.client, this.d.qtd_ai) : [];
+        return { ...leitura, analogicas };
       });
       if (this.parado) return; // parado durante a leitura (CLP/salão desativado): não grava nada
       this.falhas = 0;
-      await this.servico.registrarLeitura(this.d, entradas, saidas, !this.online);
+      await this.servico.registrarLeitura(this.d, entradas, saidas, analogicas, !this.online);
       this.online = true;
       this.agendar(this.d.intervalo_ms);
     } catch (err) {
@@ -147,10 +151,19 @@ class ServicoModbus {
   constructor(notificar) {
     this.notificar = notificar; // (tipo, dados) => void
     this.coletores = new Map();
+    this.ultimaAmostra = new Map(); // pontoId -> instante (ms) da última amostra de histórico gravada
+    this.limpeza = null;
   }
 
   async iniciar() {
     await this.recarregar();
+    // histórico dos analógicos: apaga amostras além da retenção (a cada 6 h; o 1º passe é logo no início)
+    const limpar = () => db.query(
+      'DELETE FROM amostras WHERE criado_em < now() - make_interval(days => $1)', [config.amostraRetencaoDias]
+    ).catch((e) => console.error('[modbus] limpeza do histórico:', e.message));
+    limpar();
+    this.limpeza = setInterval(limpar, 6 * 3600 * 1000);
+    this.limpeza.unref();
   }
 
   /** Relê a configuração do banco e (re)cria os coletores. Chamado após qualquer alteração. */
@@ -158,7 +171,9 @@ class ServicoModbus {
     // um CLP só é coletado se ele e o salão dele estiverem ativos
     const { rows } = await db.query(
       `SELECT d.id, d.nome, host(d.ip) AS ip, d.porta, d.unit_id, d.intervalo_ms, d.expansoes, d.online,
-              d.ativo AND s.ativo AS ativo
+              d.ativo AND s.ativo AS ativo,
+              COALESCE((SELECT MAX(p.numero) FROM pontos p
+                         WHERE p.dispositivo_id = d.id AND p.tipo_io = 'AI' AND p.monitorar), 0)::int AS qtd_ai
          FROM dispositivos d JOIN edificios e ON e.id = d.edificio_id JOIN saloes s ON s.id = e.salao_id`
     );
     const ids = new Set();
@@ -166,7 +181,7 @@ class ServicoModbus {
       if (!d.ativo) continue;
       ids.add(d.id);
       const atual = this.coletores.get(d.id);
-      const mudou = !atual || ['ip', 'porta', 'unit_id', 'intervalo_ms', 'expansoes'].some((k) => atual.d[k] !== d[k]);
+      const mudou = !atual || ['ip', 'porta', 'unit_id', 'intervalo_ms', 'expansoes', 'qtd_ai'].some((k) => atual.d[k] !== d[k]);
       if (mudou) {
         if (atual) atual.parar();
         const c = new ColetorDispositivo(this, d);
@@ -190,6 +205,7 @@ class ServicoModbus {
   }
 
   parar() {
+    clearInterval(this.limpeza);
     for (const c of this.coletores.values()) c.parar();
     this.coletores.clear();
   }
@@ -207,7 +223,7 @@ class ServicoModbus {
     await Promise.all(tarefas);
   }
 
-  async registrarLeitura(d, entradas, saidas, voltouOnline) {
+  async registrarLeitura(d, entradas, saidas, analogicas, voltouOnline) {
     const alterados = await db.transacao(async (cx) => {
       await cx.query(
         'UPDATE dispositivos SET online = TRUE, ultimo_contato = now(), ultimo_erro = NULL WHERE id = $1',
@@ -226,6 +242,10 @@ class ServicoModbus {
       const mudancas = [];
       const agora = new Date();
       for (const p of pontos) {
+        if (p.tipo_io === 'AI') {
+          await this.registrarAnalogico(cx, d, p, analogicas[p.numero - 1], agora, mudancas);
+          continue;
+        }
         // programação de horário: fora das faixas o ponto fica inativo (sem status, alarme ou eventos)
         if (foraDoHorario(p, agora)) {
           if (!p.fora_horario || p.valor !== null || p.em_alarme) {
@@ -267,6 +287,43 @@ class ServicoModbus {
     if (voltouOnline) this.notificar('dispositivo', { id: d.id, online: true, ultimo_erro: null });
     if (alterados.length) this.notificar('pontos', alterados);
     if (voltouOnline || alterados.length) this.notificar('eventos', {});
+  }
+
+  /**
+   * Ponto analógico (AI): converte o registrador, avalia o alarme com histerese, grava status/evento só quando algo
+   * mudou e uma amostra de histórico a cada `amostraIntervaloS`. Fora do horário o ponto fica sem valor nem amostra.
+   */
+  async registrarAnalogico(cx, d, p, registrador, agora, mudancas) {
+    if (foraDoHorario(p, agora)) {
+      if (!p.fora_horario || p.valor_num !== null || p.em_alarme) {
+        await cx.query(
+          `UPDATE pontos SET fora_horario = TRUE, valor_num = NULL, valor_bruto = NULL, em_alarme = FALSE,
+                  atualizado_em = now() WHERE id = $1`, [p.id]);
+        mudancas.push({ id: p.id, dispositivo_id: d.id, valor: null, valor_num: null, valor_bruto: null,
+          em_alarme: false, fora_horario: true, tipo_evento: 'horario' });
+      }
+      return;
+    }
+    if (registrador === undefined) return;
+    const r = analogico.avaliarLeitura(p, registrador);
+    if (p.valor_num !== r.valor_num || p.em_alarme !== r.em_alarme || p.fora_horario) {
+      await cx.query(
+        `UPDATE pontos SET valor_num = $2, valor_bruto = $3, em_alarme = $4, fora_horario = FALSE, atualizado_em = now()
+          WHERE id = $1`, [p.id, r.valor_num, r.valor_bruto, r.em_alarme]);
+      // primeira leitura após cadastro não gera evento, a não ser que já nasça em alarme
+      if (r.tipo && (p.valor_num !== null || r.tipo === 'alarme')) {
+        const rotulo = `${d.nome} · AI${p.numero}${p.nome ? ` (${p.nome})` : ''}`;
+        await cx.query(
+          'INSERT INTO eventos (dispositivo_id, ponto_id, tipo, valor, mensagem) VALUES ($1, $2, $3, NULL, $4)',
+          [d.id, p.id, r.tipo, analogico.mensagemEvento({ rotulo, ponto: p, valor: r.valor_num, tipo: r.tipo })]);
+      }
+      mudancas.push({ id: p.id, dispositivo_id: d.id, valor: null, valor_num: r.valor_num, valor_bruto: r.valor_bruto,
+        em_alarme: r.em_alarme, fora_horario: false, tipo_evento: r.tipo || 'mudanca' });
+    }
+    if (agora.getTime() - (this.ultimaAmostra.get(p.id) ?? 0) >= config.amostraIntervaloS * 1000) {
+      await cx.query('INSERT INTO amostras (ponto_id, valor) VALUES ($1, $2)', [p.id, r.valor_num]);
+      this.ultimaAmostra.set(p.id, agora.getTime());
+    }
   }
 
   async registrarFalha(d, err) {

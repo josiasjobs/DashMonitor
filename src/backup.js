@@ -15,7 +15,7 @@ const OPCIONAIS = ['categorias', 'cameras', 'camera_gatilhos'];
 const EXECUCAO = {
   categorias: [], saloes: [], edificios: [], comandos: [], cameras: [], camera_gatilhos: [],
   dispositivos: ['online', 'ultimo_contato', 'ultimo_erro'],
-  pontos: ['valor', 'em_alarme', 'atualizado_em', 'fora_horario'],
+  pontos: ['valor', 'em_alarme', 'atualizado_em', 'fora_horario', 'valor_num', 'valor_bruto'],
 };
 // referências obrigatórias entre tabelas: tabela -> [[coluna, tabelaPai]]
 const PAIS = {

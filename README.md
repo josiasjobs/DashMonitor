@@ -29,6 +29,16 @@ ligados em rede via **Modbus TCP**. O status de cada entrada/saída é gravado n
     **quais serão monitoradas**, nome/função, categoria (presença, sirene, motor, nível, porta, bomba,
     iluminação, alarme, temperatura), inversão de lógica (contato NF), condição de alarme, textos
     de status ("Aberto/Fechado", "Cheia/Nível baixo"…) e se a saída aceita **comando remoto**.
+  - **Entradas analógicas (AI1…AI8)**: sensores 0–10 V como temperatura (PT100 com transmissor) e nível. Para cada
+    AI informe nome, categoria, **ganho** e **offset** (os mesmos *Gain*/*Offset* do bloco analógico no LOGO!Soft
+    Comfort — ex.: boiler `0,12` e `-20` → −20…100 °C), **unidade** (°C, m, %…), casas decimais e, se quiser, limites de
+    alarme **abaixo de** / **acima de** com **histerese** (o alarme só normaliza quando o valor volta além do limite
+    menos a histerese, evitando liga/desliga quando oscila perto dele). O formulário mostra a leitura ao vivo
+    `bruto → convertido` para conferir a escala. O valor aparece no Painel, no Mapa e nos cards da Tela do mapa;
+    eventos só são gerados ao entrar e sair do alarme.
+  - **Gráfico de histórico** dos analógicos (operador/admin): clique no ponto AI no Painel, no card da Tela do mapa ou
+    em *Gráfico* no balão do Mapa. Períodos de 1 h a 30 dias, linhas dos limites e valor ao passar o mouse. Uma amostra
+    é gravada a cada `AMOSTRA_INTERVALO_S` (padrão 60 s) e mantida por `AMOSTRA_RETENCAO_DIAS` (padrão 90 dias).
   - **Comandos de rede (entradas NI)**: botões que escrevem um bit no CLP para acionar uma entrada de
     rede **NI** do programa (ex.: abrir o portão). Informe nome, NI (referência) e o **endereço VM** ligado
     ao bloco NI no LOGO!Soft Comfort (ex.: `V0.0`; também aceita flags `M1`–`M64`). Com **pulso** o botão é
@@ -124,8 +134,11 @@ Mapa Modbus utilizado (LOGO! 8, endereços 0-based do protocolo):
 | Q1…Q20 | Read Coils (01) / Write Single Coil (05) | 8193…8212 | 8192…8211 |
 | V0.0…V850.7 (memória VM, ligada às NI) | Write Single Coil (05) | 1…6808 | byte × 8 + bit |
 | M1…M64 | Write Single Coil (05) | 8257…8320 | 8256…8319 |
+| AI1…AI8 (valor bruto, antes de ganho/offset) | Read Input Registers (04) | 1…8 | 0…7 |
 
-Os offsets podem ser alterados por `LOGO_OFFSET_I`, `LOGO_OFFSET_Q`, `LOGO_OFFSET_V` e `LOGO_OFFSET_M` se necessário.
+Os offsets podem ser alterados por `LOGO_OFFSET_I`, `LOGO_OFFSET_Q`, `LOGO_OFFSET_V`, `LOGO_OFFSET_M` e `LOGO_OFFSET_AI`
+se necessário. As entradas analógicas só são lidas quando o CLP tem algum ponto AI monitorado; a conversão
+(bruto × ganho + offset) é feita pelo DashMonitor, não é preciso mudar o programa do LOGO!.
 
 > Os comandos de saída escrevem diretamente na saída Q do LOGO!. Se o programa do CLP também
 > controla essa saída, prefira tratar o comando no programa (ex.: via flag M ou VM) para evitar que a
@@ -282,7 +295,7 @@ criado o usuário `ADMIN_LOGIN` / `ADMIN_PASSWORD` (padrão `admin` / `admin123`
 
 ```bash
 npm run simulador   # 3 LOGO! simulados em 127.0.0.1:5020, 5021, 5022
-npm run seed        # cria um salão de exemplo (Guarita, Auditório, Caixa d'água)
+npm run seed        # cria um salão de exemplo (Guarita, Auditório, Caixa d'água), com 2 entradas analógicas
 npm start
 ```
 
@@ -295,7 +308,8 @@ Depois, na tela **Mapa**, carregue uma imagem do terreno e posicione os itens.
 | `saloes` | salão, caminho da imagem do mapa e se o monitoramento está ativo |
 | `edificios` | edifícios/locais de cada salão |
 | `dispositivos` | CLPs: IP, porta, unit id, intervalo, expansões, online/último contato/erro, posição no mapa |
-| `pontos` | I/O de cada CLP: monitorar, categoria, inversão, regra de alarme, **valor atual**, em_alarme, posição no mapa |
+| `pontos` | I/O de cada CLP (`I`, `Q` e `AI`): monitorar, categoria, inversão, regra de alarme, **valor atual**, em_alarme, posição no mapa; nos AI também ganho, offset, unidade, casas, limites, histerese e `valor_num` |
+| `amostras` | histórico dos pontos analógicos (ponto, instante, valor), usado pelo gráfico |
 | `comandos` | comandos de rede de cada CLP (nome, NI, endereço VM/M, pulso) |
 | `cameras` | câmeras IP de cada salão (URL RTSP, usuário, senha, ativa, ordem) |
 | `camera_gatilhos` | ponto que abre a câmera na Tela do mapa, com canto, tamanho e tempo para manter aberta |
@@ -319,6 +333,7 @@ src/routes/api.js        API REST
 src/auth.js              login, sessões e perfis
 src/backup.js            exportação/restauração do cadastro (backup das configurações)
 src/horario.js           regra da programação de horário dos sensores (dentro/fora das faixas)
+src/analogico.js         regras dos pontos analógicos: escala, alarme com histerese, mensagens, validação
 src/modbus/logo.js       mapa de endereços do LOGO! e leitura de I/O
 src/modbus/poller.js     coleta cíclica, detecção de mudanças/alarmes, comandos
 src/cameras/             câmeras IP: serviço do ffmpeg sob demanda, utilitários e validação
@@ -326,6 +341,7 @@ public/js/cameras.js     tela Câmeras; camera-video.js (vídeo por WebSocket) e
 test/                    testes automatizados (npm test); apoio em tools/teste/
 public/                  interface (HTML/CSS/JS sem etapa de build)
 public/js/icones.js       biblioteca de ícones SVG das categorias (offline)
+public/js/grafico.js      gráfico SVG do histórico dos analógicos; status-ponto.js: status/texto de um ponto
 tools/simulador-logo.js  simulador de LOGO! (Modbus TCP)
 src/pg-embutido.js       PostgreSQL embutido do pacote portátil
 tools/empacotar-portatil.js  gera os pacotes portáteis (Windows / Raspberry Pi)
@@ -351,6 +367,7 @@ tools/seed-demo.js       dados de demonstração
 | PUT | `/api/mapa/posicao` | posição de CLP/ponto no mapa (admin) |
 | POST | `/api/comandos/:id/acionar` | aciona um comando de rede (NI/VM/M): pulso, ou `{ "valor": true\|false }` (operador) |
 | POST | `/api/pontos/:id/comando` | liga/desliga saída Q, ou aciona o pulso se configurado (operador) |
+| GET | `/api/pontos/:id/historico?periodo=1h\|6h\|24h\|7d\|30d` | histórico de um ponto AI, em médias por faixa de tempo (até ~600 pontos) (operador) |
 | GET | `/api/eventos` | histórico com filtros |
 | POST | `/api/eventos/:id/reconhecer` · `/api/eventos/reconhecer-todos` | reconhecimento (operador) |
 
@@ -361,6 +378,5 @@ as de texto são JSON de estado (`{"tipo":"conectando"}`, `{"tipo":"erro","mensa
 
 ## Próximos passos sugeridos
 
-- Leitura das entradas analógicas (AI) do 12/24RCE — ex.: sensor de nível 0–10 V na caixa d'água.
 - Avisos locais extras em alarmes (ex.: acionar uma sirene/luz no LOGO! da guarita), já que não há internet para e-mail/WhatsApp.
 - Retenção/limpeza automática do histórico de eventos.

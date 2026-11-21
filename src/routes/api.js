@@ -11,6 +11,7 @@ const auth = require('../auth');
 const LOGO = require('../modbus/logo');
 const backup = require('../backup');
 const horarios = require('../horario');
+const analogico = require('../analogico');
 const { validarCamera, validarGatilhosPonto } = require('../cameras/validar');
 
 // extensão derivada do tipo MIME (nunca do nome enviado) para evitar servir HTML/SVG
@@ -277,6 +278,58 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
       if (p.card && p.monitorar && rows[0].card_posicao === null) novos.push(rows[0].id);
       if (Array.isArray(p.gatilhos)) await salvarGatilhosPonto(cx, rows[0].id, `${tipo}${numero}`, p.gatilhos, camerasDoSalao);
     }
+    // entradas analógicas (AI): as que não vieram no formulário são removidas do CLP
+    const analogicas = (Array.isArray(pontos) ? pontos : []).filter((x) => x.tipo_io === 'AI');
+    const numerosAI = new Set();
+    for (const p of analogicas) {
+      const numero = Number(p.numero);
+      const rotulo = `AI${p.numero}`;
+      exigir(Number.isInteger(numero) && numero >= 1 && numero <= LOGO.MAX_AI, `${rotulo}: use AI1 a AI${LOGO.MAX_AI}`);
+      exigir(!numerosAI.has(numero), `${rotulo}: ponto repetido`);
+      numerosAI.add(numero);
+      const a = analogico.validar(p, rotulo, exigir);
+      const categoria = chavesCategoria.has(p.categoria) ? p.categoria : 'generico';
+      let horario = null;
+      if (p.horario_ativo || p.horario) {
+        try { horario = horarios.normalizar(p.horario, rotulo); } catch (e) { throw new ErroValidacao(e.message); }
+      }
+      exigir(!p.horario_ativo || horario.faixas.length > 0, `${rotulo}: adicione pelo menos uma faixa de horário`);
+      const { rows } = await cx.query(
+        `INSERT INTO pontos (dispositivo_id, tipo_io, numero, nome, categoria, monitorar, alarme_quando, critico,
+                             horario_ativo, horario, ganho, offset_valor, unidade, casas, alarme_alto, alarme_baixo, histerese)
+         VALUES ($1,'AI',$2,$3,$4,$5,'nunca',$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15)
+         ON CONFLICT (dispositivo_id, tipo_io, numero) DO UPDATE SET
+           nome = EXCLUDED.nome, categoria = EXCLUDED.categoria, monitorar = EXCLUDED.monitorar, critico = EXCLUDED.critico,
+           horario_ativo = EXCLUDED.horario_ativo, horario = EXCLUDED.horario,
+           fora_horario = CASE WHEN EXCLUDED.horario_ativo THEN pontos.fora_horario ELSE FALSE END,
+           ganho = EXCLUDED.ganho, offset_valor = EXCLUDED.offset_valor, unidade = EXCLUDED.unidade, casas = EXCLUDED.casas,
+           alarme_alto = EXCLUDED.alarme_alto, alarme_baixo = EXCLUDED.alarme_baixo, histerese = EXCLUDED.histerese,
+           card_posicao = CASE WHEN $16 AND EXCLUDED.monitorar THEN pontos.card_posicao ELSE NULL END,
+           -- se a escala ou os limites mudaram, valor e alarme são recalculados na próxima leitura
+           valor_num = CASE WHEN NOT EXCLUDED.monitorar OR pontos.ganho IS DISTINCT FROM EXCLUDED.ganho
+                              OR pontos.offset_valor IS DISTINCT FROM EXCLUDED.offset_valor OR pontos.casas IS DISTINCT FROM EXCLUDED.casas
+                              OR pontos.alarme_alto IS DISTINCT FROM EXCLUDED.alarme_alto OR pontos.alarme_baixo IS DISTINCT FROM EXCLUDED.alarme_baixo
+                              OR pontos.histerese IS DISTINCT FROM EXCLUDED.histerese THEN NULL ELSE pontos.valor_num END,
+           valor_bruto = CASE WHEN NOT EXCLUDED.monitorar OR pontos.ganho IS DISTINCT FROM EXCLUDED.ganho
+                              OR pontos.offset_valor IS DISTINCT FROM EXCLUDED.offset_valor OR pontos.casas IS DISTINCT FROM EXCLUDED.casas
+                              OR pontos.alarme_alto IS DISTINCT FROM EXCLUDED.alarme_alto OR pontos.alarme_baixo IS DISTINCT FROM EXCLUDED.alarme_baixo
+                              OR pontos.histerese IS DISTINCT FROM EXCLUDED.histerese THEN NULL ELSE pontos.valor_bruto END,
+           em_alarme = CASE WHEN NOT EXCLUDED.monitorar OR pontos.ganho IS DISTINCT FROM EXCLUDED.ganho
+                              OR pontos.offset_valor IS DISTINCT FROM EXCLUDED.offset_valor OR pontos.casas IS DISTINCT FROM EXCLUDED.casas
+                              OR pontos.alarme_alto IS DISTINCT FROM EXCLUDED.alarme_alto OR pontos.alarme_baixo IS DISTINCT FROM EXCLUDED.alarme_baixo
+                              OR pontos.histerese IS DISTINCT FROM EXCLUDED.histerese THEN FALSE ELSE pontos.em_alarme END
+         RETURNING id, card_posicao`,
+        [dispositivoId, numero, texto(p.nome), categoria, !!p.monitorar,
+          (a.alarme_alto !== null || a.alarme_baixo !== null) && !!p.critico, !!p.horario_ativo,
+          horario ? JSON.stringify(horario) : null, a.ganho, a.offset_valor, a.unidade, a.casas,
+          a.alarme_alto, a.alarme_baixo, a.histerese, !!p.card]
+      );
+      if (p.card && p.monitorar && rows[0].card_posicao === null) novos.push(rows[0].id);
+    }
+    await cx.query(
+      "DELETE FROM pontos WHERE dispositivo_id = $1 AND tipo_io = 'AI' AND NOT (numero = ANY($2::int[]))",
+      [dispositivoId, [...numerosAI]]
+    );
     await acomodarCards(cx, s.salao_id, novos);
   }
 
@@ -452,6 +505,31 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     });
     res.json({ ok: true, alterados });
     notificar('cards', alterados);
+  });
+
+  // ------------------------------------------------------------------ histórico dos pontos analógicos
+  r.get('/pontos/:id/historico', operador, async (req, res) => {
+    const { rows } = await db.query(
+      'SELECT id, tipo_io, unidade, casas, alarme_alto, alarme_baixo FROM pontos WHERE id = $1', [req.params.id]);
+    const p = rows[0];
+    exigir(p, 'Ponto não encontrado');
+    exigir(p.tipo_io === 'AI', 'Só pontos analógicos têm histórico');
+    const segundos = analogico.periodoParaSegundos(req.query.periodo);
+    exigir(segundos, 'Período inválido (use 1h, 6h, 24h, 7d ou 30d)');
+    // média por faixas de tempo iguais: no máximo ~600 pontos, qualquer que seja o período
+    const faixa = Math.max(1, Math.ceil(segundos / 600));
+    const { rows: amostras } = await db.query(
+      `SELECT (floor(extract(epoch FROM criado_em)::float8 / $3::float8) * $3::float8 * 1000)::float8 AS t, avg(valor) AS v
+         FROM amostras WHERE ponto_id = $1 AND criado_em >= now() - make_interval(secs => $2::float8)
+        GROUP BY 1 ORDER BY 1`,
+      [p.id, segundos, faixa]
+    );
+    const valores = amostras.map((a) => a.v);
+    res.json({
+      periodo: req.query.periodo, unidade: p.unidade, casas: p.casas, alarme_alto: p.alarme_alto, alarme_baixo: p.alarme_baixo,
+      pontos: amostras.map((a) => [a.t, a.v]),
+      min: valores.length ? Math.min(...valores) : null, max: valores.length ? Math.max(...valores) : null,
+    });
   });
 
   // ------------------------------------------------------------------ comando de saídas

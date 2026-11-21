@@ -1,4 +1,5 @@
 // Tela "Painel": visão geral por salão → edifício → CLP, com status de cada I/O monitorado.
+import { abrirGrafico } from './grafico.js';
 import { store, seletorSalao } from './app.js';
 import { api, esc, toast, relativo, dataHora, statusPonto, textoStatus, NOMES_CATEGORIA, confirmar } from './util.js';
 
@@ -96,7 +97,8 @@ function linhaPonto(p, d) {
   const s = statusPonto(p, d);
   const led = { on: 'on', al: 'al', nd: 'nd', of: 'nd', off: '' }[s];
   const podeComandar = p.tipo_io === 'Q' && p.permite_comando && store.pode('operador') && d.online;
-  return `<div class="io ${s === 'al' ? 'alarme' : ''}" title="${esc(NOMES_CATEGORIA[p.categoria] || '')} · atualizado ${dataHora(p.atualizado_em)}">
+  const grafico = p.tipo_io === 'AI' && store.pode('operador');
+  return `<div class="io ${s === 'al' ? 'alarme' : ''}" ${grafico ? `data-grafico="${p.id}" style="cursor:pointer"` : ''} title="${esc(NOMES_CATEGORIA[p.categoria] || '')}${grafico ? ' · clique para ver o gráfico' : ''} · atualizado ${dataHora(p.atualizado_em)}">
     <span class="end">${p.tipo_io}${p.numero}</span><span class="led ${led}"></span>
     <span class="nome">${esc(p.nome || NOMES_CATEGORIA[p.categoria] || '')}</span>
     <span class="st">${esc(textoStatus(p, d))}
@@ -140,6 +142,8 @@ export async function acionarComando(id, valor) {
 }
 
 async function aoClicar(e) {
+  const gr = e.target.closest('[data-grafico]');
+  if (gr) { abrirGrafico(store.estado.pontos.find((x) => x.id === Number(gr.dataset.grafico))); return; }
   const r = e.target.closest('[data-cmd-rede]');
   if (r) { await acionarComando(Number(r.dataset.cmdRede), r.dataset.valor === '1'); return; }
   if (e.target.closest('[data-ativar-salao]')) {
