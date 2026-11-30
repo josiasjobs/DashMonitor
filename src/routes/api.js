@@ -12,6 +12,8 @@ const LOGO = require('../modbus/logo');
 const backup = require('../backup');
 const horarios = require('../horario');
 const analogico = require('../analogico');
+const cards = require('../cards');
+const grupos = require('../grupos');
 const { validarCamera, validarGatilhosPonto } = require('../cameras/validar');
 
 // extensão derivada do tipo MIME (nunca do nome enviado) para evitar servir HTML/SVG
@@ -23,7 +25,6 @@ class ErroValidacao extends Error {
 }
 const exigir = (cond, msg) => { if (!cond) throw new ErroValidacao(msg); };
 const texto = (v) => (v === undefined || v === null ? null : String(v).trim() || null);
-const TOTAL_CARDS = 8; // 4 à esquerda + 4 à direita na "Tela do mapa"
 /** Duração do pulso de comando em ms (vazio = sem pulso, comando liga/desliga mantido). */
 function pulsoMs(v, rotulo) {
   if (v === null || v === undefined || v === '') return null;
@@ -48,7 +49,9 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   // troca de senha etc. — responde 403, mesmo chamando a API direto.
   const ROTAS_VISUALIZADOR = new Set(['GET /me', 'GET /estado']);
   r.use((req, res, next) => {
-    if (req.usuario.papel === 'visualizador' && !ROTAS_VISUALIZADOR.has(`${req.method} ${req.path}`)) {
+    // o histórico dos pontos de grupo (mini-gráficos da Tela do mapa) é liberado; a rota confere se o ponto está num grupo
+    const historico = req.method === 'GET' && /^\/pontos\/\d+\/historico$/.test(req.path);
+    if (req.usuario.papel === 'visualizador' && !historico && !ROTAS_VISUALIZADOR.has(`${req.method} ${req.path}`)) {
       return res.status(403).json({ erro: 'Permissão insuficiente' });
     }
     next();
@@ -57,7 +60,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
 
   // ------------------------------------------------------------------ visão geral
   r.get('/estado', async (_req, res) => {
-    const [saloes, edificios, dispositivos, pontos, alarmes, comandos, categorias, listaCameras, gatilhos] = await Promise.all([
+    const [saloes, edificios, dispositivos, pontos, alarmes, comandos, categorias, listaCameras, gatilhos, listaGrupos] = await Promise.all([
       db.query('SELECT * FROM saloes ORDER BY nome'),
       db.query('SELECT * FROM edificios ORDER BY nome'),
       // "monitorando": o CLP está sendo coletado (ele e o salão dele estão ativos)
@@ -71,6 +74,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
       db.query("SELECT * FROM categorias ORDER BY chave = 'generico', id"),
       db.query(`SELECT ${COLUNAS_CAMERA} FROM cameras ORDER BY ordem, nome, id`), // sem usuário/senha
       db.query('SELECT * FROM camera_gatilhos ORDER BY id'),
+      db.query('SELECT id, dispositivo_id, nome, tipo, card_posicao FROM grupos_grafico ORDER BY id'),
     ]);
     res.json({
       categorias: categorias.rows,
@@ -81,6 +85,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
       comandos: comandos.rows,
       cameras: listaCameras.rows,
       camera_gatilhos: gatilhos.rows,
+      grupos: listaGrupos.rows,
       alarmes_pendentes: alarmes.rows[0].n,
       servidor_hora: new Date().toISOString(),
     });
@@ -201,31 +206,40 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
       modelo: texto(b.modelo) || 'LOGO! 12/24RCE (6ED1052-1MD08-0BA2)', ativo: b.ativo !== false };
   }
 
+  /** Itens (pontos com card e grupos de gráficos) do salão, no formato de src/cards.js. */
+  async function itensDoSalao(cx, salaoId) {
+    const { rows: pts } = await cx.query(
+      `SELECT p.id, p.card_posicao FROM pontos p JOIN dispositivos d ON d.id = p.dispositivo_id
+       JOIN edificios e ON e.id = d.edificio_id WHERE e.salao_id = $1 AND p.card_posicao IS NOT NULL`, [salaoId]);
+    const { rows: grs } = await cx.query(
+      `SELECT g.id, g.card_posicao FROM grupos_grafico g JOIN dispositivos d ON d.id = g.dispositivo_id
+       JOIN edificios e ON e.id = d.edificio_id WHERE e.salao_id = $1`, [salaoId]);
+    return [
+      ...pts.map((p) => ({ id: `p${p.id}`, posicao: p.card_posicao, tamanho: 1 })),
+      ...grs.map((g) => ({ id: `g${g.id}`, posicao: g.card_posicao, tamanho: 2 })),
+    ];
+  }
+
+  /** Grava posições `{ id: 'p12' | 'g3', posicao }` e devolve no formato do contrato `{ tipo, id, card_posicao }`. */
+  async function gravarPosicoes(cx, lista) {
+    for (const { id, posicao } of lista) {
+      const tabela = id[0] === 'g' ? 'grupos_grafico' : 'pontos';
+      await cx.query(`UPDATE ${tabela} SET card_posicao = $2 WHERE id = $1`, [Number(id.slice(1)), posicao]);
+    }
+    return lista.map(({ id, posicao }) => ({ tipo: id[0] === 'g' ? 'grupo' : 'ponto', id: Number(id.slice(1)), card_posicao: posicao }));
+  }
+
   /**
-   * Garante no máximo um ponto por posição de card no salão e dá posição aos pontos em `novos`
-   * (marcados como card, ainda sem posição): esquerda 1–4 primeiro, depois direita 1–4.
+   * Garante que os cards do salão (pontos e grupos) tenham posição válida e sem sobreposição e dá posição aos pontos em
+   * `novos` (marcados como card, ainda sem posição) e aos grupos sem posição: esquerda 1–5 primeiro, depois direita 1–5.
    */
   async function acomodarCards(cx, salaoId, novos = []) {
     await cx.query('SELECT id FROM saloes WHERE id = $1 FOR UPDATE', [salaoId]); // serializa alterações no salão
-    const { rows } = await cx.query(
-      `SELECT p.id, p.card_posicao FROM pontos p JOIN dispositivos d ON d.id = p.dispositivo_id
-       JOIN edificios e ON e.id = d.edificio_id
-       WHERE e.salao_id = $1 AND p.card_posicao IS NOT NULL ORDER BY p.card_posicao, p.id`, [salaoId]);
-    const usadas = new Set();
-    const pendentes = [];
-    for (const p of rows) {
-      if (usadas.has(p.card_posicao)) pendentes.push(p.id);
-      else usadas.add(p.card_posicao);
-    }
-    pendentes.push(...novos);
-    for (const id of pendentes) {
-      let livre = 0;
-      while (usadas.has(livre)) livre++;
-      exigir(livre < TOTAL_CARDS, `Este salão já tem ${TOTAL_CARDS} cards na Tela do mapa (4 de cada lado). `
-        + 'Desmarque "Card" em outro ponto antes de marcar este.');
-      usadas.add(livre);
-      await cx.query('UPDATE pontos SET card_posicao = $2 WHERE id = $1', [id, livre]);
-    }
+    const itens = await itensDoSalao(cx, salaoId);
+    for (const id of novos) itens.push({ id: `p${id}`, posicao: null, tamanho: 1 });
+    const { atribuicoes, erro } = cards.acomodar(itens);
+    exigir(!erro, erro);
+    await gravarPosicoes(cx, atribuicoes);
   }
 
   async function salvarPontos(cx, dispositivoId, expansoes, pontos = []) {
@@ -304,7 +318,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
            fora_horario = CASE WHEN EXCLUDED.horario_ativo THEN pontos.fora_horario ELSE FALSE END,
            ganho = EXCLUDED.ganho, offset_valor = EXCLUDED.offset_valor, unidade = EXCLUDED.unidade, casas = EXCLUDED.casas,
            alarme_alto = EXCLUDED.alarme_alto, alarme_baixo = EXCLUDED.alarme_baixo, histerese = EXCLUDED.histerese,
-           card_posicao = CASE WHEN $16 AND EXCLUDED.monitorar THEN pontos.card_posicao ELSE NULL END,
+           card_posicao = CASE WHEN $16 AND EXCLUDED.monitorar AND pontos.grupo_id IS NULL THEN pontos.card_posicao ELSE NULL END,
            -- se a escala ou os limites mudaram, valor e alarme são recalculados na próxima leitura
            valor_num = CASE WHEN NOT EXCLUDED.monitorar OR pontos.ganho IS DISTINCT FROM EXCLUDED.ganho
                               OR pontos.offset_valor IS DISTINCT FROM EXCLUDED.offset_valor OR pontos.casas IS DISTINCT FROM EXCLUDED.casas
@@ -318,13 +332,13 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
                               OR pontos.offset_valor IS DISTINCT FROM EXCLUDED.offset_valor OR pontos.casas IS DISTINCT FROM EXCLUDED.casas
                               OR pontos.alarme_alto IS DISTINCT FROM EXCLUDED.alarme_alto OR pontos.alarme_baixo IS DISTINCT FROM EXCLUDED.alarme_baixo
                               OR pontos.histerese IS DISTINCT FROM EXCLUDED.histerese THEN FALSE ELSE pontos.em_alarme END
-         RETURNING id, card_posicao`,
+         RETURNING id, card_posicao, grupo_id`,
         [dispositivoId, numero, texto(p.nome), categoria, !!p.monitorar,
           (a.alarme_alto !== null || a.alarme_baixo !== null) && !!p.critico, !!p.horario_ativo,
           horario ? JSON.stringify(horario) : null, a.ganho, a.offset_valor, a.unidade, a.casas,
           a.alarme_alto, a.alarme_baixo, a.histerese, !!p.card]
       );
-      if (p.card && p.monitorar && rows[0].card_posicao === null) novos.push(rows[0].id);
+      if (p.card && p.monitorar && rows[0].card_posicao === null && rows[0].grupo_id === null) novos.push(rows[0].id);
     }
     await cx.query(
       "DELETE FROM pontos WHERE dispositivo_id = $1 AND tipo_io = 'AI' AND NOT (numero = ANY($2::int[]))",
@@ -484,31 +498,100 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   });
 
   // ------------------------------------------------------------------ cards laterais da Tela do mapa
-  // Move um card para outra posição do salão; se a posição estiver ocupada, os dois trocam de lugar.
+  // Move um card (ponto avulso ou grupo de gráficos) para outra posição do salão; regras em src/cards.js.
   r.put('/cards/posicao', admin, async (req, res) => {
-    const pontoId = Number(req.body.ponto_id);
     const destino = Number(req.body.posicao);
-    exigir(Number.isInteger(pontoId) && Number.isInteger(destino) && destino >= 0 && destino < TOTAL_CARDS, 'Requisição inválida');
+    const ehGrupo = req.body.grupo_id !== undefined && req.body.grupo_id !== null;
+    const idItem = Number(ehGrupo ? req.body.grupo_id : req.body.ponto_id);
+    exigir(Number.isInteger(idItem) && Number.isInteger(destino) && destino >= 0 && destino < cards.TOTAL, 'Requisição inválida');
     const alterados = await db.transacao(async (cx) => {
-      const { rows: [p] } = await cx.query(
-        `SELECT p.id, p.card_posicao, e.salao_id FROM pontos p JOIN dispositivos d ON d.id = p.dispositivo_id
-         JOIN edificios e ON e.id = d.edificio_id WHERE p.id = $1`, [pontoId]);
-      exigir(p && p.card_posicao !== null, 'Este ponto não está nos cards');
-      await cx.query('SELECT id FROM saloes WHERE id = $1 FOR UPDATE', [p.salao_id]);
-      const { rows: [ocupante] } = await cx.query(
-        `SELECT p.id FROM pontos p JOIN dispositivos d ON d.id = p.dispositivo_id JOIN edificios e ON e.id = d.edificio_id
-         WHERE e.salao_id = $1 AND p.card_posicao = $2 AND p.id <> $3`, [p.salao_id, destino, pontoId]);
-      const mudancas = [{ id: pontoId, card_posicao: destino }];
-      if (ocupante) mudancas.push({ id: ocupante.id, card_posicao: p.card_posicao });
-      for (const m of mudancas) await cx.query('UPDATE pontos SET card_posicao = $2 WHERE id = $1', [m.id, m.card_posicao]);
-      return mudancas;
+      const { rows: [dono] } = await cx.query(
+        ehGrupo
+          ? `SELECT e.salao_id FROM grupos_grafico g JOIN dispositivos d ON d.id = g.dispositivo_id
+             JOIN edificios e ON e.id = d.edificio_id WHERE g.id = $1`
+          : `SELECT e.salao_id FROM pontos p JOIN dispositivos d ON d.id = p.dispositivo_id
+             JOIN edificios e ON e.id = d.edificio_id WHERE p.id = $1`, [idItem]);
+      exigir(dono, ehGrupo ? 'Grupo não encontrado' : 'Este ponto não está nos cards');
+      await cx.query('SELECT id FROM saloes WHERE id = $1 FOR UPDATE', [dono.salao_id]);
+      const itens = await itensDoSalao(cx, dono.salao_id);
+      const chave = `${ehGrupo ? 'g' : 'p'}${idItem}`;
+      const item = itens.find((i) => i.id === chave);
+      exigir(item && item.posicao !== null, ehGrupo ? 'Este grupo não está nos cards' : 'Este ponto não está nos cards');
+      const m = cards.mover(itens, chave, destino);
+      exigir(m.ok, m.erro);
+      return gravarPosicoes(cx, m.mudancas);
     });
     res.json({ ok: true, alterados });
     notificar('cards', alterados);
   });
 
+  // ------------------------------------------------------------------ grupos de gráficos (card duplo da Tela do mapa)
+  async function salvarGrupo(grupoId, dispositivoId, corpo) {
+    return db.transacao(async (cx) => {
+      const { rows: [d] } = await cx.query(
+        'SELECT d.id, e.salao_id FROM dispositivos d JOIN edificios e ON e.id = d.edificio_id WHERE d.id = $1', [dispositivoId]);
+      exigir(d, 'Dispositivo não encontrado');
+      await cx.query('SELECT id FROM saloes WHERE id = $1 FOR UPDATE', [d.salao_id]);
+      const { rows: ai } = await cx.query(
+        "SELECT id, dispositivo_id, grupo_id FROM pontos WHERE dispositivo_id = $1 AND tipo_io = 'AI' AND monitorar", [dispositivoId]);
+      const { erro, valor } = grupos.validarGrupo(corpo, ai, dispositivoId);
+      exigir(!erro, erro);
+      for (const id of valor.pontoIds) {
+        const g = ai.find((p) => p.id === id).grupo_id;
+        exigir(g === null || g === grupoId, 'Ponto já está em outro grupo');
+      }
+      let grupo;
+      if (grupoId === null) {
+        ({ rows: [grupo] } = await cx.query(
+          'INSERT INTO grupos_grafico (dispositivo_id, nome, tipo) VALUES ($1, $2, $3) RETURNING id, dispositivo_id, nome, tipo, card_posicao',
+          [dispositivoId, valor.nome, valor.tipo]));
+      } else {
+        ({ rows: [grupo] } = await cx.query(
+          'UPDATE grupos_grafico SET nome = $2, tipo = $3 WHERE id = $1 RETURNING id, dispositivo_id, nome, tipo, card_posicao',
+          [grupoId, valor.nome, valor.tipo]));
+        await cx.query('UPDATE pontos SET grupo_id = NULL, grupo_ordem = 0 WHERE grupo_id = $1', [grupoId]);
+      }
+      for (const [ordem, id] of valor.pontoIds.entries()) {
+        // ponto de grupo deixa de ser card avulso
+        await cx.query('UPDATE pontos SET grupo_id = $1, grupo_ordem = $2, card_posicao = NULL WHERE id = $3', [grupo.id, ordem, id]);
+      }
+      await acomodarCards(cx, d.salao_id);
+      return (await cx.query('SELECT id, dispositivo_id, nome, tipo, card_posicao FROM grupos_grafico WHERE id = $1', [grupo.id])).rows[0];
+    });
+  }
+
+  r.post('/grupos-grafico', admin, async (req, res) => {
+    const dispositivoId = Number(req.body.dispositivo_id);
+    exigir(Number.isInteger(dispositivoId), 'Informe o dispositivo');
+    const grupo = await salvarGrupo(null, dispositivoId, req.body);
+    res.status(201).json(grupo);
+    notificar('config', {});
+  });
+
+  r.put('/grupos-grafico/:id', admin, async (req, res) => {
+    const { rows: [g] } = await db.query('SELECT id, dispositivo_id FROM grupos_grafico WHERE id = $1', [req.params.id]);
+    exigir(g, 'Grupo não encontrado');
+    const grupo = await salvarGrupo(g.id, g.dispositivo_id, req.body);
+    res.json(grupo);
+    notificar('config', {});
+  });
+
+  r.delete('/grupos-grafico/:id', admin, async (req, res) => {
+    const { rowCount } = await db.query('DELETE FROM grupos_grafico WHERE id = $1', [req.params.id]);
+    exigir(rowCount, 'Grupo não encontrado');
+    res.json({ ok: true });
+    notificar('config', {});
+  });
+
   // ------------------------------------------------------------------ histórico dos pontos analógicos
-  r.get('/pontos/:id/historico', operador, async (req, res) => {
+  // operador/admin leem qualquer AI; o visualizador (TV da Tela do mapa) só os pontos que estão num grupo de gráficos
+  const historicoPermitido = async (req, res, next) => {
+    if (req.usuario.papel !== 'visualizador') return operador(req, res, next);
+    const { rows: [p] } = await db.query('SELECT grupo_id FROM pontos WHERE id = $1', [req.params.id]);
+    if (!p?.grupo_id) return res.status(403).json({ erro: 'Permissão insuficiente' });
+    next();
+  };
+  r.get('/pontos/:id/historico', historicoPermitido, async (req, res) => {
     const { rows } = await db.query(
       'SELECT id, tipo_io, unidade, casas, alarme_alto, alarme_baixo FROM pontos WHERE id = $1', [req.params.id]);
     const p = rows[0];

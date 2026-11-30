@@ -56,9 +56,9 @@ function mover(itens, id, destino) {
     mudancas.push({ id: grupos[0].id, posicao: item.posicao });
     return { ok: true, mudancas };
   }
-  // grupo sobre avulsos: eles ocupam, em ordem, as células antigas do grupo
-  const antigas = celulas(item.posicao, 2);
-  ocupantes.forEach((o, i) => mudancas.push({ id: o.id, posicao: antigas[i] }));
+  // grupo sobre avulsos: eles ocupam, em ordem, as células que o grupo liberou (e que ele não passa a ocupar)
+  const liberadas = celulas(item.posicao, 2).filter((c) => !alvo.has(c));
+  ocupantes.forEach((o, i) => mudancas.push({ id: o.id, posicao: liberadas[i] }));
   return { ok: true, mudancas };
 }
 

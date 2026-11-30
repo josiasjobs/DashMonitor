@@ -107,3 +107,11 @@ test('acomodar: grupo sem duas células seguidas livres dá erro específico', (
   const r = C.acomodar(itens);
   assert.match(r.erro, /2 posições livres seguidas/);
 });
+
+test('mover grupo uma posição: o avulso deslocado vai para a célula que o grupo liberou, nunca para uma que ele passa a ocupar', () => {
+  const r = C.mover([gr(1, 2), av(1, 1)], 'g1', 1);
+  assert.strictEqual(r.ok, true);
+  assert.deepStrictEqual(r.mudancas, [{ id: 'g1', posicao: 1 }, { id: 'p1', posicao: 3 }]);
+  const r2 = C.mover([gr(1, 0), av(1, 2)], 'g1', 1);
+  assert.deepStrictEqual(r2.mudancas, [{ id: 'g1', posicao: 1 }, { id: 'p1', posicao: 0 }]);
+});
