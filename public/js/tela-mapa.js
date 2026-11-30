@@ -53,8 +53,8 @@ const membrosDoGrupo = (g) => store.estado.pontos
   .filter((p) => p.grupo_id === g.id && p.monitorar).sort((a, b) => a.grupo_ordem - b.grupo_ordem);
 
 /**
- * Cards do salão: pontos avulsos (1 célula) e grupos de gráficos com ao menos um membro monitorado (2 células),
- * no formato de cards-layout.js ({ chave, posicao, tamanho }) mais o objeto de origem.
+ * Cards do salão: pontos avulsos (1 célula) e grupos de gráficos (2 células; sem membro monitorado o card aparece
+ * esmaecido, para a posição reservada continuar visível e movível), no formato de cards-layout.js ({ chave, posicao, tamanho }) mais o objeto de origem.
  */
 function itensDoSalao() {
   const disps = dispositivosDoSalao();
@@ -62,7 +62,7 @@ function itensDoSalao() {
     .filter((p) => p.monitorar && !p.grupo_id && p.card_posicao !== null && p.card_posicao !== undefined && disps.has(p.dispositivo_id))
     .map((p) => ({ chave: `p${p.id}`, posicao: p.card_posicao, tamanho: 1, ponto: p }));
   const grupos = (store.estado.grupos || [])
-    .filter((g) => g.card_posicao !== null && g.card_posicao !== undefined && disps.has(g.dispositivo_id) && membrosDoGrupo(g).length)
+    .filter((g) => g.card_posicao !== null && g.card_posicao !== undefined && disps.has(g.dispositivo_id))
     .map((g) => ({ chave: `g${g.id}`, posicao: g.card_posicao, tamanho: 2, grupo: g }));
   return [...avulsos, ...grupos];
 }
@@ -256,6 +256,12 @@ function estadoDoGrupo(membros) {
 /** Card duplo: cabeçalho e um bloco por ponto (nome, valor atual e mini-gráfico das últimas 6 h). */
 function cardGrupo(g, slot) {
   const membros = membrosDoGrupo(g);
+  if (!membros.length) {
+    const sel = escolhido === `g${g.id}`;
+    return `<div class="tm-card grupo fantasma ${sel ? 'sel' : ''}" data-slot="${slot}" data-chave="g${g.id}" ${organizando ? 'draggable="true"' : ''}>
+      <div class="tm-card-topo"><span class="tm-card-ic">${icone('nivel')}</span><span class="tm-card-nome">${esc(g.nome)}</span></div>
+      <div class="tm-mini-vazio">Sem pontos monitorados${organizando ? ` · ${esc(rotuloDoSlot(slot))}` : ''}</div></div>`;
+  }
   const st = estadoDoGrupo(membros);
   const sel = escolhido === `g${g.id}`;
   const clicavel = !organizando && store.pode('operador');

@@ -679,7 +679,7 @@ function abrirGrupos(dispositivoId) {
 /** Formulário do grupo: nome, tipo e até 3 pontos AI em ordem (1º = primeiro gráfico, de cima para baixo). */
 function formGrupo(dispositivoId, grupo) {
   const ai = analogicosDoDispositivo(dispositivoId);
-  const atuais = grupo ? store.estado.pontos.filter((p) => p.grupo_id === grupo.id).sort((a, b) => a.grupo_ordem - b.grupo_ordem).map((p) => p.id) : [];
+  const atuais = grupo ? store.estado.pontos.filter((p) => p.grupo_id === grupo.id && p.monitorar).sort((a, b) => a.grupo_ordem - b.grupo_ordem).map((p) => p.id) : [];
   const seletor = (i) => `<label>${i + 1}º gráfico${i === 0 ? '' : ' (opcional)'}
     <select name="ponto${i}">${i === 0 ? '' : '<option value="">— nenhum —</option>'}${ai.map((p) => {
       const outro = p.grupo_id && p.grupo_id !== grupo?.id;

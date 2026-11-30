@@ -6,14 +6,15 @@ const path = require('path');
 const db = require('./db');
 const config = require('./config');
 
-const VERSAO = 1;
+// versão 2: cards laterais com 5 posições por lado (0–4 / 5–9) e tabela grupos_grafico
+const VERSAO = 2;
 // ordem de inserção (pais antes dos filhos); a remoção usa a ordem inversa
-const TABELAS = ['categorias', 'saloes', 'edificios', 'dispositivos', 'pontos', 'comandos', 'cameras', 'camera_gatilhos'];
+const TABELAS = ['categorias', 'saloes', 'edificios', 'dispositivos', 'grupos_grafico', 'pontos', 'comandos', 'cameras', 'camera_gatilhos'];
 // ausentes em backups antigos: nesse caso a tabela atual é mantida como está
-const OPCIONAIS = ['categorias', 'cameras', 'camera_gatilhos'];
+const OPCIONAIS = ['categorias', 'cameras', 'camera_gatilhos', 'grupos_grafico'];
 // estado de execução: é recalculado pela coleta Modbus, não faz parte da configuração
 const EXECUCAO = {
-  categorias: [], saloes: [], edificios: [], comandos: [], cameras: [], camera_gatilhos: [],
+  categorias: [], saloes: [], edificios: [], comandos: [], cameras: [], camera_gatilhos: [], grupos_grafico: [],
   dispositivos: ['online', 'ultimo_contato', 'ultimo_erro'],
   pontos: ['valor', 'em_alarme', 'atualizado_em', 'fora_horario', 'valor_num', 'valor_bruto'],
 };
@@ -21,6 +22,7 @@ const EXECUCAO = {
 const PAIS = {
   edificios: [['salao_id', 'saloes']],
   dispositivos: [['edificio_id', 'edificios']],
+  grupos_grafico: [['dispositivo_id', 'dispositivos']],
   pontos: [['dispositivo_id', 'dispositivos']],
   comandos: [['dispositivo_id', 'dispositivos']],
   cameras: [['salao_id', 'saloes']],
@@ -71,6 +73,16 @@ function nomeImagem(url) {
   return ARQUIVO_IMAGEM.test(nome) ? nome : null;
 }
 
+/**
+ * Leva um backup antigo ao layout atual (sem alterar o objeto recebido). Versão 1 tinha 4 cards por lado (0–3 esquerda,
+ * 4–7 direita); agora são 5 (0–4 / 5–9), então a coluna direita (>= 4) sobe uma posição — a mesma migração do schema.sql.
+ */
+function adaptar(b) {
+  if (b.versao >= 2 || !Array.isArray(b.tabelas?.pontos)) return b;
+  const pontos = b.tabelas.pontos.map((p) => (Number.isInteger(p.card_posicao) && p.card_posicao >= 4 ? { ...p, card_posicao: p.card_posicao + 1 } : p));
+  return { ...b, tabelas: { ...b.tabelas, pontos } };
+}
+
 /** Confere a estrutura do arquivo antes de tocar no banco. */
 function validar(b) {
   exigir(b && typeof b === 'object' && b.formato === 'dashmonitor-config', 'Este arquivo não é um backup do DashMonitor');
@@ -91,6 +103,10 @@ function validar(b) {
       for (const [col, pai] of PAIS[t] || []) {
         exigir(ids[pai].has(l[col]), `Backup inválido: ${t} #${l.id} aponta para ${pai} inexistente`);
       }
+      // referência opcional: ponto de um grupo de gráficos
+      if (t === 'pontos' && l.grupo_id !== null && l.grupo_id !== undefined) {
+        exigir(ids.grupos_grafico?.has(l.grupo_id), `Backup inválido: ${t} #${l.id} aponta para grupos_grafico inexistente`);
+      }
     }
   }
   if (b.tabelas.categorias) {
@@ -110,8 +126,9 @@ function validar(b) {
 }
 
 /** Substitui o cadastro atual pelo conteúdo do backup. Devolve um resumo com as quantidades. */
-async function restaurar(b) {
-  const imagens = validar(b);
+async function restaurar(original) {
+  const imagens = validar(original);
+  const b = adaptar(original);
   fs.mkdirSync(config.diretorioUploads, { recursive: true });
 
   // imagens novas vão para o disco antes da transação; se ela falhar, são removidas
@@ -169,4 +186,4 @@ async function restaurar(b) {
   return Object.fromEntries(TABELAS.map((t) => [t, (b.tabelas[t] || []).length]));
 }
 
-module.exports = { exportar, restaurar };
+module.exports = { exportar, restaurar, validar, adaptar };

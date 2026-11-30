@@ -549,6 +549,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
         ({ rows: [grupo] } = await cx.query(
           'UPDATE grupos_grafico SET nome = $2, tipo = $3 WHERE id = $1 RETURNING id, dispositivo_id, nome, tipo, card_posicao',
           [grupoId, valor.nome, valor.tipo]));
+        exigir(grupo, 'Grupo não encontrado'); // excluído por outra sessão entre a leitura e a gravação
         await cx.query('UPDATE pontos SET grupo_id = NULL, grupo_ordem = 0 WHERE grupo_id = $1', [grupoId]);
       }
       for (const [ordem, id] of valor.pontoIds.entries()) {
