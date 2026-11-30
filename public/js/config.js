@@ -91,7 +91,8 @@ function abaDispositivos() {
         <td class="mono pequeno">${mon || '<span class="mudo">nenhum</span>'}</td>
         <td>${!x.ativo ? '<span class="badge ina">Desativado</span>'
           : !x.monitorando ? '<span class="badge ina" title="O monitoramento do salão está desativado">Salão desativado</span>' : x.online ? '<span class="badge on">Online</span>' : `<span class="badge off" title="${esc(x.ultimo_erro || '')}">Offline</span>`}</td>
-        <td style="text-align:right;white-space:nowrap"><button class="btn pequeno" data-editar="dispositivo:${x.id}">Editar</button>
+        <td style="text-align:right;white-space:nowrap"><button class="btn pequeno" data-grupos="${x.id}" title="Grupos de gráficos: card duplo na Tela do mapa com o histórico de até 3 entradas analógicas">Grupos${(store.estado.grupos || []).filter((g) => g.dispositivo_id === x.id).length ? ` (${(store.estado.grupos || []).filter((g) => g.dispositivo_id === x.id).length})` : ''}</button>
+        <button class="btn pequeno" data-editar="dispositivo:${x.id}">Editar</button>
         <button class="btn pequeno perigo" data-excluir="dispositivo:${x.id}">Excluir</button></td></tr>`;
     }).join('')}
     </tbody></table></div>` : '<div class="vazio">Nenhum dispositivo cadastrado.</div>');
@@ -203,8 +204,9 @@ async function abaUsuarios() {
 
 // ------------------------------------------------------------------ ações
 async function aoClicar(e) {
-  const b = e.target.closest('[data-aba],[data-novo],[data-editar],[data-excluir],[data-ativo-salao],[data-backup]');
+  const b = e.target.closest('[data-aba],[data-novo],[data-editar],[data-excluir],[data-ativo-salao],[data-backup],[data-grupos]');
   if (!b) return;
+  if (b.dataset.grupos) return abrirGrupos(Number(b.dataset.grupos));
   if (b.dataset.backup) return raiz.querySelector('#arquivo-backup').click();
   if (b.dataset.ativoSalao) {
     const [id, valor] = b.dataset.ativoSalao.split(':').map(Number);
@@ -565,7 +567,7 @@ function linhasAI(pontos) {
       <td>${campoNumero('alarme_alto', p.alarme_alto)}</td>
       <td>${campoNumero('histerese', p.histerese || '', 70, 'Vazio = sem histerese')}</td>
       <td style="text-align:center"><input type="checkbox" name="critico" ${p.critico ? 'checked' : ''} title="Crítico: em alarme, mostra banner e faixa vermelha piscando no mapa (exige um limite de alarme)"></td>
-      <td style="text-align:center"><input type="checkbox" name="card" ${card ? 'checked' : ''} title="Exibir em um card lateral da Tela do mapa"></td>
+      <td style="text-align:center"><input type="checkbox" name="card" ${card && !p.grupo_id ? 'checked' : ''} ${p.grupo_id ? 'disabled' : ''} title="${p.grupo_id ? 'Este ponto está num grupo de gráficos (card duplo)' : 'Exibir em um card lateral da Tela do mapa'}"></td>
     </tr>`;
   }).join('');
 }
@@ -628,6 +630,72 @@ function mostrarLeituraAI(tr, dispositivoId) {
   const casas = Math.min(4, Math.max(0, Math.round(numeroDe(tr.querySelector('[name=casas]').value) ?? 1)));
   el.textContent = ganho === null ? `${p.valor_bruto}`
     : `${p.valor_bruto} → ${formatarValor(p.valor_bruto * ganho + offset, casas, tr.querySelector('[name=unidade]').value.trim())}`;
+}
+
+// ------------------------------------------------------------------ grupos de gráficos (card duplo da Tela do mapa)
+const TIPOS_GRUPO = { caixa_dagua: "Caixa d'água", temperatura: 'Temperatura', generico: 'Genérico' };
+const MAX_PONTOS_GRUPO = 3;
+
+/** Pontos AI monitorados do dispositivo (do estado) — os únicos que podem entrar num grupo. */
+const analogicosDoDispositivo = (dispositivoId) => store.estado.pontos
+  .filter((p) => p.dispositivo_id === dispositivoId && p.tipo_io === 'AI' && p.monitorar);
+const nomeAI = (p) => `AI${p.numero}${p.nome ? ` · ${p.nome}` : ''}`;
+
+/** Lista os grupos de gráficos do CLP, com criar/editar/excluir. */
+function abrirGrupos(dispositivoId) {
+  const d = store.dispositivo(dispositivoId);
+  const grupos = (store.estado.grupos || []).filter((g) => g.dispositivo_id === dispositivoId);
+  const ai = analogicosDoDispositivo(dispositivoId);
+  const c = abrirModal(`
+    <div class="modal-cab"><h2>Grupos de gráficos — ${esc(d?.nome || '')}</h2><button type="button" class="btn fantasma" data-fechar>✕</button></div>
+    <div class="modal-corpo">
+      <p class="mudo pequeno" style="margin-top:0">Um grupo vira um <b>card duplo</b> na Tela do mapa, com o valor e o histórico (6 h) de até ${MAX_PONTOS_GRUPO} entradas analógicas empilhados — ex.: as células de uma caixa d'água.</p>
+      ${grupos.length ? `<div class="tabela-wrap"><table><thead><tr><th>Grupo</th><th>Tipo</th><th>Pontos</th><th></th></tr></thead><tbody>
+        ${grupos.map((g) => `<tr><td><strong>${esc(g.nome)}</strong></td><td>${esc(TIPOS_GRUPO[g.tipo] || g.tipo)}</td>
+          <td class="pequeno">${store.estado.pontos.filter((p) => p.grupo_id === g.id).sort((a, b) => a.grupo_ordem - b.grupo_ordem).map((p) => esc(nomeAI(p))).join('<br>')}</td>
+          <td style="text-align:right;white-space:nowrap"><button class="btn pequeno" data-grupo-editar="${g.id}">Editar</button>
+            <button class="btn pequeno perigo" data-grupo-excluir="${g.id}">Excluir</button></td></tr>`).join('')}
+      </tbody></table></div>` : '<div class="vazio">Nenhum grupo neste dispositivo.</div>'}
+      ${ai.length ? '' : '<p class="erro">Cadastre e monitore entradas analógicas (AI) neste dispositivo primeiro.</p>'}
+    </div>
+    <div class="modal-rod"><button type="button" class="btn" data-fechar>Fechar</button>
+      <button type="button" class="btn primario" data-grupo-novo ${ai.length ? '' : 'disabled'}>+ Novo grupo</button></div>`);
+  c.onclick = async (e) => {
+    if (e.target.closest('[data-grupo-novo]')) return formGrupo(dispositivoId, null);
+    const ed = e.target.closest('[data-grupo-editar]');
+    if (ed) return formGrupo(dispositivoId, grupos.find((g) => g.id === Number(ed.dataset.grupoEditar)));
+    const ex = e.target.closest('[data-grupo-excluir]');
+    if (!ex) return;
+    if (!(await confirmar('Excluir este grupo de gráficos? As entradas analógicas continuam cadastradas.', { botao: 'Excluir', perigo: true }))) return;
+    try {
+      await api(`/grupos-grafico/${ex.dataset.grupoExcluir}`, { metodo: 'DELETE' });
+      toast('Grupo excluído', 'ok');
+      await recarregarEstado();
+      abrirGrupos(dispositivoId);
+    } catch (err) { toast(err.message, 'erro'); }
+  };
+}
+
+/** Formulário do grupo: nome, tipo e até 3 pontos AI em ordem (1º = primeiro gráfico, de cima para baixo). */
+function formGrupo(dispositivoId, grupo) {
+  const ai = analogicosDoDispositivo(dispositivoId);
+  const atuais = grupo ? store.estado.pontos.filter((p) => p.grupo_id === grupo.id).sort((a, b) => a.grupo_ordem - b.grupo_ordem).map((p) => p.id) : [];
+  const seletor = (i) => `<label>${i + 1}º gráfico${i === 0 ? '' : ' (opcional)'}
+    <select name="ponto${i}">${i === 0 ? '' : '<option value="">— nenhum —</option>'}${ai.map((p) => {
+      const outro = p.grupo_id && p.grupo_id !== grupo?.id;
+      return `<option value="${p.id}" ${atuais[i] === p.id ? 'selected' : ''} ${outro ? 'disabled' : ''}>${esc(nomeAI(p))}${outro ? ' (em outro grupo)' : ''}</option>`;
+    }).join('')}</select></label>`;
+  modalForm(grupo ? 'Editar grupo de gráficos' : 'Novo grupo de gráficos', `
+    <label>Nome <input name="nome" value="${esc(grupo?.nome || '')}" required placeholder="Ex.: Caixa d'água"></label>
+    <label>Tipo <select name="tipo">${Object.entries(TIPOS_GRUPO).map(([k, v]) => `<option value="${k}" ${k === (grupo?.tipo || 'caixa_dagua') ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    ${Array.from({ length: MAX_PONTOS_GRUPO }, (_, i) => seletor(i)).join('')}
+    <p class="mudo pequeno" style="margin:0">O card ocupa 2 posições seguidas da coluna lateral; depois de criado, arraste-o em <b>Organizar cards</b> na Tela do mapa.</p>`,
+  async (f) => {
+    const ids = [0, 1, 2].map((i) => f.elements[`ponto${i}`].value).filter(Boolean).map(Number);
+    const corpo = { nome: f.elements.nome.value, tipo: f.elements.tipo.value, ponto_ids: ids };
+    if (grupo) await api(`/grupos-grafico/${grupo.id}`, { metodo: 'PUT', corpo });
+    else await api('/grupos-grafico', { metodo: 'POST', corpo: { ...corpo, dispositivo_id: dispositivoId } });
+  });
 }
 
 function linhaComando(c) {
