@@ -1,16 +1,20 @@
 // "Tela do mapa": janela dedicada (ex.: TV na portaria) sem os menus do app.
 // Mapa centralizado (mesma visualização da tela Mapa: só CLPs, clique mostra os pontos) e, nas laterais,
-// até 4 cards de cada lado com o status dos pontos marcados como "Card" no cadastro do dispositivo.
-// Admin pode reorganizar os cards: arrastar (ou clicar em um e depois na posição) troca os dois de lugar.
+// até 5 cards de cada lado com o status dos pontos marcados como "Card" no cadastro do dispositivo e os grupos de
+// gráficos (card duplo, ocupa 2 posições, com até 3 mini-gráficos de histórico empilhados).
+// Admin pode reorganizar os cards: arrastar (ou clicar em um e depois na posição) troca de lugar.
 import { abrirGrafico } from './grafico.js';
 import { store } from './app.js';
 import { api, esc, toast, icone, statusPonto, textoStatus, relativo, comportamento } from './util.js';
+import { colunaDeCelulas, POR_LADO } from './cards-layout.js';
+import { montarSvg } from './grafico.js';
 import { criarVista } from './mapa-vista.js';
 import { ligarQuadro, htmlQuadro } from './camera-video.js';
 import { gatilhoAtivo, calcularJanelas, dispensar } from './gatilhos.js';
 
-const POR_LADO = 4;
-const TOTAL = POR_LADO * 2;
+const ROTULO_TIPO_GRUPO = { caixa_dagua: "Caixa d'água", temperatura: 'Temperatura', generico: 'Gráficos' };
+const PERIODO_MINI = '6h';
+const ATUALIZAR_MINI_MS = 60000;
 const CELULAR = window.matchMedia('(max-width: 760px)');
 const ROTULO_STATUS = { on: 'ligado', off: 'desligado', al: 'alarme', of: 'sem comunicação', nd: 'aguardando' };
 
@@ -24,6 +28,8 @@ let observador = null;
 const estadoGatilhos = new Map();
 const janelas = new Map(); // camera_id -> { el, video, canto, tamanho, gatilhos }
 let timerCameras = null;
+let timerMinis = null;
+const historicos = new Map(); // ponto_id -> resposta de /pontos/:id/historico (mini-gráficos dos grupos)
 const CANTOS = ['se', 'sd', 'ie', 'id'];
 
 const vista = criarVista({
@@ -39,16 +45,26 @@ function salaoDaUrl() {
   return store.salao(id) ? id : store.salaoAtual();
 }
 
-/** Pontos do salão com card, indexados pela posição (0–3 esquerda, 4–7 direita). */
-function cardsDoSalao() {
-  const slots = Array(TOTAL).fill(null);
-  const disps = new Set(store.edificiosDo(salaoId).flatMap((e) => store.dispositivosDo(e.id)).map((d) => d.id));
-  for (const p of store.estado.pontos) {
-    if (p.monitorar && p.card_posicao !== null && p.card_posicao !== undefined && disps.has(p.dispositivo_id)) {
-      slots[p.card_posicao] ??= p;
-    }
-  }
-  return slots;
+/** Dispositivos do salão atual (ids). */
+const dispositivosDoSalao = () => new Set(store.edificiosDo(salaoId).flatMap((e) => store.dispositivosDo(e.id)).map((d) => d.id));
+
+/** Membros monitorados do grupo, na ordem do cadastro. */
+const membrosDoGrupo = (g) => store.estado.pontos
+  .filter((p) => p.grupo_id === g.id && p.monitorar).sort((a, b) => a.grupo_ordem - b.grupo_ordem);
+
+/**
+ * Cards do salão: pontos avulsos (1 célula) e grupos de gráficos com ao menos um membro monitorado (2 células),
+ * no formato de cards-layout.js ({ chave, posicao, tamanho }) mais o objeto de origem.
+ */
+function itensDoSalao() {
+  const disps = dispositivosDoSalao();
+  const avulsos = store.estado.pontos
+    .filter((p) => p.monitorar && !p.grupo_id && p.card_posicao !== null && p.card_posicao !== undefined && disps.has(p.dispositivo_id))
+    .map((p) => ({ chave: `p${p.id}`, posicao: p.card_posicao, tamanho: 1, ponto: p }));
+  const grupos = (store.estado.grupos || [])
+    .filter((g) => g.card_posicao !== null && g.card_posicao !== undefined && disps.has(g.dispositivo_id) && membrosDoGrupo(g).length)
+    .map((g) => ({ chave: `g${g.id}`, posicao: g.card_posicao, tamanho: 2, grupo: g }));
+  return [...avulsos, ...grupos];
 }
 
 function render(el) {
@@ -75,7 +91,7 @@ function render(el) {
         ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Sair</button>' : ''}
       </header>
       <div class="banner-critico" id="banner-critico" role="alert" hidden></div>
-      ${organizando ? '<div class="tm-dica">Arraste um card para outra posição (ou clique nele e depois na posição desejada). Se a posição estiver ocupada, os dois trocam de lugar.</div>' : ''}
+      ${organizando ? '<div class="tm-dica">Arraste um card para outra posição (ou clique nele e depois na posição desejada). Se a posição estiver ocupada, os dois trocam de lugar. Grupos de gráficos ocupam 2 posições seguidas na mesma coluna.</div>' : ''}
       <div class="tm-corpo">
         <div class="tm-coluna" id="tm-esq"></div>
         <div class="tm-mapa" id="tm-mapa">
@@ -102,8 +118,11 @@ function render(el) {
   ligarArrasto();
   clearInterval(relogio);
   relogio = setInterval(atualizarTopo, 1000);
+  clearInterval(timerMinis);
+  timerMinis = setInterval(carregarHistoricos, ATUALIZAR_MINI_MS);
   atualizarTopo();
   desenharCards();
+  carregarHistoricos();
   vista.desenhar();
   atualizarCameras();
 }
@@ -191,24 +210,34 @@ function fecharCameras() {
 
 // ------------------------------------------------------------------ cards
 function desenharCards() {
-  const slots = cardsDoSalao();
   const esq = raiz?.querySelector('#tm-esq');
   const dir = raiz?.querySelector('#tm-dir');
   if (!esq || !dir) return;
-  esq.innerHTML = slots.slice(0, POR_LADO).map((p, i) => card(p, i)).join('');
-  dir.innerHTML = slots.slice(POR_LADO).map((p, i) => card(p, i + POR_LADO)).join('');
+  const itens = itensDoSalao();
+  const html = (lado) => colunaDeCelulas(itens, lado).map((c) => {
+    if (c.tipo === 'vazio') return card(null, c.posicao);
+    const it = itens.find((i) => i.chave === c.chave);
+    return it.grupo ? cardGrupo(it.grupo, c.posicao) : card(it.ponto, c.posicao);
+  }).join('');
+  esq.innerHTML = html('esq');
+  dir.innerHTML = html('dir');
+  preencherMinis();
+}
+
+function rotuloDoSlot(slot) {
+  return `${slot < POR_LADO ? 'Esquerda' : 'Direita'} ${(slot % POR_LADO) + 1}`;
 }
 
 function card(p, slot) {
-  const rotuloSlot = `${slot < POR_LADO ? 'Esquerda' : 'Direita'} ${(slot % POR_LADO) + 1}`;
+  const rotuloSlot = rotuloDoSlot(slot);
   if (!p) {
     return `<div class="tm-card vazio" data-slot="${slot}">${organizando ? `<span>${rotuloSlot}<br><small>livre</small></span>` : ''}</div>`;
   }
   const d = store.dispositivo(p.dispositivo_id);
   const st = statusPonto(p, d);
-  const sel = escolhido === p.id;
+  const sel = escolhido === `p${p.id}`;
   const grafico = p.tipo_io === 'AI' && !organizando && store.pode('operador');
-  return `<div class="tm-card st-${st} comp-${comportamento(p.categoria)} ${sel ? 'sel' : ''}" data-slot="${slot}" data-ponto="${p.id}" ${grafico ? `data-grafico="${p.id}" style="cursor:pointer"` : ''}
+  return `<div class="tm-card st-${st} comp-${comportamento(p.categoria)} ${sel ? 'sel' : ''}" data-slot="${slot}" data-chave="p${p.id}" ${grafico ? `data-grafico="${p.id}" style="cursor:pointer"` : ''}
       ${organizando ? 'draggable="true"' : ''} title="${esc(`${p.nome || ''} — ${ROTULO_STATUS[st]}`)}">
     <div class="tm-card-topo"><span class="tm-card-ic">${icone(p.categoria)}</span>
       <span class="tm-card-nome">${esc(p.nome || `${p.tipo_io}${p.numero}`)}</span></div>
@@ -218,31 +247,74 @@ function card(p, slot) {
   </div>`;
 }
 
-async function moverCard(pontoId, slot) {
-  const p = store.estado.pontos.find((x) => x.id === pontoId);
-  if (!p || p.card_posicao === slot) return;
-  // aplica já na tela (troca otimista) e confirma no servidor
-  const ocupante = cardsDoSalao()[slot];
-  const anterior = p.card_posicao;
-  p.card_posicao = slot;
-  if (ocupante) ocupante.card_posicao = anterior;
-  desenharCards();
+/** Pior estado entre os membros: alarme > sem comunicação > aguardando > normal. */
+function estadoDoGrupo(membros) {
+  const estados = membros.map((p) => statusPonto(p, store.dispositivo(p.dispositivo_id)));
+  return ['al', 'of', 'nd'].find((e) => estados.includes(e)) || 'on';
+}
+
+/** Card duplo: cabeçalho e um bloco por ponto (nome, valor atual e mini-gráfico das últimas 6 h). */
+function cardGrupo(g, slot) {
+  const membros = membrosDoGrupo(g);
+  const st = estadoDoGrupo(membros);
+  const sel = escolhido === `g${g.id}`;
+  const clicavel = !organizando && store.pode('operador');
+  const blocos = membros.map((p) => {
+    const d = store.dispositivo(p.dispositivo_id);
+    const s = statusPonto(p, d);
+    return `<div class="tm-grupo-bloco st-${s}" ${clicavel ? `data-grafico="${p.id}" style="cursor:pointer" title="Clique para ver o histórico completo"` : ''}>
+      <div class="tm-grupo-linha"><span class="tm-grupo-nome">${esc(p.nome || `AI${p.numero}`)}</span>
+        <strong class="tm-grupo-valor">${esc(textoStatus(p, d))}</strong></div>
+      <div class="tm-mini" data-mini="${p.id}"></div></div>`;
+  }).join('');
+  return `<div class="tm-card grupo st-${st} ${sel ? 'sel' : ''}" data-slot="${slot}" data-chave="g${g.id}" ${organizando ? 'draggable="true"' : ''}
+      title="${esc(`${g.nome} — ${ROTULO_STATUS[st]}`)}">
+    <div class="tm-card-topo"><span class="tm-card-ic">${icone(g.tipo === 'temperatura' ? 'temperatura' : g.tipo === 'caixa_dagua' ? 'nivel' : 'generico')}</span>
+      <span class="tm-card-nome">${esc(g.nome)}</span>
+      <span class="tm-card-sub">${esc(organizando ? rotuloDoSlot(slot) : (ROTULO_TIPO_GRUPO[g.tipo] !== g.nome && ROTULO_TIPO_GRUPO[g.tipo]) || '')}</span></div>
+    <div class="tm-grupo-blocos">${blocos}</div>
+  </div>`;
+}
+
+/** Mini-gráfico de cada membro a partir do cache; sem dado ainda, mostra "Sem dados". */
+function preencherMinis() {
+  for (const el of raiz?.querySelectorAll('[data-mini]') || []) {
+    const h = historicos.get(Number(el.dataset.mini));
+    el.innerHTML = h && h.pontos.length ? montarSvg(h, PERIODO_MINI, esc, { compacto: true, largura: el.clientWidth, altura: el.clientHeight })
+      : `<span class="tm-mini-vazio">${h ? 'Sem dados no período' : ''}</span>`;
+  }
+}
+
+/** Busca o histórico (6 h) dos membros dos grupos visíveis; chamado ao montar e a cada minuto. */
+async function carregarHistoricos() {
+  const ids = itensDoSalao().filter((i) => i.grupo).flatMap((i) => membrosDoGrupo(i.grupo).map((p) => p.id));
+  await Promise.all(ids.map(async (id) => {
+    try {
+      historicos.set(id, await api(`/pontos/${id}/historico?periodo=${PERIODO_MINI}`));
+    } catch { /* mantém o gráfico anterior; sem nenhum, o bloco fica vazio */ }
+  }));
+  if (raiz?.isConnected) preencherMinis();
+}
+
+async function moverCard(chave, slot) {
+  const corpo = { posicao: slot };
+  corpo[chave[0] === 'g' ? 'grupo_id' : 'ponto_id'] = Number(chave.slice(1));
   try {
-    await api('/cards/posicao', { metodo: 'PUT', corpo: { ponto_id: pontoId, posicao: slot } });
-  } catch (err) {
-    p.card_posicao = anterior;
-    if (ocupante) ocupante.card_posicao = slot;
+    const r = await api('/cards/posicao', { metodo: 'PUT', corpo });
+    store.aplicarCards(r.alterados);
     desenharCards();
+  } catch (err) {
     toast(err.message, 'erro');
+    desenharCards();
   }
 }
 
 function ligarArrasto() {
   for (const col of raiz.querySelectorAll('.tm-coluna')) {
     col.addEventListener('dragstart', (e) => {
-      const c = e.target.closest('[data-ponto]');
+      const c = e.target.closest('[data-chave]');
       if (!organizando || !c) return;
-      e.dataTransfer.setData('text/plain', c.dataset.ponto);
+      e.dataTransfer.setData('text/plain', c.dataset.chave);
       e.dataTransfer.effectAllowed = 'move';
       c.classList.add('arrastando');
     });
@@ -258,9 +330,9 @@ function ligarArrasto() {
       const alvo = e.target.closest('[data-slot]');
       if (!organizando || !alvo) return;
       e.preventDefault();
-      const id = Number(e.dataTransfer.getData('text/plain'));
+      const chave = e.dataTransfer.getData('text/plain');
       escolhido = null;
-      if (id) moverCard(id, Number(alvo.dataset.slot));
+      if (chave) moverCard(chave, Number(alvo.dataset.slot));
       else desenharCards();
     });
   }
@@ -286,13 +358,13 @@ async function aoClicar(e) {
   // modo organizar: clique em um card e depois na posição de destino (útil em telas de toque)
   const slot = organizando && e.target.closest('.tm-coluna [data-slot]');
   if (slot) {
-    const pontoId = Number(slot.dataset.ponto) || null;
-    if (escolhido && escolhido !== pontoId) {
-      const id = escolhido;
+    const chave = slot.dataset.chave || null;
+    if (escolhido && escolhido !== chave) {
+      const origem = escolhido;
       escolhido = null;
-      return moverCard(id, Number(slot.dataset.slot));
+      return moverCard(origem, Number(slot.dataset.slot));
     }
-    escolhido = escolhido === pontoId ? null : pontoId;
+    escolhido = escolhido === chave ? null : chave;
     desenharCards();
   }
 }
@@ -311,6 +383,8 @@ export default {
   },
   sair() {
     clearInterval(relogio);
+    clearInterval(timerMinis);
+    historicos.clear();
     observador?.disconnect();
     vista.limpar();
     fecharCameras();

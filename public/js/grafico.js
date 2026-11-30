@@ -82,7 +82,14 @@ export function caminhoLinha(pontos, escalaX, escalaY) {
 // dimensões do SVG: normal (modal) e compacto (mini-gráfico do card de grupo na Tela do mapa)
 const DIM = {
   normal: { L: 760, A: 340, MARGEM: { e: 56, d: 16, t: 14, b: 28 }, fonte: 11 },
-  compacto: { L: 360, A: 110, MARGEM: { e: 34, d: 6, t: 8, b: 16 }, fonte: 10 },
+  compacto: { L: 360, A: 110, MARGEM: { e: 36, d: 6, t: 6, b: 14 }, fonte: 10 },
+};
+/** Compacto com as coordenadas iguais aos pixels reais do espaço (texto nítido, sem distorção). */
+const dimCompacto = (largura, altura) => {
+  const A = Math.max(40, Math.round(altura));
+  // espaço baixo (notebook): sem rótulos de hora para sobrar altura à linha
+  const MARGEM = A < 70 ? { ...DIM.compacto.MARGEM, b: 2 } : DIM.compacto.MARGEM;
+  return { ...DIM.compacto, MARGEM, L: Math.max(120, Math.round(largura)), A, semHora: A < 70 };
 };
 
 /** Abre o gráfico do ponto analógico `ponto` (de store.estado.pontos) num modal com seletor de período. */
@@ -127,31 +134,32 @@ export async function abrirGrafico(ponto) {
   carregar();
 }
 
-function geometria(h, periodo, dim = DIM.normal) {
-  if (h.geo) return h.geo; // fixa o intervalo da tela no 1º cálculo (o tooltip usa o mesmo)
+function geometria(h, periodo, dim = DIM.normal, guardar = true) {
+  if (guardar && h.geo) return h.geo; // fixa o intervalo da tela no 1º cálculo (o tooltip usa o mesmo)
   const { L, A, MARGEM } = dim;
   const fim = Date.now();
   const inicio = fim - SEGUNDOS[periodo] * 1000;
   const esc = calcularEscala(h.min, h.max, [h.alarme_alto, h.alarme_baixo]);
   const x = (t) => MARGEM.e + ((t - inicio) / (fim - inicio)) * (L - MARGEM.e - MARGEM.d);
   const y = (v) => MARGEM.t + (1 - (v - esc.min) / (esc.max - esc.min)) * (A - MARGEM.t - MARGEM.b);
-  h.geo = { fim, inicio, escala: esc, x, y };
-  return h.geo;
+  const geo = { fim, inicio, escala: esc, x, y };
+  if (guardar) h.geo = geo;
+  return geo;
 }
 
 /**
  * SVG do histórico (função pura, sem DOM). `h` é a resposta de /pontos/:id/historico. Modo normal: o do modal, com
  * guia e área de captura do mouse. Modo `compacto`: mini-gráfico do card de grupo (menos marcas e rótulos, sem mouse).
  */
-export function montarSvg(h, periodo, esc, { compacto = false } = {}) {
-  const dim = compacto ? DIM.compacto : DIM.normal;
+export function montarSvg(h, periodo, esc, { compacto = false, largura, altura } = {}) {
+  const dim = compacto ? (largura && altura ? dimCompacto(largura, altura) : DIM.compacto) : DIM.normal;
   const { L, A, MARGEM, fonte } = dim;
-  const { fim, inicio, escala, x, y } = geometria(h, periodo, dim);
+  const { fim, inicio, escala, x, y } = geometria(h, periodo, dim, !compacto); // compacto: recalcula (acompanha tamanho e hora)
   const casas = h.casas ?? 1;
-  const marcas = compacto ? escala.marcas.filter((_, i, l) => i === 0 || i === l.length - 1 || i === Math.floor(l.length / 2)) : escala.marcas;
+  const marcas = compacto ? escala.marcas.filter((_, i, l) => i === 0 || i === l.length - 1 || (!dim.semHora && i === Math.floor(l.length / 2))) : escala.marcas;
   const grade = marcas.map((m) => `<line x1="${MARGEM.e}" x2="${L - MARGEM.d}" y1="${y(m)}" y2="${y(m)}" stroke="var(--borda)" stroke-width="1"/>
     <text x="${MARGEM.e - (compacto ? 4 : 8)}" y="${y(m) + 4}" text-anchor="end" fill="var(--texto-2)" font-size="${fonte}">${esc(formatarValor(m, casas, ''))}</text>`).join('');
-  const rotulos = rotulosTempo(inicio, fim).filter((_, i) => !compacto || i % 2 === 0);
+  const rotulos = dim.semHora ? [] : rotulosTempo(inicio, fim).filter((_, i) => !compacto || i % 2 === 0);
   const tempos = rotulos.map((r, i, l) => `<text x="${x(r.t)}" y="${A - (compacto ? 3 : 8)}" fill="var(--texto-2)" font-size="${fonte}"
     text-anchor="${i === 0 ? 'start' : i === l.length - 1 ? 'end' : 'middle'}">${esc(r.texto)}</text>`).join('');
   const limite = (v, rotulo) => (v === null || v === undefined ? '' : `<line x1="${MARGEM.e}" x2="${L - MARGEM.d}" y1="${y(v)}" y2="${y(v)}"
@@ -159,7 +167,7 @@ export function montarSvg(h, periodo, esc, { compacto = false } = {}) {
     font-size="${fonte}">${rotulo} ${esc(formatarValor(v, casas, h.unidade || ''))}</text>`}`);
   const linha = `<path d="${caminhoLinha(h.pontos, x, y)}" fill="none" stroke="var(--info)" stroke-width="${compacto ? 1.5 : 2}" stroke-linejoin="round" stroke-linecap="round"/>`;
   if (compacto) {
-    return `<svg viewBox="0 0 ${L} ${A}" width="100%" height="100%" preserveAspectRatio="none" role="img" aria-label="Histórico do ponto" style="display:block">
+    return `<svg viewBox="0 0 ${L} ${A}" width="100%" height="100%" role="img" aria-label="Histórico do ponto" style="display:block">
     ${grade}${tempos}${limite(h.alarme_alto, 'alto')}${limite(h.alarme_baixo, 'baixo')}${linha}</svg>`;
   }
   return `<svg viewBox="0 0 ${L} ${A}" width="100%" role="img" aria-label="Histórico do ponto" style="display:block;max-height:${A}px">

@@ -36,6 +36,13 @@ export const store = {
     if (!s.find((x) => x.id === this.salaoId)) this.salaoId = s[0]?.id ?? null;
     return this.salaoId;
   },
+  /** Aplica posições de card vindas da API/WebSocket: [{ tipo: 'ponto' | 'grupo', id, card_posicao }] (tipo ausente = ponto). */
+  aplicarCards(lista) {
+    for (const m of lista) {
+      const alvo = (m.tipo === 'grupo' ? this.estado.grupos || [] : this.estado.pontos).find((x) => x.id === m.id);
+      if (alvo) alvo.card_posicao = m.card_posicao;
+    }
+  },
   definirSalao(id) { this.salaoId = id ? Number(id) : null; armazenar('salaoId', this.salaoId); },
 };
 
@@ -191,10 +198,7 @@ function tratarMensagem(tipo, dados) {
     if (item) Object.assign(item, { mapa_x: dados.mapa_x, mapa_y: dados.mapa_y });
     rotaAtual?.atualizar?.('posicao');
   } else if (tipo === 'cards') {
-    for (const m of dados) {
-      const p = store.estado.pontos.find((x) => x.id === m.id);
-      if (p) p.card_posicao = m.card_posicao;
-    }
+    store.aplicarCards(dados);
     rotaAtual?.atualizar?.('cards');
   } else if (tipo === 'eventos') {
     recarregarDepois('eventos');
