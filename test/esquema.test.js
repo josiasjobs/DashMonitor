@@ -35,3 +35,15 @@ test('LOGO.lerAnalogicas lê input registers e converte para int16', async () =>
   assert.deepStrictEqual(pedido, [LOGO.OFFSET_AI, 2]);
   assert.strictEqual(LOGO.MAX_AI, 8);
 });
+
+test('schema tem os grupos de gráficos e cards de 0 a 9', () => {
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8');
+  for (const trecho of [
+    'CREATE TABLE IF NOT EXISTS grupos_grafico',
+    "CHECK (tipo IN ('caixa_dagua', 'temperatura', 'generico'))",
+    'ADD COLUMN IF NOT EXISTS grupo_id',
+    'ADD COLUMN IF NOT EXISTS grupo_ordem',
+    'card_posicao SMALLINT CHECK (card_posicao BETWEEN 0 AND 9)',
+    'pontos_card_posicao_check',
+  ]) assert.ok(sql.includes(trecho), `faltou: ${trecho}`);
+});

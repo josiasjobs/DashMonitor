@@ -91,9 +91,32 @@ CREATE TABLE IF NOT EXISTS eventos (
 
 -- migração para bancos criados antes da coluna "expansoes"
 ALTER TABLE dispositivos ADD COLUMN IF NOT EXISTS expansoes INTEGER NOT NULL DEFAULT 0 CHECK (expansoes BETWEEN 0 AND 4);
--- posição do ponto nos cards laterais da "Tela do mapa": 0–3 = esquerda (de cima para baixo), 4–7 = direita.
--- No máximo um ponto por posição em cada salão (garantido pela API, pois o salão vem do edifício do CLP).
-ALTER TABLE pontos ADD COLUMN IF NOT EXISTS card_posicao SMALLINT CHECK (card_posicao BETWEEN 0 AND 7);
+-- posição do ponto nos cards laterais da "Tela do mapa": 0–4 = esquerda (de cima para baixo), 5–9 = direita.
+-- No máximo um card por célula em cada salão (garantido pela API, pois o salão vem do edifício do CLP).
+ALTER TABLE pontos ADD COLUMN IF NOT EXISTS card_posicao SMALLINT CHECK (card_posicao BETWEEN 0 AND 9);
+-- migração única de bancos antigos (cards 0–7, 4 por lado): a constraint antiga cita o limite 7; ao trocá-la, a coluna
+-- direita (4–7) passa a 5–8. Depois da troca a definição já não contém 7, então a migração não roda de novo.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'pontos_card_posicao_check'
+              AND pg_get_constraintdef(oid) LIKE '%7%') THEN
+    ALTER TABLE pontos DROP CONSTRAINT pontos_card_posicao_check;
+    UPDATE pontos SET card_posicao = card_posicao + 1 WHERE card_posicao >= 4;
+    ALTER TABLE pontos ADD CONSTRAINT pontos_card_posicao_check CHECK (card_posicao BETWEEN 0 AND 9);
+  END IF;
+END $$;
+-- grupos de gráficos: card duplo na Tela do mapa com até 3 pontos AI empilhados (ex.: células de uma caixa d'água)
+CREATE TABLE IF NOT EXISTS grupos_grafico (
+  id             SERIAL PRIMARY KEY,
+  dispositivo_id INTEGER NOT NULL REFERENCES dispositivos(id) ON DELETE CASCADE,
+  nome           TEXT NOT NULL,
+  tipo           TEXT NOT NULL DEFAULT 'generico' CHECK (tipo IN ('caixa_dagua', 'temperatura', 'generico')),
+  card_posicao   SMALLINT CHECK (card_posicao BETWEEN 0 AND 9),  -- ocupa esta célula e a seguinte (mesma coluna)
+  criado_em      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE pontos ADD COLUMN IF NOT EXISTS grupo_id INTEGER REFERENCES grupos_grafico(id) ON DELETE SET NULL;
+ALTER TABLE pontos ADD COLUMN IF NOT EXISTS grupo_ordem SMALLINT NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS idx_pontos_grupo ON pontos(grupo_id);
 -- ponto crítico: em alarme, mostra banner e moldura vermelha piscando no mapa (só faz sentido com condição de alarme)
 ALTER TABLE pontos ADD COLUMN IF NOT EXISTS critico BOOLEAN NOT NULL DEFAULT FALSE;
 -- comando por pulso (saídas Q): "Acionar" liga a saída e o servidor a desliga após pulso_ms. NULL = liga/desliga mantido
