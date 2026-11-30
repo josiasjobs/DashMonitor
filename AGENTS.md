@@ -46,6 +46,8 @@ src/auth.js            scrypt + cookie de sessão assinado (HMAC), perfis, admin
 src/routes/api.js      API REST inteira (/api/*)
 src/modbus/logo.js     mapa de endereços do LOGO! (offsets I/Q/AI, expansões DM8)
 src/analogico.js       regras puras dos pontos AI: escala ganho/offset, alarme com histerese, mensagens, validação
+src/cards.js           regras puras de posição dos cards da Tela do mapa (10 células; grupo de gráficos = 2 células na mesma coluna)
+src/grupos.js          validação pura dos grupos de gráficos (1–3 pontos AI do mesmo CLP)
 src/modbus/poller.js   ServicoModbus: um coletor por CLP, detecção de mudanças/alarmes, comandos
 src/cameras/           câmeras IP: ServicoCameras (ffmpeg sob demanda), util.js (URL, args, separador JPEG), validar.js
 src/pg-embutido.js     initdb/start/stop do PostgreSQL embutido
@@ -54,7 +56,8 @@ public/js/app.js       store global, sessão, WebSocket, roteamento por hash (#/
 public/js/*.js         uma tela por arquivo (painel, mapa, tela-mapa, tela-cameras, cameras, eventos, config) + util.js
 public/js/camera-video.js  vídeo de câmera por WebSocket num <img>; gatilhos.js: regra (pura) de abrir câmeras na Tela do mapa;
                        arranjo-cameras.js: regra (pura) do layout "Destaque (10)" da Tela de câmeras
-public/js/grafico.js   gráfico SVG (sem biblioteca) do histórico dos AI; status-ponto.js: status/texto do ponto (sem DOM)
+public/js/grafico.js   gráfico SVG (sem biblioteca) do histórico dos AI (`montarSvg`, modo normal e compacto); status-ponto.js: status/texto do ponto (sem DOM)
+public/js/cards-layout.js layout puro das colunas de cards da Tela do mapa
 public/js/package.json só marca os módulos como ESM para os testes do Node
 test/, tools/teste/    testes node:test; ffmpeg falso e cliente de WebSocket de câmera para testes
 tools/                 simulador, seed, empacotadores e scripts dos pacotes portáteis
@@ -75,7 +78,12 @@ Cada salão tem `cameras` (RTSP) e cada câmera tem `camera_gatilhos` (ponto que
 - **API**: validação com `exigir(cond, msg)` (gera HTTP 400 com `{ erro }`); erros não tratados viram
   500 "Erro interno". Proteja rotas com `admin` / `operador` (`auth.exigirPapel`). Perfis:
   `admin` > `operador` > `visualizador`. O visualizador só usa as telas dedicadas (`TELAS_DEDICADAS` em `app.js`: tela-mapa e
-  tela-cameras); na API, só `GET /me`, `GET /estado` e o vídeo em `/ws/camera/:id`.
+  tela-cameras); na API, só `GET /me`, `GET /estado`, o vídeo em `/ws/camera/:id` e o histórico (`/pontos/:id/historico`)
+  dos pontos que pertencem a um grupo de gráficos.
+- **Cards da Tela do mapa**: 10 posições (0–4 esquerda, 5–9 direita). Ponto avulso ocupa 1; **grupo de gráficos**
+  (`grupos_grafico`, `pontos.grupo_id`) ocupa 2 seguidas na mesma coluna. Toda regra de posição/troca fica em
+  `src/cards.js` (testada); a API (`acomodarCards`, `PUT /cards/posicao`) só a aplica. Ponto de grupo não é card avulso
+  (`card_posicao` nulo).
 - Depois de alterar cadastro que afete a coleta (salões, edifícios, dispositivos), chame
   `await modbus.recarregar()` e `notificar('config', {})` para os navegadores recarregarem o estado.
 - Mensagens WebSocket: `pontos`, `dispositivo`, `eventos`, `config`, `posicao`, `cards`. Vídeo das câmeras em
@@ -114,4 +122,6 @@ Cada salão tem `cameras` (RTSP) e cada câmera tem `camera_gatilhos` (ponto que
 - `LOGO_OFFSET_AI` (padrão 0 = AI1 no input register 0) foi validado só no simulador; confira no primeiro CLP real.
 - Para testar com o app rodando use porta e banco próprios (ex.: `PORT=3101`, `DATABASE_URL` de um Postgres
   descartável e `DB_EMBUTIDO=false`): o `.env` local liga o banco embutido e o usuário pode estar com o servidor
-  dele aberto na porta padrão.
+  dele aberto na porta padrão. Vale também para `npm run seed` e qualquer script que chame `db.migrar()`: com
+  `DB_EMBUTIDO=true` eles reutilizam o banco embutido **em uso** (e gravam nele). Nunca encerre processos por padrão
+  (`pkill -f "node src/server.js"`): mate só o PID da sua porta de teste.

@@ -39,6 +39,12 @@ ligados em rede via **Modbus TCP**. O status de cada entrada/saída é gravado n
   - **Gráfico de histórico** dos analógicos (operador/admin): clique no ponto AI no Painel, no card da Tela do mapa ou
     em *Gráfico* no balão do Mapa. Períodos de 1 h a 30 dias, linhas dos limites e valor ao passar o mouse. Uma amostra
     é gravada a cada `AMOSTRA_INTERVALO_S` (padrão 60 s) e mantida por `AMOSTRA_RETENCAO_DIAS` (padrão 90 dias).
+  - **Grupos de gráficos** (botão *Grupos* na linha do CLP): um grupo reúne de 1 a 3 entradas analógicas monitoradas do
+    mesmo CLP (ex.: as 3 células de uma caixa d'água) e vira um **card duplo** na Tela do mapa — ocupa 2 posições seguidas
+    de uma coluna — com, empilhados, o valor atual e o gráfico das últimas 6 h de cada ponto, com as linhas dos limites
+    de alarme. Tipos: Caixa d'água, Temperatura e Genérico (por ora só mudam ícone e rótulo). O card segue o pior estado
+    dos pontos (alarme pisca) e é reorganizado como os demais (*Organizar cards*). Um ponto de grupo não é card avulso.
+    O visualizador (TV) vê os gráficos, mas não abre o histórico completo.
   - **Comandos de rede (entradas NI)**: botões que escrevem um bit no CLP para acionar uma entrada de
     rede **NI** do programa (ex.: abrir o portão). Informe nome, NI (referência) e o **endereço VM** ligado
     ao bloco NI no LOGO!Soft Comfort (ex.: `V0.0`; também aceita flags `M1`–`M64`). Com **pulso** o botão é
@@ -310,6 +316,7 @@ Depois, na tela **Mapa**, carregue uma imagem do terreno e posicione os itens.
 | `dispositivos` | CLPs: IP, porta, unit id, intervalo, expansões, online/último contato/erro, posição no mapa |
 | `pontos` | I/O de cada CLP (`I`, `Q` e `AI`): monitorar, categoria, inversão, regra de alarme, **valor atual**, em_alarme, posição no mapa; nos AI também ganho, offset, unidade, casas, limites, histerese e `valor_num` |
 | `amostras` | histórico dos pontos analógicos (ponto, instante, valor), usado pelo gráfico |
+| `grupos_grafico` | grupos de gráficos de um CLP (nome, tipo, posição do card duplo); os pontos apontam para o grupo por `pontos.grupo_id`/`grupo_ordem` |
 | `comandos` | comandos de rede de cada CLP (nome, NI, endereço VM/M, pulso) |
 | `cameras` | câmeras IP de cada salão (URL RTSP, usuário, senha, ativa, ordem) |
 | `camera_gatilhos` | ponto que abre a câmera na Tela do mapa, com canto, tamanho e tempo para manter aberta |
@@ -334,6 +341,7 @@ src/auth.js              login, sessões e perfis
 src/backup.js            exportação/restauração do cadastro (backup das configurações)
 src/horario.js           regra da programação de horário dos sensores (dentro/fora das faixas)
 src/analogico.js         regras dos pontos analógicos: escala, alarme com histerese, mensagens, validação
+src/cards.js             regras puras de posição dos cards da Tela do mapa (10 células, grupos de 2); grupos.js: validação dos grupos de gráficos
 src/modbus/logo.js       mapa de endereços do LOGO! e leitura de I/O
 src/modbus/poller.js     coleta cíclica, detecção de mudanças/alarmes, comandos
 src/cameras/             câmeras IP: serviço do ffmpeg sob demanda, utilitários e validação
@@ -341,7 +349,8 @@ public/js/cameras.js     tela Câmeras; camera-video.js (vídeo por WebSocket) e
 test/                    testes automatizados (npm test); apoio em tools/teste/
 public/                  interface (HTML/CSS/JS sem etapa de build)
 public/js/icones.js       biblioteca de ícones SVG das categorias (offline)
-public/js/grafico.js      gráfico SVG do histórico dos analógicos; status-ponto.js: status/texto de um ponto
+public/js/grafico.js      gráfico SVG do histórico dos analógicos (modal e mini-gráfico dos grupos); status-ponto.js: status/texto de um ponto
+public/js/cards-layout.js layout puro das colunas de cards da Tela do mapa
 tools/simulador-logo.js  simulador de LOGO! (Modbus TCP)
 src/pg-embutido.js       PostgreSQL embutido do pacote portátil
 tools/empacotar-portatil.js  gera os pacotes portáteis (Windows / Raspberry Pi)
@@ -356,6 +365,8 @@ tools/seed-demo.js       dados de demonstração
 |---|---|---|
 | POST | `/api/login` · `/api/logout` | sessão |
 | GET | `/api/estado` | salões, edifícios, dispositivos e pontos com status atual |
+| POST/PUT/DELETE | `/api/grupos-grafico` | grupos de gráficos — `{ dispositivo_id, nome, tipo, ponto_ids }` (admin) |
+| PUT | `/api/cards/posicao` | move um card da Tela do mapa — `{ ponto_id \| grupo_id, posicao }`, posições 0–4 (esquerda) e 5–9 (direita); grupo ocupa a posição e a seguinte (admin) |
 | POST/PUT/DELETE | `/api/saloes`, `/api/edificios`, `/api/dispositivos` | cadastro (admin); em `/api/dispositivos`, `pontos[].gatilhos` = câmeras que o ponto abre na Tela do mapa |
 | PUT | `/api/saloes/:id/ativo` | ativa/desativa o monitoramento do salão — corpo `{ "ativo": true\|false }` (admin) |
 | POST | `/api/saloes/:id/imagem` | upload da imagem do mapa (admin) |
@@ -367,7 +378,7 @@ tools/seed-demo.js       dados de demonstração
 | PUT | `/api/mapa/posicao` | posição de CLP/ponto no mapa (admin) |
 | POST | `/api/comandos/:id/acionar` | aciona um comando de rede (NI/VM/M): pulso, ou `{ "valor": true\|false }` (operador) |
 | POST | `/api/pontos/:id/comando` | liga/desliga saída Q, ou aciona o pulso se configurado (operador) |
-| GET | `/api/pontos/:id/historico?periodo=1h\|6h\|24h\|7d\|30d` | histórico de um ponto AI, em médias por faixa de tempo (até ~600 pontos) (operador) |
+| GET | `/api/pontos/:id/historico?periodo=1h\|6h\|24h\|7d\|30d` | histórico de um ponto AI, em médias por faixa de tempo (até ~600 pontos) (operador; o visualizador só para pontos de um grupo) |
 | GET | `/api/eventos` | histórico com filtros |
 | POST | `/api/eventos/:id/reconhecer` · `/api/eventos/reconhecer-todos` | reconhecimento (operador) |
 

@@ -53,7 +53,12 @@ async function main() {
       // entradas analógicas de exemplo (ganho/offset como no bloco do LOGO!Soft Comfort)
       const analogicas = {
         Guarita: [[1, 'Temperatura do boiler', 'temperatura', 0.12, -20, '°C', 45, null, 2, 24, 76]],
-        "Caixa d'água": [[2, 'Nível da caixa d\'água', 'nivel', 0.1, 0, 'm', null, 20, 2, 80, 20]],
+        // 3 células da caixa d'água (AI1, AI3, AI4), como no programa real; juntas formam o grupo de gráficos abaixo
+        "Caixa d'água": [
+          [1, 'Célula C1', 'nivel', 0.2, -63, 'm³', 112, 47, 2, 80, 20],
+          [3, 'Célula C2', 'nivel', 0.53, -311, 'm³', 47, 23, 2, 82, 22],
+          [4, 'Célula C3', 'nivel', 0.2, -56, 'm³', 71, 31, 2, 84, 24],
+        ],
       }[nome] || [];
       for (const [n, nomeAI, cat, ganho, offset, unidade, alto, baixo, histerese, ax, ay] of analogicas) {
         await cx.query(
@@ -61,6 +66,13 @@ async function main() {
                                alarme_alto, alarme_baixo, histerese, mapa_x, mapa_y)
            VALUES ($1,'AI',$2,$3,$4,TRUE,$5,$6,$7,1,$8,$9,$10,$11,$12)`,
           [d.id, n, nomeAI, cat, ganho, offset, unidade, alto, baixo, histerese, ax, ay]);
+      }
+      if (nome === "Caixa d'água") {
+        // grupo de gráficos: card duplo na Tela do mapa com as 3 células empilhadas
+        const { rows: [g] } = await cx.query(
+          "INSERT INTO grupos_grafico (dispositivo_id, nome, tipo, card_posicao) VALUES ($1, $2, 'caixa_dagua', 0) RETURNING id",
+          [d.id, "Caixa d'água"]);
+        await cx.query("UPDATE pontos SET grupo_id = $1, grupo_ordem = CASE numero WHEN 1 THEN 0 WHEN 3 THEN 1 ELSE 2 END WHERE dispositivo_id = $2 AND tipo_io = 'AI'", [g.id, d.id]);
       }
     }
   });
