@@ -79,9 +79,11 @@ export function caminhoLinha(pontos, escalaX, escalaY) {
 }
 
 // ------------------------------------------------------------------ modal (só no navegador)
-const L = 760;
-const A = 340;
-const MARGEM = { e: 56, d: 16, t: 14, b: 28 };
+// dimensões do SVG: normal (modal) e compacto (mini-gráfico do card de grupo na Tela do mapa)
+const DIM = {
+  normal: { L: 760, A: 340, MARGEM: { e: 56, d: 16, t: 14, b: 28 }, fonte: 11 },
+  compacto: { L: 360, A: 110, MARGEM: { e: 34, d: 6, t: 8, b: 16 }, fonte: 10 },
+};
 
 /** Abre o gráfico do ponto analógico `ponto` (de store.estado.pontos) num modal com seletor de período. */
 export async function abrirGrafico(ponto) {
@@ -112,7 +114,7 @@ export async function abrirGrafico(ponto) {
     try {
       const h = await api(`/pontos/${ponto.id}/historico?periodo=${periodo}`);
       if (meu !== pedido || !caixa.isConnected) return;
-      area.innerHTML = h.pontos.length ? svg(h, periodo, esc) : '<p class="mudo">Sem dados no período.</p>';
+      area.innerHTML = h.pontos.length ? montarSvg(h, periodo, esc) : '<p class="mudo">Sem dados no período.</p>';
       if (h.pontos.length) ligarTooltip(area, h);
     } catch {
       if (meu === pedido) area.innerHTML = '<p class="erro">Falha ao carregar o histórico.</p>';
@@ -125,8 +127,9 @@ export async function abrirGrafico(ponto) {
   carregar();
 }
 
-function geometria(h, periodo) {
+function geometria(h, periodo, dim = DIM.normal) {
   if (h.geo) return h.geo; // fixa o intervalo da tela no 1º cálculo (o tooltip usa o mesmo)
+  const { L, A, MARGEM } = dim;
   const fim = Date.now();
   const inicio = fim - SEGUNDOS[periodo] * 1000;
   const esc = calcularEscala(h.min, h.max, [h.alarme_alto, h.alarme_baixo]);
@@ -136,19 +139,32 @@ function geometria(h, periodo) {
   return h.geo;
 }
 
-function svg(h, periodo, esc) {
-  const { fim, inicio, escala, x, y } = geometria(h, periodo);
+/**
+ * SVG do histórico (função pura, sem DOM). `h` é a resposta de /pontos/:id/historico. Modo normal: o do modal, com
+ * guia e área de captura do mouse. Modo `compacto`: mini-gráfico do card de grupo (menos marcas e rótulos, sem mouse).
+ */
+export function montarSvg(h, periodo, esc, { compacto = false } = {}) {
+  const dim = compacto ? DIM.compacto : DIM.normal;
+  const { L, A, MARGEM, fonte } = dim;
+  const { fim, inicio, escala, x, y } = geometria(h, periodo, dim);
   const casas = h.casas ?? 1;
-  const grade = escala.marcas.map((m) => `<line x1="${MARGEM.e}" x2="${L - MARGEM.d}" y1="${y(m)}" y2="${y(m)}" stroke="var(--borda)" stroke-width="1"/>
-    <text x="${MARGEM.e - 8}" y="${y(m) + 4}" text-anchor="end" fill="var(--texto-2)" font-size="11">${esc(formatarValor(m, casas, ''))}</text>`).join('');
-  const tempos = rotulosTempo(inicio, fim).map((r, i, l) => `<text x="${x(r.t)}" y="${A - 8}" fill="var(--texto-2)" font-size="11"
+  const marcas = compacto ? escala.marcas.filter((_, i, l) => i === 0 || i === l.length - 1 || i === Math.floor(l.length / 2)) : escala.marcas;
+  const grade = marcas.map((m) => `<line x1="${MARGEM.e}" x2="${L - MARGEM.d}" y1="${y(m)}" y2="${y(m)}" stroke="var(--borda)" stroke-width="1"/>
+    <text x="${MARGEM.e - (compacto ? 4 : 8)}" y="${y(m) + 4}" text-anchor="end" fill="var(--texto-2)" font-size="${fonte}">${esc(formatarValor(m, casas, ''))}</text>`).join('');
+  const rotulos = rotulosTempo(inicio, fim).filter((_, i) => !compacto || i % 2 === 0);
+  const tempos = rotulos.map((r, i, l) => `<text x="${x(r.t)}" y="${A - (compacto ? 3 : 8)}" fill="var(--texto-2)" font-size="${fonte}"
     text-anchor="${i === 0 ? 'start' : i === l.length - 1 ? 'end' : 'middle'}">${esc(r.texto)}</text>`).join('');
   const limite = (v, rotulo) => (v === null || v === undefined ? '' : `<line x1="${MARGEM.e}" x2="${L - MARGEM.d}" y1="${y(v)}" y2="${y(v)}"
-    stroke="var(--alarme)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${L - MARGEM.d - 4}" y="${y(v) - 5}" text-anchor="end" fill="var(--alarme)"
-    font-size="11">${rotulo} ${esc(formatarValor(v, casas, h.unidade || ''))}</text>`);
+    stroke="var(--alarme)" stroke-width="${compacto ? 1 : 1.5}" stroke-dasharray="6 4"/>${compacto ? '' : `<text x="${L - MARGEM.d - 4}" y="${y(v) - 5}" text-anchor="end" fill="var(--alarme)"
+    font-size="${fonte}">${rotulo} ${esc(formatarValor(v, casas, h.unidade || ''))}</text>`}`);
+  const linha = `<path d="${caminhoLinha(h.pontos, x, y)}" fill="none" stroke="var(--info)" stroke-width="${compacto ? 1.5 : 2}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  if (compacto) {
+    return `<svg viewBox="0 0 ${L} ${A}" width="100%" height="100%" preserveAspectRatio="none" role="img" aria-label="Histórico do ponto" style="display:block">
+    ${grade}${tempos}${limite(h.alarme_alto, 'alto')}${limite(h.alarme_baixo, 'baixo')}${linha}</svg>`;
+  }
   return `<svg viewBox="0 0 ${L} ${A}" width="100%" role="img" aria-label="Histórico do ponto" style="display:block;max-height:${A}px">
     ${grade}${tempos}${limite(h.alarme_alto, 'alto')}${limite(h.alarme_baixo, 'baixo')}
-    <path d="${caminhoLinha(h.pontos, x, y)}" fill="none" stroke="var(--info)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    ${linha}
     <line data-guia x1="0" x2="0" y1="${MARGEM.t}" y2="${A - MARGEM.b}" stroke="var(--texto-3)" stroke-width="1" visibility="hidden"/>
     <circle data-marca r="4" fill="var(--info)" stroke="var(--painel)" stroke-width="2" visibility="hidden"/>
     <rect data-captura x="${MARGEM.e}" y="${MARGEM.t}" width="${L - MARGEM.e - MARGEM.d}" height="${A - MARGEM.t - MARGEM.b}" fill="transparent"/>
@@ -164,6 +180,7 @@ function ligarTooltip(area, h) {
   const dica = area.querySelector('[data-dica]');
   const periodo = h.periodo;
   const { x, y } = geometria(h, periodo);
+  const L = DIM.normal.L;
   captura.addEventListener('mousemove', (e) => {
     const r = svgEl.getBoundingClientRect();
     const px = ((e.clientX - r.left) / r.width) * L;

@@ -49,3 +49,29 @@ test('caminhoLinha: segmento contínuo, lacuna quebra a linha, vazio dá texto v
   const unico = g.caminhoLinha([[5, 5]], id, id);
   assert.ok(unico.includes('M') && unico.includes('L')); // ponto isolado vira traço de comprimento zero (aparece com linecap redondo)
 });
+
+const historico = (extra = {}) => ({
+  pontos: [[Date.now() - 3600000, 10], [Date.now() - 1800000, 20]], min: 10, max: 20, casas: 1, unidade: 'm³',
+  alarme_alto: 18, alarme_baixo: 12, ...extra,
+});
+
+test('montarSvg compacto: viewBox pequeno, linha, limites tracejados e sem captura de mouse', () => {
+  const svg = g.montarSvg(historico(), '6h', (s) => s, { compacto: true });
+  assert.ok(svg.includes('viewBox="0 0 360 110"'));
+  assert.ok(svg.includes('<path'));
+  assert.strictEqual((svg.match(/stroke-dasharray/g) || []).length, 2);
+  assert.ok(!svg.includes('data-captura'));
+  assert.ok(!svg.includes('data-dica'));
+});
+
+test('montarSvg normal mantém o gráfico do modal (viewBox 760x340, captura de mouse, dica)', () => {
+  const svg = g.montarSvg(historico(), '24h', (s) => s);
+  assert.ok(svg.includes('viewBox="0 0 760 340"'));
+  assert.ok(svg.includes('data-captura'));
+  assert.ok(svg.includes('data-dica'));
+});
+
+test('montarSvg sem limites de alarme não desenha linhas tracejadas', () => {
+  const svg = g.montarSvg(historico({ alarme_alto: null, alarme_baixo: null }), '6h', (s) => s, { compacto: true });
+  assert.ok(!svg.includes('stroke-dasharray'));
+});
