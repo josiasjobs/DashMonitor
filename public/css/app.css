@@ -365,8 +365,8 @@ body.modo-tela main { padding: 0; }
 }
 
 /* ---------- rodapé de detalhes da Tela do mapa (CLP/ponto selecionado) ---------- */
-.tm-rodape { flex: none; height: clamp(130px, 16vh, 170px); display: flex; align-items: stretch; gap: 0; background: var(--painel); border-top: 1px solid var(--borda); }
-.tm-rodape > * { min-width: 0; padding: 12px 20px; }
+.tm-rodape { flex: none; height: clamp(104px, 13vh, 132px); display: flex; align-items: stretch; gap: 0; background: var(--painel); border-top: 1px solid var(--borda); }
+.tm-rodape > * { min-width: 0; padding: 10px 20px; }
 .tm-rodape > * + * { border-left: 1px solid var(--borda); }
 .rd-vazio { flex: 1; display: grid; place-items: center; color: var(--texto-3); font-size: 14px; }
 .rd-id { --cor: var(--ligado); flex: 0 0 clamp(200px, 22vw, 340px); display: flex; flex-direction: column; justify-content: center; gap: 3px; border-left: 4px solid var(--cor); }
@@ -374,7 +374,7 @@ body.modo-tela main { padding: 0; }
 .rd-id.st-off { --cor: var(--desligado); }
 .rd-id.st-al { --cor: var(--alarme); }
 .rd-id.st-of, .rd-id.st-nd { --cor: var(--offline); }
-.rd-id h3 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.rd-id h3 { margin: 0; font-size: 19px; overflow-wrap: anywhere; }
 .rd-tipo { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--texto-3); }
 .rd-estado { margin-top: 4px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .rd-pontos { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-content: start; gap: 2px 24px; }
@@ -389,7 +389,7 @@ body.modo-tela main { padding: 0; }
 .rd-valor.st-off { --cor: var(--texto-2); }
 .rd-valor.st-al { --cor: var(--alarme); }
 .rd-valor.st-of, .rd-valor.st-nd { --cor: var(--offline); }
-.rd-valor strong { font-size: clamp(26px, 3.2vw, 48px); line-height: 1.1; color: var(--cor); overflow-wrap: anywhere; }
+.rd-valor strong { font-size: clamp(24px, 2.6vw, 38px); line-height: 1.1; color: var(--cor); overflow-wrap: anywhere; }
 .rd-valor-rotulo { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--texto-3); }
 .rd-lateral { flex: none; display: flex; flex-direction: column; justify-content: center; align-items: flex-end; gap: 10px; max-width: 360px; }
 .rd-lateral .acoes { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }

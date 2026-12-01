@@ -351,6 +351,9 @@ function ligarArrasto() {
 async function aoClicar(e) {
   const gr = e.target.closest('[data-grafico]');
   if (gr && !organizando) return abrirGrafico(store.estado.pontos.find((x) => x.id === Number(gr.dataset.grafico)));
+  // clique fora do rodapé e do mapa (que trata a própria seleção) fecha os detalhes
+  // (composedPath: o mapa redesenha os marcadores no próprio clique, então e.target já pode estar fora do DOM)
+  if (!e.composedPath().some((n) => n.id === 'tm-rodape' || n.id === 'palco')) vista.fechar();
   const acao = e.target.closest('[data-acao]')?.dataset.acao;
   if (acao === 'sair') return document.getElementById('btn-sair').click(); // reaproveita o encerramento de sessão do app
   if (acao === 'fechar-camera') {
