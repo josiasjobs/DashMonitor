@@ -205,6 +205,11 @@ tr.pendente td { background: rgba(239, 68, 68, .08); }
 .marcador .etiqueta { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 4px;
   background: rgba(13, 17, 23, .85); padding: 1px 6px; border-radius: 4px; font-size: 11px; white-space: nowrap; pointer-events: none; }
 .mapa-palco.sem-etiquetas .etiqueta { display: none; }
+/* Tela do mapa: com a legenda oculta, o nome do item aparece ao passar o mouse; CLPs menores */
+.tm .mapa-palco.sem-etiquetas .marcador:hover { z-index: 6; }
+.tm .mapa-palco.sem-etiquetas .marcador:hover .etiqueta { display: block; }
+.tm .marcador.clp .bola { width: 28px; height: 28px; border-radius: 7px; }
+.tm .marcador.clp .bola svg { width: 15px; height: 15px; }
 .marcador.on .bola { background: var(--ligado); }
 .marcador.on .bola::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; border: 2px solid var(--ligado); animation: onda 2s infinite; }
 .marcador.al .bola { background: var(--alarme); animation: piscar-bola 0.9s infinite; }
@@ -365,8 +370,8 @@ body.modo-tela main { padding: 0; }
 }
 
 /* ---------- rodapé de detalhes da Tela do mapa (CLP/ponto selecionado) ---------- */
-.tm-rodape { flex: none; height: clamp(104px, 13vh, 132px); display: flex; align-items: stretch; gap: 0; background: var(--painel); border-top: 1px solid var(--borda); }
-.tm-rodape > * { min-width: 0; padding: 10px 20px; }
+.tm-rodape { flex: none; height: clamp(84px, 10.5vh, 108px); display: flex; align-items: stretch; gap: 0; background: var(--painel); border-top: 1px solid var(--borda); }
+.tm-rodape > * { min-width: 0; padding: 8px 20px; }
 .tm-rodape > * + * { border-left: 1px solid var(--borda); }
 .rd-vazio { flex: 1; display: grid; place-items: center; color: var(--texto-3); font-size: 14px; }
 .rd-id { --cor: var(--ligado); flex: 0 0 clamp(200px, 22vw, 340px); display: flex; flex-direction: column; justify-content: center; gap: 3px; border-left: 4px solid var(--cor); }
@@ -374,11 +379,11 @@ body.modo-tela main { padding: 0; }
 .rd-id.st-off { --cor: var(--desligado); }
 .rd-id.st-al { --cor: var(--alarme); }
 .rd-id.st-of, .rd-id.st-nd { --cor: var(--offline); }
-.rd-id h3 { margin: 0; font-size: 19px; overflow-wrap: anywhere; }
+.rd-id h3 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
 .rd-tipo { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--texto-3); }
 .rd-estado { margin-top: 4px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .rd-pontos { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-content: start; gap: 2px 24px; }
-.rd-ponto { display: grid; grid-template-columns: 14px 1fr auto auto; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; font-size: 13px; }
+.rd-ponto { display: grid; grid-template-columns: 14px 1fr auto auto; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 6px; font-size: 13px; }
 .rd-ponto:hover { background: rgba(255,255,255,.03); }
 .rd-ponto.alarme { background: rgba(239, 68, 68, .12); }
 .rd-ponto.alarme .rd-ponto-st { color: #fca5a5; font-weight: 600; }
@@ -389,7 +394,7 @@ body.modo-tela main { padding: 0; }
 .rd-valor.st-off { --cor: var(--texto-2); }
 .rd-valor.st-al { --cor: var(--alarme); }
 .rd-valor.st-of, .rd-valor.st-nd { --cor: var(--offline); }
-.rd-valor strong { font-size: clamp(24px, 2.6vw, 38px); line-height: 1.1; color: var(--cor); overflow-wrap: anywhere; }
+.rd-valor strong { font-size: clamp(22px, 2.2vw, 32px); line-height: 1.1; color: var(--cor); overflow-wrap: anywhere; }
 .rd-valor-rotulo { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--texto-3); }
 .rd-lateral { flex: none; display: flex; flex-direction: column; justify-content: center; align-items: flex-end; gap: 10px; max-width: 360px; }
 .rd-lateral .acoes { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }

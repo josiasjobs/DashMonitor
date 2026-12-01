@@ -5,7 +5,7 @@
 // Admin pode reorganizar os cards: arrastar (ou clicar em um e depois na posição) troca de lugar.
 import { abrirGrafico } from './grafico.js';
 import { store } from './app.js';
-import { api, esc, toast, icone, statusPonto, textoStatus, relativo, comportamento } from './util.js';
+import { api, esc, toast, icone, statusPonto, textoStatus, relativo, comportamento, armazenado, armazenar } from './util.js';
 import { colunaDeCelulas, POR_LADO } from './cards-layout.js';
 import { montarSvg } from './grafico.js';
 import { criarVista } from './mapa-vista.js';
@@ -21,6 +21,7 @@ const ROTULO_STATUS = { on: 'ligado', off: 'desligado', al: 'alarme', of: 'sem c
 let raiz;
 let salaoId = null;
 let organizando = false;
+let legenda = armazenado('telaMapaLegenda', true); // etiquetas com o nome dos itens sobre o mapa
 let escolhido = null;   // ponto selecionado para troca por clique (modo organizar)
 let relogio = null;
 let observador = null;
@@ -87,6 +88,7 @@ function render(el) {
         <span class="conexao ${document.getElementById('conexao').classList.contains('on') ? 'on' : ''}" id="tm-conexao">● tempo real</span>
         <span class="tm-relogio mono" id="tm-relogio"></span>
         ${store.pode('admin') ? `<button class="btn ${organizando ? 'primario' : ''}" data-acao="organizar">${organizando ? 'Concluir' : 'Organizar cards'}</button>` : ''}
+        <button class="btn ${legenda ? 'ativo' : ''}" data-acao="legenda" title="Mostrar ou ocultar os nomes sobre o mapa (com a legenda oculta, o nome aparece ao passar o mouse)">Legenda</button>
         <a class="btn" href="#/tela-cameras/${salaoId}" title="Ver as câmeras deste salão em grade">📷 Câmeras</a>
         <button class="btn" data-acao="tela-cheia" title="Tela cheia (F11)">⛶ Tela cheia</button>
         ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Sair</button>' : ''}
@@ -97,7 +99,7 @@ function render(el) {
         <div class="tm-coluna" id="tm-esq"></div>
         <div class="tm-mapa" id="tm-mapa">
           ${salao.imagem_mapa
-            ? `<div class="mapa-palco" id="palco"><img src="${esc(salao.imagem_mapa)}" alt="Mapa do salão ${esc(salao.nome)}">
+            ? `<div class="mapa-palco ${legenda ? '' : 'sem-etiquetas'}" id="palco"><img src="${esc(salao.imagem_mapa)}" alt="Mapa do salão ${esc(salao.nome)}">
                  <div class="tm-cameras">${CANTOS.map((c) => `<div class="tm-canto ${c}"></div>`).join('')}</div>
                  <div id="marcadores"></div></div>`
             : '<div class="mapa-vazio"><div style="font-size:40px">🗺️</div><div><strong>Nenhuma imagem para este salão</strong><br>Carregue a imagem na tela Mapa.</div></div>'}
@@ -360,6 +362,13 @@ async function aoClicar(e) {
     e.stopPropagation();
     const j = janelas.get(Number(e.target.closest('[data-camera]').dataset.camera));
     if (j) { dispensar(estadoGatilhos, j.gatilhos); atualizarCameras(); }
+    return;
+  }
+  if (acao === 'legenda') {
+    legenda = !legenda;
+    armazenar('telaMapaLegenda', legenda);
+    raiz.querySelector('#palco')?.classList.toggle('sem-etiquetas', !legenda);
+    e.target.closest('[data-acao]').classList.toggle('ativo', legenda);
     return;
   }
   if (acao === 'organizar') { organizando = !organizando; escolhido = null; return render(raiz); }
