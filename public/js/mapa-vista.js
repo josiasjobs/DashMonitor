@@ -115,7 +115,7 @@ export function criarVista({ obterPalco, salaoId, editando = () => false, obterB
     }
     const st = statusPonto(p, d);
     rodape.innerHTML = `<div class="rd-id st-${st}">
-        <div class="rd-tipo">${esc(NOMES_CATEGORIA[p.categoria] || 'Ponto')}</div><h3>${esc(p.nome || `${p.tipo_io}${p.numero}`)}</h3>
+        <h3>${esc(p.nome || `${p.tipo_io}${p.numero}`)}</h3>
         <div class="mudo pequeno">${esc(d.nome)} · <span class="mono">${p.tipo_io}${p.numero}</span></div>
         <div class="mudo pequeno">${esc(store.edificio(d.edificio_id)?.nome || '')}</div>
       </div>
