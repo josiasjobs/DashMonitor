@@ -5,7 +5,7 @@
 // Admin pode reorganizar os cards: arrastar (ou clicar em um e depois na posição) troca de lugar.
 import { abrirGrafico } from './grafico.js';
 import { store } from './app.js';
-import { api, esc, toast, icone, statusPonto, textoStatus, relativo, comportamento } from './util.js';
+import { api, esc, toast, icone, statusPonto, textoStatus, relativo, comportamento, armazenado, armazenar } from './util.js';
 import { colunaDeCelulas, POR_LADO } from './cards-layout.js';
 import { montarSvg } from './grafico.js';
 import { criarVista } from './mapa-vista.js';
@@ -21,6 +21,7 @@ const ROTULO_STATUS = { on: 'ligado', off: 'desligado', al: 'alarme', of: 'sem c
 let raiz;
 let salaoId = null;
 let organizando = false;
+let legenda = armazenado('telaMapaLegenda', true); // etiquetas com o nome dos itens sobre o mapa
 let escolhido = null;   // ponto selecionado para troca por clique (modo organizar)
 let relogio = null;
 let observador = null;
@@ -37,6 +38,7 @@ const vista = criarVista({
   salaoId: () => salaoId,
   obterBanner: () => raiz?.querySelector('#banner-critico'),
   obterMoldura: () => raiz?.querySelector('#tm-mapa'),
+  obterRodape: () => raiz?.querySelector('#tm-rodape'),
 });
 
 /** Salão da URL (#/tela-mapa/ID); se inválido, o salão selecionado no app. */
@@ -86,6 +88,7 @@ function render(el) {
         <span class="conexao ${document.getElementById('conexao').classList.contains('on') ? 'on' : ''}" id="tm-conexao">● tempo real</span>
         <span class="tm-relogio mono" id="tm-relogio"></span>
         ${store.pode('admin') ? `<button class="btn ${organizando ? 'primario' : ''}" data-acao="organizar">${organizando ? 'Concluir' : 'Organizar cards'}</button>` : ''}
+        <button class="btn ${legenda ? 'ativo' : ''}" data-acao="legenda" title="Mostrar ou ocultar os nomes sobre o mapa (com a legenda oculta, o nome aparece ao passar o mouse)">Legenda</button>
         <a class="btn" href="#/tela-cameras/${salaoId}" title="Ver as câmeras deste salão em grade">📷 Câmeras</a>
         <button class="btn" data-acao="tela-cheia" title="Tela cheia (F11)">⛶ Tela cheia</button>
         ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Sair</button>' : ''}
@@ -96,13 +99,14 @@ function render(el) {
         <div class="tm-coluna" id="tm-esq"></div>
         <div class="tm-mapa" id="tm-mapa">
           ${salao.imagem_mapa
-            ? `<div class="mapa-palco" id="palco"><img src="${esc(salao.imagem_mapa)}" alt="Mapa do salão ${esc(salao.nome)}">
+            ? `<div class="mapa-palco ${legenda ? '' : 'sem-etiquetas'}" id="palco"><img src="${esc(salao.imagem_mapa)}" alt="Mapa do salão ${esc(salao.nome)}">
                  <div class="tm-cameras">${CANTOS.map((c) => `<div class="tm-canto ${c}"></div>`).join('')}</div>
-                 <div id="marcadores"></div><div id="popup"></div></div>`
+                 <div id="marcadores"></div></div>`
             : '<div class="mapa-vazio"><div style="font-size:40px">🗺️</div><div><strong>Nenhuma imagem para este salão</strong><br>Carregue a imagem na tela Mapa.</div></div>'}
         </div>
         <div class="tm-coluna" id="tm-dir"></div>
       </div>
+      <footer class="tm-rodape" id="tm-rodape" aria-live="polite"></footer>
     </div>`;
 
   el.onclick = aoClicar;
@@ -115,6 +119,7 @@ function render(el) {
     observador = new ResizeObserver(ajustarMapa);
     observador.observe(el.querySelector('#tm-mapa'));
   }
+  el.querySelector('#tm-rodape').addEventListener('click', (ev) => vista.clicarRodape(ev));
   ligarArrasto();
   clearInterval(relogio);
   relogio = setInterval(atualizarTopo, 1000);
@@ -124,6 +129,7 @@ function render(el) {
   desenharCards();
   carregarHistoricos();
   vista.desenhar();
+  vista.desenharPopup(); // sem imagem do mapa o desenhar() não chega ao rodapé
   atualizarCameras();
 }
 
@@ -247,6 +253,41 @@ function card(p, slot) {
   </div>`;
 }
 
+const temEscala = (p) => Number.isFinite(p.escala_min) && Number.isFinite(p.escala_max) && p.escala_min < p.escala_max;
+
+/**
+ * Dados do tubo de nível de um ponto: valor (só o número; a unidade vai no cabeçalho do card), preenchimento (%) dentro
+ * da faixa escala_min..escala_max e posição (%) do limite de alarme baixo. `pct` é null sem leitura válida (CLP offline/aguardando).
+ */
+function tuboDe(p, d) {
+  const faixa = p.escala_max - p.escala_min;
+  const pos = (v) => Math.min(100, Math.max(0, ((v - p.escala_min) / faixa) * 100));
+  const casas = p.casas ?? 1;
+  const fmt = (v) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 }); // rótulos da escala
+  const fmtValor = (v) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  const lido = ['on', 'off', 'al'].includes(statusPonto(p, d)) && Number.isFinite(p.valor_num);
+  const baixo = Number.isFinite(p.alarme_baixo) && p.alarme_baixo >= p.escala_min && p.alarme_baixo <= p.escala_max ? p.alarme_baixo : null;
+  // cor: vermelho = alarme (limite atingido ou ultrapassado); verde = dentro da escala; azul = fora da escala sem alarme
+  const v = p.valor_num;
+  const noLimite = Number.isFinite(p.alarme_baixo) && v <= p.alarme_baixo || Number.isFinite(p.alarme_alto) && v >= p.alarme_alto;
+  const nivel = !lido ? 'sem' : (p.em_alarme || noLimite) ? 'al' : (v < p.escala_min || v > p.escala_max) ? 'fora' : 'ok';
+  return {
+    nivel,
+    pct: lido ? pos(p.valor_num) : null,
+    valor: lido ? fmtValor(p.valor_num) : '—',
+    baixo: baixo === null ? null : pos(baixo),
+    rotuloBaixo: baixo === null ? '' : fmt(baixo),
+    rotuloMin: fmt(p.escala_min),
+    rotuloMax: fmt(p.escala_max),
+  };
+}
+
+/** Unidade comum dos membros do grupo (para o cabeçalho do card de tubos); vazio se diferirem. */
+const unidadeDoGrupo = (membros) => {
+  const us = new Set(membros.map((p) => p.unidade || ''));
+  return us.size === 1 ? [...us][0] : '';
+};
+
 /** Pior estado entre os membros: alarme > sem comunicação > aguardando > normal. */
 function estadoDoGrupo(membros) {
   const estados = membros.map((p) => statusPonto(p, store.dispositivo(p.dispositivo_id)));
@@ -265,6 +306,22 @@ function cardGrupo(g, slot) {
   const st = estadoDoGrupo(membros);
   const sel = escolhido === `g${g.id}`;
   const clicavel = !organizando && store.pode('operador');
+  const comEscala = membros.every(temEscala); // todos com faixa mín./máx.: níveis em tubos verticais em vez do histórico
+  const tubos = membros.map((p) => {
+    const d = store.dispositivo(p.dispositivo_id);
+    const n = tuboDe(p, d);
+    const rotuloBaixo = n.baixo === null ? '' : `<span class="tm-tubo-lim" style="bottom:${n.baixo}%">mín. ${esc(n.rotuloBaixo)}</span>`;
+    return `<div class="tm-tubo n-${n.nivel}" ${clicavel ? `data-grafico="${p.id}" style="cursor:pointer" title="Clique para ver o histórico completo"` : ''}>
+      <strong class="tm-tubo-valor">${esc(n.valor)}</strong>
+      <div class="tm-tubo-area">
+        <div class="tm-tubo-barra" role="img" aria-label="${esc(`${p.nome || `AI${p.numero}`}: ${textoStatus(p, d)}`)}">
+          ${n.pct === null ? '' : `<div class="tm-tubo-nivel" style="height:${n.pct}%"></div>`}
+          ${n.baixo === null ? '' : `<div class="tm-tubo-marca" style="bottom:${n.baixo}%"></div>`}
+        </div>
+        <span class="tm-tubo-lim max">${esc(n.rotuloMax)}</span>${rotuloBaixo}<span class="tm-tubo-lim min">${esc(n.rotuloMin)}</span>
+      </div>
+      <span class="tm-tubo-nome">${esc(p.nome || `AI${p.numero}`)}</span></div>`;
+  }).join('');
   const blocos = membros.map((p) => {
     const d = store.dispositivo(p.dispositivo_id);
     const s = statusPonto(p, d);
@@ -277,8 +334,8 @@ function cardGrupo(g, slot) {
       title="${esc(`${g.nome} — ${ROTULO_STATUS[st]}`)}">
     <div class="tm-card-topo"><span class="tm-card-ic">${icone(g.tipo === 'temperatura' ? 'temperatura' : g.tipo === 'caixa_dagua' ? 'nivel' : 'generico')}</span>
       <span class="tm-card-nome">${esc(g.nome)}</span>
-      <span class="tm-card-sub">${esc(organizando ? rotuloDoSlot(slot) : (ROTULO_TIPO_GRUPO[g.tipo] !== g.nome && ROTULO_TIPO_GRUPO[g.tipo]) || '')}</span></div>
-    <div class="tm-grupo-blocos">${blocos}</div>
+      <span class="tm-card-sub">${esc(organizando ? rotuloDoSlot(slot) : (comEscala ? unidadeDoGrupo(membros) : (ROTULO_TIPO_GRUPO[g.tipo] !== g.nome && ROTULO_TIPO_GRUPO[g.tipo]) || ''))}</span></div>
+    ${comEscala ? `<div class="tm-grupo-tubos">${tubos}</div>` : `<div class="tm-grupo-blocos">${blocos}</div>`}
   </div>`;
 }
 
@@ -347,12 +404,22 @@ function ligarArrasto() {
 async function aoClicar(e) {
   const gr = e.target.closest('[data-grafico]');
   if (gr && !organizando) return abrirGrafico(store.estado.pontos.find((x) => x.id === Number(gr.dataset.grafico)));
+  // clique fora do rodapé e do mapa (que trata a própria seleção) fecha os detalhes
+  // (composedPath: o mapa redesenha os marcadores no próprio clique, então e.target já pode estar fora do DOM)
+  if (!e.composedPath().some((n) => n.id === 'tm-rodape' || n.id === 'palco')) vista.fechar();
   const acao = e.target.closest('[data-acao]')?.dataset.acao;
   if (acao === 'sair') return document.getElementById('btn-sair').click(); // reaproveita o encerramento de sessão do app
   if (acao === 'fechar-camera') {
     e.stopPropagation();
     const j = janelas.get(Number(e.target.closest('[data-camera]').dataset.camera));
     if (j) { dispensar(estadoGatilhos, j.gatilhos); atualizarCameras(); }
+    return;
+  }
+  if (acao === 'legenda') {
+    legenda = !legenda;
+    armazenar('telaMapaLegenda', legenda);
+    raiz.querySelector('#palco')?.classList.toggle('sem-etiquetas', !legenda);
+    e.target.closest('[data-acao]').classList.toggle('ativo', legenda);
     return;
   }
   if (acao === 'organizar') { organizando = !organizando; escolhido = null; return render(raiz); }

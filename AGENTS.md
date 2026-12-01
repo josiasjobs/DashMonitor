@@ -57,6 +57,7 @@ public/js/*.js         uma tela por arquivo (painel, mapa, tela-mapa, tela-camer
 public/js/camera-video.js  vídeo de câmera por WebSocket num <img>; gatilhos.js: regra (pura) de abrir câmeras na Tela do mapa;
                        arranjo-cameras.js: regra (pura) do layout "Destaque (10)" da Tela de câmeras
 public/js/grafico.js   gráfico SVG (sem biblioteca) do histórico dos AI (`montarSvg`, modo normal e compacto); status-ponto.js: status/texto do ponto (sem DOM)
+public/js/mapa-vista.js  marcadores e detalhes do CLP/ponto: balão na tela Mapa, rodapé (`obterRodape`) na Tela do mapa
 public/js/cards-layout.js layout puro das colunas de cards da Tela do mapa
 public/js/package.json só marca os módulos como ESM para os testes do Node
 test/, tools/teste/    testes node:test; ffmpeg falso e cliente de WebSocket de câmera para testes
@@ -96,6 +97,8 @@ Cada salão tem `cameras` (RTSP) e cada câmera tem `camera_gatilhos` (ponto que
   `histerese`; eventos só nas transições. Regras em `src/analogico.js` (testadas); o coletor só lê AI se o CLP tem
   ponto AI monitorado (`qtd_ai`). Amostras vão para `amostras` a cada `AMOSTRA_INTERVALO_S`; o histórico
   (`/api/pontos/:id/historico`) agrupa no SQL sem `date_bin` (precisa rodar no PostgreSQL 13).
+  `escala_min`/`escala_max` (opcionais, sempre juntas e mín. < máx.; validadas em `analogico.validar`) definem a faixa de exibição:
+  grupo de gráficos em que **todos** os membros têm escala vira card de tubos verticais na Tela do mapa, senão mostra os mini-gráficos.
 - Colunas numéricas lidas pelo frontend usam `DOUBLE PRECISION`, não `NUMERIC` (o `pg` devolve NUMERIC como texto).
 - Módulos do frontend testados no Node não podem tocar `document` ao serem importados (`util.js` toca): ponha a parte
   pura num módulo próprio (ex.: `status-ponto.js`, `grafico.js`) e reexporte se preciso.

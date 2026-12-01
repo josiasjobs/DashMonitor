@@ -86,6 +86,7 @@ ligados em rede via **Modbus TCP**. O status de cada entrada/saída é gravado n
     tracejado = sem comunicação;
   - motor/bomba ligados giram, sirene tocando vibra, iluminação acesa brilha.
   - Zoom, etiquetas e balão com detalhes e comandos ao clicar no marcador.
+  - Na **Tela do mapa** os detalhes (e comandos) do CLP/ponto clicado aparecem num **rodapé** de largura total, em vez do balão; clicar fora do rodapé (ou escolher outro item no mapa) o esvazia. O botão **Legenda** do topo liga/desliga os nomes sobre o mapa; desligada, o nome aparece ao passar o mouse no item.
 - **Câmeras**: grade com o vídeo ao vivo das câmeras IP do salão (admin e operador); clique para ampliar.
 - **Tela de câmeras** (botão **Câmeras ↗** no topo): janela dedicada, sem menus, para deixar numa TV — grade das câmeras
   ativas do salão que se ajusta à tela (1 câmera ocupa tudo; até 4 → 2×2; até 9 → 3×3; mais → 4 colunas); clicar numa
@@ -316,6 +317,7 @@ Depois, na tela **Mapa**, carregue uma imagem do terreno e posicione os itens.
 | `dispositivos` | CLPs: IP, porta, unit id, intervalo, expansões, online/último contato/erro, posição no mapa |
 | `pontos` | I/O de cada CLP (`I`, `Q` e `AI`): monitorar, categoria, inversão, regra de alarme, **valor atual**, em_alarme, posição no mapa; nos AI também ganho, offset, unidade, casas, limites, histerese e `valor_num` |
 | `amostras` | histórico dos pontos analógicos (ponto, instante, valor), usado pelo gráfico |
+| `pontos.escala_min`/`escala_max` | faixa real da grandeza (opcional, AI): com ela em todos os pontos de um grupo, o card duplo mostra o nível atual em tubos verticais (preenchimento entre mín. e máx., traço do alarme baixo; verde = dentro da escala, azul = fora da escala sem alarme, vermelho = limite de alarme atingido ou ultrapassado) em vez do histórico |
 | `grupos_grafico` | grupos de gráficos de um CLP (nome, tipo, posição do card duplo); os pontos apontam para o grupo por `pontos.grupo_id`/`grupo_ordem` |
 | `comandos` | comandos de rede de cada CLP (nome, NI, endereço VM/M, pulso) |
 | `cameras` | câmeras IP de cada salão (URL RTSP, usuário, senha, ativa, ordem) |

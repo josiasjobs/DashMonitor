@@ -379,9 +379,10 @@ async function formDispositivo(id) {
       <p class="mudo pequeno" style="margin:0 0 8px">Sensores com sinal analógico (0–10 V), como temperatura (PT100) e nível. O app lê o valor bruto da entrada
         e calcula <b>bruto × ganho + offset</b>: copie <b>Gain</b> e <b>Offset</b> do bloco analógico no LOGO!Soft Comfort (ex.: boiler 0,12 e −20).
         Os limites geram alarme; a <b>histerese</b> evita que o alarme liga/desliga quando o valor oscila perto do limite.
+        A <b>escala mín./máx.</b> (opcional) é a faixa real da grandeza, ex.: 0 a 100 m³; quando todos os pontos de um grupo de gráficos a têm, o card da Tela do mapa mostra o nível atual em tubos verticais em vez do histórico.
         O valor lido aparece ao lado do endereço (bruto → convertido).</p>
       <div class="tabela-wrap"><table class="io-tabela">
-        <thead><tr><th title="Monitorar">Mon.</th><th>AI</th><th>Nome / função</th><th>Categoria</th><th title="Gain do bloco analógico">Ganho</th><th title="Offset do bloco analógico">Offset</th><th>Unid.</th><th title="Casas decimais (0–4)">Casas</th><th title="Alarme quando o valor ficar menor ou igual a este limite">Alarme abaixo de</th><th title="Alarme quando o valor ficar maior ou igual a este limite">Alarme acima de</th><th title="Quanto o valor precisa voltar do limite para o alarme normalizar">Histerese</th><th title="Crítico: em alarme, mostra um banner e uma faixa vermelha piscando em volta do mapa">Crít.</th><th title="Exibir o valor em um card lateral da Tela do mapa">Card</th></tr></thead>
+        <thead><tr><th title="Monitorar">Mon.</th><th>AI</th><th>Nome / função</th><th>Categoria</th><th title="Gain do bloco analógico">Ganho</th><th title="Offset do bloco analógico">Offset</th><th>Unid.</th><th title="Casas decimais (0–4)">Casas</th><th title="Valor mínimo real da grandeza (base do indicador de nível vertical na Tela do mapa, nos grupos de gráficos). Preencha junto com a escala máxima">Escala mín.</th><th title="Valor máximo real da grandeza (topo do indicador de nível). Preencha junto com a escala mínima">Escala máx.</th><th title="Alarme quando o valor ficar menor ou igual a este limite">Alarme abaixo de</th><th title="Alarme quando o valor ficar maior ou igual a este limite">Alarme acima de</th><th title="Quanto o valor precisa voltar do limite para o alarme normalizar">Histerese</th><th title="Crítico: em alarme, mostra um banner e uma faixa vermelha piscando em volta do mapa">Crít.</th><th title="Exibir o valor em um card lateral da Tela do mapa">Card</th></tr></thead>
         <tbody id="analogicas">${linhasAI(d.pontos)}</tbody></table></div>
     </div>
     <div>
@@ -563,6 +564,8 @@ function linhasAI(pontos) {
       <td>${campoNumero('offset_valor', p.offset_valor)}</td>
       <td><input name="unidade" value="${esc(p.unidade || '')}" maxlength="10" placeholder="°C" style="width:56px"></td>
       <td><input name="casas" type="number" min="0" max="4" value="${p.casas ?? 1}" style="width:56px"></td>
+      <td>${campoNumero('escala_min', p.escala_min, 60)}</td>
+      <td>${campoNumero('escala_max', p.escala_max, 60)}</td>
       <td>${campoNumero('alarme_baixo', p.alarme_baixo)}</td>
       <td>${campoNumero('alarme_alto', p.alarme_alto)}</td>
       <td>${campoNumero('histerese', p.histerese || '', 70, 'Vazio = sem histerese')}</td>
@@ -583,6 +586,7 @@ function lerLinhasAI(raizForm) {
       tipo_io: 'AI', numero: Number(tr.dataset.ai), existe: tr.dataset.existe === '1',
       monitorar: v('monitorar').checked, nome: v('nome').value, categoria: v('categoria').value,
       ganho: v('ganho').value, offset_valor: v('offset_valor').value, unidade: v('unidade').value, casas: v('casas').value,
+      escala_min: v('escala_min').value, escala_max: v('escala_max').value,
       alarme_baixo: v('alarme_baixo').value, alarme_alto: v('alarme_alto').value, histerese: v('histerese').value,
       critico: v('critico').checked, card: v('card').checked,
     };

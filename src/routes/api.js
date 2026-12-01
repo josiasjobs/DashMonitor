@@ -310,14 +310,15 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
       exigir(!p.horario_ativo || horario.faixas.length > 0, `${rotulo}: adicione pelo menos uma faixa de horário`);
       const { rows } = await cx.query(
         `INSERT INTO pontos (dispositivo_id, tipo_io, numero, nome, categoria, monitorar, alarme_quando, critico,
-                             horario_ativo, horario, ganho, offset_valor, unidade, casas, alarme_alto, alarme_baixo, histerese)
-         VALUES ($1,'AI',$2,$3,$4,$5,'nunca',$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15)
+                             horario_ativo, horario, ganho, offset_valor, unidade, casas, alarme_alto, alarme_baixo, histerese, escala_min, escala_max)
+         VALUES ($1,'AI',$2,$3,$4,$5,'nunca',$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15,$17,$18)
          ON CONFLICT (dispositivo_id, tipo_io, numero) DO UPDATE SET
            nome = EXCLUDED.nome, categoria = EXCLUDED.categoria, monitorar = EXCLUDED.monitorar, critico = EXCLUDED.critico,
            horario_ativo = EXCLUDED.horario_ativo, horario = EXCLUDED.horario,
            fora_horario = CASE WHEN EXCLUDED.horario_ativo THEN pontos.fora_horario ELSE FALSE END,
            ganho = EXCLUDED.ganho, offset_valor = EXCLUDED.offset_valor, unidade = EXCLUDED.unidade, casas = EXCLUDED.casas,
            alarme_alto = EXCLUDED.alarme_alto, alarme_baixo = EXCLUDED.alarme_baixo, histerese = EXCLUDED.histerese,
+           escala_min = EXCLUDED.escala_min, escala_max = EXCLUDED.escala_max,
            card_posicao = CASE WHEN $16 AND EXCLUDED.monitorar AND pontos.grupo_id IS NULL THEN pontos.card_posicao ELSE NULL END,
            -- se a escala ou os limites mudaram, valor e alarme são recalculados na próxima leitura
            valor_num = CASE WHEN NOT EXCLUDED.monitorar OR pontos.ganho IS DISTINCT FROM EXCLUDED.ganho
@@ -336,7 +337,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
         [dispositivoId, numero, texto(p.nome), categoria, !!p.monitorar,
           (a.alarme_alto !== null || a.alarme_baixo !== null) && !!p.critico, !!p.horario_ativo,
           horario ? JSON.stringify(horario) : null, a.ganho, a.offset_valor, a.unidade, a.casas,
-          a.alarme_alto, a.alarme_baixo, a.histerese, !!p.card]
+          a.alarme_alto, a.alarme_baixo, a.histerese, !!p.card, a.escala_min, a.escala_max]
       );
       if (p.card && p.monitorar && rows[0].card_posicao === null && rows[0].grupo_id === null) novos.push(rows[0].id);
     }
