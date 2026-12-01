@@ -97,7 +97,7 @@ export function criarVista({ obterPalco, salaoId, editando = () => false, obterB
       const pts = store.pontosDo(d.id);
       const estado = !d.monitorando ? '<span class="badge ina">Desativado</span>' : d.online ? '<span class="badge on">Online</span>' : '<span class="badge off">Offline</span>';
       rodape.innerHTML = `<div class="rd-id st-${statusDispositivo(d)}">
-          <div class="rd-tipo">CLP</div><h3>${esc(d.nome)}</h3>
+          <h3>${esc(d.nome)}</h3>
           <div class="mudo pequeno">${esc(store.edificio(d.edificio_id)?.nome || '')}</div>
           <div class="rd-estado">${estado}</div>
         </div>
