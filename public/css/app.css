@@ -364,6 +364,44 @@ body.modo-tela main { padding: 0; }
   .tm-topo { flex-wrap: wrap; }
 }
 
+/* ---------- rodapé de detalhes da Tela do mapa (CLP/ponto selecionado) ---------- */
+.tm-rodape { flex: none; height: clamp(130px, 16vh, 170px); display: flex; align-items: stretch; gap: 0; background: var(--painel); border-top: 1px solid var(--borda); }
+.tm-rodape > * { min-width: 0; padding: 12px 20px; }
+.tm-rodape > * + * { border-left: 1px solid var(--borda); }
+.rd-vazio { flex: 1; display: grid; place-items: center; color: var(--texto-3); font-size: 14px; }
+.rd-id { --cor: var(--ligado); flex: 0 0 clamp(200px, 22vw, 340px); display: flex; flex-direction: column; justify-content: center; gap: 3px; border-left: 4px solid var(--cor); }
+.rd-id.st-ok, .rd-id.st-on { --cor: var(--info); }
+.rd-id.st-off { --cor: var(--desligado); }
+.rd-id.st-al { --cor: var(--alarme); }
+.rd-id.st-of, .rd-id.st-nd { --cor: var(--offline); }
+.rd-id h3 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.rd-tipo { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--texto-3); }
+.rd-estado { margin-top: 4px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.rd-pontos { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-content: start; gap: 2px 24px; }
+.rd-ponto { display: grid; grid-template-columns: 14px 1fr auto auto; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; font-size: 13px; }
+.rd-ponto:hover { background: rgba(255,255,255,.03); }
+.rd-ponto.alarme { background: rgba(239, 68, 68, .12); }
+.rd-ponto.alarme .rd-ponto-st { color: #fca5a5; font-weight: 600; }
+.rd-ponto .end { font: 600 11px ui-monospace, monospace; color: var(--texto-3); margin-right: 4px; }
+.rd-ponto-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-ponto-st { color: var(--texto-2); white-space: nowrap; }
+.rd-valor { --cor: var(--ligado); flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+.rd-valor.st-off { --cor: var(--texto-2); }
+.rd-valor.st-al { --cor: var(--alarme); }
+.rd-valor.st-of, .rd-valor.st-nd { --cor: var(--offline); }
+.rd-valor strong { font-size: clamp(26px, 3.2vw, 48px); line-height: 1.1; color: var(--cor); overflow-wrap: anywhere; }
+.rd-valor-rotulo { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--texto-3); }
+.rd-lateral { flex: none; display: flex; flex-direction: column; justify-content: center; align-items: flex-end; gap: 10px; max-width: 360px; }
+.rd-lateral .acoes { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.rd-lateral a.btn { text-decoration: none; }
+@media (max-width: 760px) {
+  .tm-rodape { flex-direction: column; height: auto; min-height: 120px; }
+  .tm-rodape > * + * { border-left: 0; border-top: 1px solid var(--borda); }
+  .rd-id { flex-basis: auto; }
+  .rd-lateral { align-items: flex-start; max-width: none; }
+  .rd-lateral .acoes { justify-content: flex-start; }
+}
+
 /* ---------- alarme crítico: banner e faixa vermelha piscando em volta do mapa ---------- */
 .banner-critico { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 16px; border-radius: var(--raio);
   background: var(--alarme); color: #fff; font-size: 15px; animation: piscar-fundo 1s infinite; }

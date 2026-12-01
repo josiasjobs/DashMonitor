@@ -57,6 +57,7 @@ public/js/*.js         uma tela por arquivo (painel, mapa, tela-mapa, tela-camer
 public/js/camera-video.js  vídeo de câmera por WebSocket num <img>; gatilhos.js: regra (pura) de abrir câmeras na Tela do mapa;
                        arranjo-cameras.js: regra (pura) do layout "Destaque (10)" da Tela de câmeras
 public/js/grafico.js   gráfico SVG (sem biblioteca) do histórico dos AI (`montarSvg`, modo normal e compacto); status-ponto.js: status/texto do ponto (sem DOM)
+public/js/mapa-vista.js  marcadores e detalhes do CLP/ponto: balão na tela Mapa, rodapé (`obterRodape`) na Tela do mapa
 public/js/cards-layout.js layout puro das colunas de cards da Tela do mapa
 public/js/package.json só marca os módulos como ESM para os testes do Node
 test/, tools/teste/    testes node:test; ffmpeg falso e cliente de WebSocket de câmera para testes

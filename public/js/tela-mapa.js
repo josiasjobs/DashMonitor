@@ -37,6 +37,7 @@ const vista = criarVista({
   salaoId: () => salaoId,
   obterBanner: () => raiz?.querySelector('#banner-critico'),
   obterMoldura: () => raiz?.querySelector('#tm-mapa'),
+  obterRodape: () => raiz?.querySelector('#tm-rodape'),
 });
 
 /** Salão da URL (#/tela-mapa/ID); se inválido, o salão selecionado no app. */
@@ -98,11 +99,12 @@ function render(el) {
           ${salao.imagem_mapa
             ? `<div class="mapa-palco" id="palco"><img src="${esc(salao.imagem_mapa)}" alt="Mapa do salão ${esc(salao.nome)}">
                  <div class="tm-cameras">${CANTOS.map((c) => `<div class="tm-canto ${c}"></div>`).join('')}</div>
-                 <div id="marcadores"></div><div id="popup"></div></div>`
+                 <div id="marcadores"></div></div>`
             : '<div class="mapa-vazio"><div style="font-size:40px">🗺️</div><div><strong>Nenhuma imagem para este salão</strong><br>Carregue a imagem na tela Mapa.</div></div>'}
         </div>
         <div class="tm-coluna" id="tm-dir"></div>
       </div>
+      <footer class="tm-rodape" id="tm-rodape" aria-live="polite"></footer>
     </div>`;
 
   el.onclick = aoClicar;
@@ -115,6 +117,7 @@ function render(el) {
     observador = new ResizeObserver(ajustarMapa);
     observador.observe(el.querySelector('#tm-mapa'));
   }
+  el.querySelector('#tm-rodape').addEventListener('click', (ev) => vista.clicarRodape(ev));
   ligarArrasto();
   clearInterval(relogio);
   relogio = setInterval(atualizarTopo, 1000);
@@ -124,6 +127,7 @@ function render(el) {
   desenharCards();
   carregarHistoricos();
   vista.desenhar();
+  vista.desenharPopup(); // sem imagem do mapa o desenhar() não chega ao rodapé
   atualizarCameras();
 }
 

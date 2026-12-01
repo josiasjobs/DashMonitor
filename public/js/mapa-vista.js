@@ -28,8 +28,9 @@ export function criticosAtivos(salaoId) {
 /**
  * @param {() => HTMLElement|null} [obterBanner]  onde mostrar o banner de alarme crítico
  * @param {() => HTMLElement|null} [obterMoldura] elemento que ganha a faixa vermelha piscando
+ * @param {() => HTMLElement|null} [obterRodape]  se informado, os detalhes do CLP/ponto aparecem ali em vez do balão sobre o mapa
  */
-export function criarVista({ obterPalco, salaoId, editando = () => false, obterBanner = () => null, obterMoldura = () => null }) {
+export function criarVista({ obterPalco, salaoId, editando = () => false, obterBanner = () => null, obterMoldura = () => null, obterRodape = () => null }) {
   let popup = null;     // { tipo: 'dispositivo' | 'ponto', id }
   let clpAberto = null; // id do CLP cujos pontos estão visíveis
 
@@ -74,8 +75,68 @@ export function criarVista({ obterPalco, salaoId, editando = () => false, obterB
       `${esc(d.nome)} · ${esc(p.nome || `${p.tipo_io}${p.numero}`)}: <b>${esc(textoStatus(p, d))}</b>`).join(' &nbsp;|&nbsp; ')}</span>` : '';
   }
 
+  const ROTULO = { on: 'Ligado', off: 'Desligado', al: 'Alarme', of: 'Sem comunicação', nd: 'Aguardando' };
+
+  /** Detalhes do CLP/ponto selecionado no rodapé da Tela do mapa (mesmas informações do balão). */
+  function desenharRodape(rodape) {
+    const podeCmd = store.pode('operador');
+    const visualizador = store.usuario.papel === 'visualizador';
+    let d = null;
+    let p = null;
+    if (popup?.tipo === 'dispositivo') d = store.dispositivo(popup.id);
+    else if (popup) { p = store.estado.pontos.find((i) => i.id === popup.id); d = p && store.dispositivo(p.dispositivo_id); }
+    if (editando() || !popup || !d || (p ? p.mapa_x === null : d.mapa_x === null)) {
+      if (popup && !editando()) popup = null;
+      rodape.innerHTML = '<div class="rd-vazio">Selecione um CLP ou ponto no mapa para ver os detalhes aqui.</div>';
+      return;
+    }
+    const acoes = `${visualizador ? '' : '<a class="btn pequeno" href="#/eventos">Histórico</a>'}
+      ${p?.tipo_io === 'AI' && podeCmd ? `<button class="btn pequeno" data-grafico="${p.id}">Gráfico</button>` : ''}
+      <button class="btn pequeno fantasma" data-acao="fechar-popup">Fechar</button>`;
+    if (!p) {
+      const pts = store.pontosDo(d.id);
+      const estado = !d.monitorando ? '<span class="badge ina">Desativado</span>' : d.online ? '<span class="badge on">Online</span>' : '<span class="badge off">Offline</span>';
+      rodape.innerHTML = `<div class="rd-id st-${statusDispositivo(d)}">
+          <div class="rd-tipo">CLP</div><h3>${esc(d.nome)}</h3>
+          <div class="mudo pequeno mono">${esc(d.ip)}:${d.porta}</div>
+          <div class="mudo pequeno">${esc(store.edificio(d.edificio_id)?.nome || '')}</div>
+          <div class="rd-estado">${estado} <span class="mudo pequeno">${d.online ? `contato ${relativo(d.ultimo_contato)}` : esc(d.ultimo_erro || '')}</span></div>
+        </div>
+        <div class="rd-pontos">${pts.length ? pts.map((q) => {
+          const st = statusPonto(q, d);
+          return `<div class="rd-ponto ${st === 'al' ? 'alarme' : ''}">
+            <span class="led ${{ on: 'on', al: 'al', off: '' }[st] ?? 'nd'}"></span>
+            <span class="rd-ponto-nome" title="${esc(q.nome || '')}"><span class="end">${q.tipo_io}${q.numero}</span> ${esc(q.nome || '')}</span>
+            <span class="rd-ponto-st">${esc(textoStatus(q, d))}</span>
+            ${q.tipo_io === 'Q' && q.permite_comando && q.pulso_ms && podeCmd && d.online && d.monitorando
+              ? `<button class="btn pequeno" data-cmd="${q.id}" data-valor="1" title="Pulso de ${(q.pulso_ms / 1000).toLocaleString('pt-BR')} s">Acionar</button>` : ''}</div>`;
+        }).join('') : '<div class="mudo">Nenhum ponto cadastrado.</div>'}</div>
+        <div class="rd-lateral">${botoesComandos(d)}<div class="acoes">${acoes}</div></div>`;
+      return;
+    }
+    const st = statusPonto(p, d);
+    rodape.innerHTML = `<div class="rd-id st-${st}">
+        <div class="rd-tipo">${esc(NOMES_CATEGORIA[p.categoria] || 'Ponto')}</div><h3>${esc(p.nome || `${p.tipo_io}${p.numero}`)}</h3>
+        <div class="mudo pequeno">${esc(d.nome)} · <span class="mono">${p.tipo_io}${p.numero}</span></div>
+        <div class="mudo pequeno">${esc(store.edificio(d.edificio_id)?.nome || '')}</div>
+      </div>
+      <div class="rd-valor st-${st}"><span class="rd-valor-rotulo">${ROTULO[st] || ''}</span>
+        <strong>${esc(textoStatus(p, d))}</strong><span class="mudo pequeno">Atualizado ${relativo(p.atualizado_em)}</span></div>
+      <div class="rd-lateral">${p.tipo_io === 'Q' && p.permite_comando && podeCmd && d.online ? `<div class="acoes">${p.pulso_ms
+        ? `<button class="btn pequeno" data-cmd="${p.id}" data-valor="1">Acionar</button>`
+        : `<button class="btn pequeno" data-cmd="${p.id}" data-valor="1">${esc(p.texto_ligado)}</button>
+        <button class="btn pequeno" data-cmd="${p.id}" data-valor="0">${esc(p.texto_desligado)}</button>`}</div>` : ''}
+        <div class="acoes">${acoes}</div></div>`;
+  }
+
   function desenharPopup() {
     const palco = obterPalco();
+    const rodape = obterRodape();
+    if (rodape) {
+      palco?.querySelector('#popup')?.replaceChildren();
+      desenharRodape(rodape);
+      return;
+    }
     const el = palco?.querySelector('#popup');
     if (!el) return;
     if (!popup || editando()) { el.innerHTML = ''; return; }
@@ -119,6 +180,25 @@ export function criarVista({ obterPalco, salaoId, editando = () => false, obterB
     if (popup.tipo === 'dispositivo') afastarDoGrupo(palco, el.firstElementChild, popup.id);
   }
 
+  /** Botão "Fechar" dos detalhes: fechar o CLP também esconde os pontos dele; o de um ponto mantém o grupo aberto. */
+  function fecharDetalhes(ev) {
+    if (!ev.target.closest('[data-acao="fechar-popup"]')) return false;
+    if (popup?.tipo === 'dispositivo') clpAberto = null;
+    popup = null;
+    desenhar();
+    return true;
+  }
+
+  /** Clique dentro do rodapé de detalhes: comandos e fechar (o gráfico é tratado pela própria tela). */
+  function clicarRodape(ev) {
+    if (editando()) return;
+    const cmd = ev.target.closest('[data-cmd]');
+    if (cmd) { comandar(Number(cmd.dataset.cmd), cmd.dataset.valor === '1'); return; }
+    const rede = ev.target.closest('[data-cmd-rede]');
+    if (rede) { acionarComando(Number(rede.dataset.cmdRede), rede.dataset.valor === '1'); return; }
+    fecharDetalhes(ev);
+  }
+
   /** Clique dentro do palco fora do modo de edição: abre CLP/ponto, fecha, comanda saída. */
   function clicar(ev) {
     if (editando()) return;
@@ -128,13 +208,7 @@ export function criarVista({ obterPalco, salaoId, editando = () => false, obterB
     if (cmd) { comandar(Number(cmd.dataset.cmd), cmd.dataset.valor === '1'); return; }
     const rede = ev.target.closest('[data-cmd-rede]');
     if (rede) { acionarComando(Number(rede.dataset.cmdRede), rede.dataset.valor === '1'); return; }
-    if (ev.target.closest('[data-acao="fechar-popup"]')) {
-      // fechar o balão do CLP também esconde os pontos dele; o de um ponto mantém o grupo aberto
-      if (popup?.tipo === 'dispositivo') clpAberto = null;
-      popup = null;
-      desenhar();
-      return;
-    }
+    if (fecharDetalhes(ev)) return;
     if (ev.target.closest('.popup')) return;
     const marcador = ev.target.closest('.marcador');
     if (marcador) {
@@ -151,6 +225,7 @@ export function criarVista({ obterPalco, salaoId, editando = () => false, obterB
     desenhar,
     desenharPopup,
     clicar,
+    clicarRodape,
     limpar() { popup = null; clpAberto = null; },
   };
 }

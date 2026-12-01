@@ -86,6 +86,7 @@ ligados em rede via **Modbus TCP**. O status de cada entrada/saída é gravado n
     tracejado = sem comunicação;
   - motor/bomba ligados giram, sirene tocando vibra, iluminação acesa brilha.
   - Zoom, etiquetas e balão com detalhes e comandos ao clicar no marcador.
+  - Na **Tela do mapa** os detalhes (e comandos) do CLP/ponto clicado aparecem num **rodapé** de largura total, em vez do balão.
 - **Câmeras**: grade com o vídeo ao vivo das câmeras IP do salão (admin e operador); clique para ampliar.
 - **Tela de câmeras** (botão **Câmeras ↗** no topo): janela dedicada, sem menus, para deixar numa TV — grade das câmeras
   ativas do salão que se ajusta à tela (1 câmera ocupa tudo; até 4 → 2×2; até 9 → 3×3; mais → 4 colunas); clicar numa
