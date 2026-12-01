@@ -354,6 +354,21 @@ body.modo-tela main { padding: 0; }
 .tm-grupo-linha { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; }
 .tm-grupo-nome { color: var(--texto-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tm-grupo-valor { font-size: clamp(14px, 1.3vw, 20px); color: var(--texto); white-space: nowrap; }
+/* grupo com escala (mín./máx.): níveis atuais em tubos verticais, um por ponto */
+.tm-grupo-tubos { flex: 1; min-height: 0; display: flex; gap: 6px; border-top: 1px solid var(--borda); padding-top: 8px; }
+.tm-tubo { --cor: var(--info); flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.tm-tubo.st-al { --cor: var(--alarme); }
+.tm-tubo.st-of, .tm-tubo.st-nd { --cor: var(--offline); opacity: .7; }
+.tm-tubo-valor { font-size: clamp(15px, 1.25vw, 20px); line-height: 1.1; color: var(--cor); white-space: nowrap; }
+.tm-tubo-area { flex: 1; min-height: 0; width: 100%; position: relative; }
+.tm-tubo-barra { position: absolute; left: 2px; top: 0; bottom: 0; width: clamp(26px, 2.4vw, 38px); border-radius: 8px; background: var(--fundo); border: 1px solid var(--borda); overflow: hidden; }
+.tm-tubo-nivel { position: absolute; left: 0; right: 0; bottom: 0; background: var(--cor); transition: height .6s ease; }
+.tm-tubo-marca { position: absolute; left: 0; right: 0; height: 2px; margin-bottom: -1px; background: #fff; opacity: .85; }
+.tm-tubo-lim { position: absolute; left: calc(clamp(26px, 2.4vw, 38px) + 8px); font-size: 10px; color: var(--texto-3); white-space: nowrap; transform: translateY(50%); }
+.tm-tubo-lim.max { top: 0; transform: translateY(-2px); }
+.tm-tubo-lim.min { bottom: 0; transform: translateY(2px); }
+.tm-tubo-lim[style] { color: #fca5a5; }
+.tm-tubo-nome { font-size: 12px; color: var(--texto-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .tm-mini { flex: 1; min-height: 0; position: relative; }
 .tm-mini svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tm-mini-vazio { color: var(--texto-3); font-size: 12px; }

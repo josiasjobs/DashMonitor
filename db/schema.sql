@@ -168,6 +168,9 @@ ALTER TABLE pontos ADD COLUMN IF NOT EXISTS casas SMALLINT NOT NULL DEFAULT 1 CH
 ALTER TABLE pontos ADD COLUMN IF NOT EXISTS alarme_alto DOUBLE PRECISION;
 ALTER TABLE pontos ADD COLUMN IF NOT EXISTS alarme_baixo DOUBLE PRECISION;
 ALTER TABLE pontos ADD COLUMN IF NOT EXISTS histerese DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (histerese >= 0);
+-- faixa de exibição (mínimo e máximo reais da grandeza) usada pelo indicador de nível vertical da Tela do mapa; nula = sem indicador
+ALTER TABLE pontos ADD COLUMN IF NOT EXISTS escala_min DOUBLE PRECISION;
+ALTER TABLE pontos ADD COLUMN IF NOT EXISTS escala_max DOUBLE PRECISION;
 -- estado atual do ponto analógico (valor convertido e registrador bruto)
 ALTER TABLE pontos ADD COLUMN IF NOT EXISTS valor_num DOUBLE PRECISION;
 ALTER TABLE pontos ADD COLUMN IF NOT EXISTS valor_bruto INTEGER;

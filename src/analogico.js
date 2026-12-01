@@ -73,6 +73,8 @@ function validar(p, rotulo, exigir) {
   const alto = numero(p.alarme_alto);
   const baixo = numero(p.alarme_baixo);
   const histerese = numero(p.histerese);
+  const escalaMin = numero(p.escala_min);
+  const escalaMax = numero(p.escala_max);
   exigir(ganho !== null && Number.isFinite(ganho) && ganho !== 0, `${rotulo}: o ganho deve ser um número diferente de zero`);
   exigir(offset === null || Number.isFinite(offset), `${rotulo}: offset inválido`);
   exigir(casas === null || (Number.isInteger(casas) && casas >= 0 && casas <= 4), `${rotulo}: as casas decimais devem ser de 0 a 4`);
@@ -82,11 +84,14 @@ function validar(p, rotulo, exigir) {
   exigir(histerese === null || (Number.isFinite(histerese) && histerese >= 0), `${rotulo}: a histerese não pode ser negativa`);
   exigir(alto === null || baixo === null || histerese === null || histerese * 2 < alto - baixo,
     `${rotulo}: a histerese deve ser menor que a metade da distância entre os limites (senão o alarme não normaliza)`);
+  exigir((escalaMin === null) === (escalaMax === null), `${rotulo}: informe a escala mínima e a máxima juntas (ou deixe as duas vazias)`);
+  exigir(escalaMin === null || (Number.isFinite(escalaMin) && Number.isFinite(escalaMax)), `${rotulo}: escala inválida`);
+  exigir(escalaMin === null || escalaMin < escalaMax, `${rotulo}: a escala mínima deve ser menor que a máxima`);
   const unidade = String(p.unidade ?? '').trim();
   exigir(unidade.length <= 10, `${rotulo}: a unidade pode ter até 10 caracteres`);
   return {
     ganho, offset_valor: offset ?? 0, unidade: unidade || null, casas: casas ?? 1,
-    alarme_alto: alto, alarme_baixo: baixo, histerese: histerese ?? 0,
+    alarme_alto: alto, alarme_baixo: baixo, histerese: histerese ?? 0, escala_min: escalaMin, escala_max: escalaMax,
   };
 }
 

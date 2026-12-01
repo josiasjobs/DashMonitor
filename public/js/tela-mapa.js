@@ -253,6 +253,36 @@ function card(p, slot) {
   </div>`;
 }
 
+const temEscala = (p) => Number.isFinite(p.escala_min) && Number.isFinite(p.escala_max) && p.escala_min < p.escala_max;
+
+/**
+ * Dados do tubo de nível de um ponto: valor (só o número; a unidade vai no cabeçalho do card), preenchimento (%) dentro
+ * da faixa escala_min..escala_max e posição (%) do limite de alarme baixo. `pct` é null sem leitura válida (CLP offline/aguardando).
+ */
+function tuboDe(p, d) {
+  const faixa = p.escala_max - p.escala_min;
+  const pos = (v) => Math.min(100, Math.max(0, ((v - p.escala_min) / faixa) * 100));
+  const casas = p.casas ?? 1;
+  const fmt = (v) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 }); // rótulos da escala
+  const fmtValor = (v) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  const lido = ['on', 'off', 'al'].includes(statusPonto(p, d)) && Number.isFinite(p.valor_num);
+  const baixo = Number.isFinite(p.alarme_baixo) && p.alarme_baixo >= p.escala_min && p.alarme_baixo <= p.escala_max ? p.alarme_baixo : null;
+  return {
+    pct: lido ? pos(p.valor_num) : null,
+    valor: lido ? fmtValor(p.valor_num) : '—',
+    baixo: baixo === null ? null : pos(baixo),
+    rotuloBaixo: baixo === null ? '' : fmt(baixo),
+    rotuloMin: fmt(p.escala_min),
+    rotuloMax: fmt(p.escala_max),
+  };
+}
+
+/** Unidade comum dos membros do grupo (para o cabeçalho do card de tubos); vazio se diferirem. */
+const unidadeDoGrupo = (membros) => {
+  const us = new Set(membros.map((p) => p.unidade || ''));
+  return us.size === 1 ? [...us][0] : '';
+};
+
 /** Pior estado entre os membros: alarme > sem comunicação > aguardando > normal. */
 function estadoDoGrupo(membros) {
   const estados = membros.map((p) => statusPonto(p, store.dispositivo(p.dispositivo_id)));
@@ -271,6 +301,23 @@ function cardGrupo(g, slot) {
   const st = estadoDoGrupo(membros);
   const sel = escolhido === `g${g.id}`;
   const clicavel = !organizando && store.pode('operador');
+  const comEscala = membros.every(temEscala); // todos com faixa mín./máx.: níveis em tubos verticais em vez do histórico
+  const tubos = membros.map((p) => {
+    const d = store.dispositivo(p.dispositivo_id);
+    const s = statusPonto(p, d);
+    const n = tuboDe(p, d);
+    const rotuloBaixo = n.baixo === null ? '' : `<span class="tm-tubo-lim" style="bottom:${n.baixo}%">mín. ${esc(n.rotuloBaixo)}</span>`;
+    return `<div class="tm-tubo st-${s}" ${clicavel ? `data-grafico="${p.id}" style="cursor:pointer" title="Clique para ver o histórico completo"` : ''}>
+      <strong class="tm-tubo-valor">${esc(n.valor)}</strong>
+      <div class="tm-tubo-area">
+        <div class="tm-tubo-barra" role="img" aria-label="${esc(`${p.nome || `AI${p.numero}`}: ${textoStatus(p, d)}`)}">
+          ${n.pct === null ? '' : `<div class="tm-tubo-nivel" style="height:${n.pct}%"></div>`}
+          ${n.baixo === null ? '' : `<div class="tm-tubo-marca" style="bottom:${n.baixo}%"></div>`}
+        </div>
+        <span class="tm-tubo-lim max">${esc(n.rotuloMax)}</span>${rotuloBaixo}<span class="tm-tubo-lim min">${esc(n.rotuloMin)}</span>
+      </div>
+      <span class="tm-tubo-nome">${esc(p.nome || `AI${p.numero}`)}</span></div>`;
+  }).join('');
   const blocos = membros.map((p) => {
     const d = store.dispositivo(p.dispositivo_id);
     const s = statusPonto(p, d);
@@ -283,8 +330,8 @@ function cardGrupo(g, slot) {
       title="${esc(`${g.nome} — ${ROTULO_STATUS[st]}`)}">
     <div class="tm-card-topo"><span class="tm-card-ic">${icone(g.tipo === 'temperatura' ? 'temperatura' : g.tipo === 'caixa_dagua' ? 'nivel' : 'generico')}</span>
       <span class="tm-card-nome">${esc(g.nome)}</span>
-      <span class="tm-card-sub">${esc(organizando ? rotuloDoSlot(slot) : (ROTULO_TIPO_GRUPO[g.tipo] !== g.nome && ROTULO_TIPO_GRUPO[g.tipo]) || '')}</span></div>
-    <div class="tm-grupo-blocos">${blocos}</div>
+      <span class="tm-card-sub">${esc(organizando ? rotuloDoSlot(slot) : (comEscala ? unidadeDoGrupo(membros) : (ROTULO_TIPO_GRUPO[g.tipo] !== g.nome && ROTULO_TIPO_GRUPO[g.tipo]) || ''))}</span></div>
+    ${comEscala ? `<div class="tm-grupo-tubos">${tubos}</div>` : `<div class="tm-grupo-blocos">${blocos}</div>`}
   </div>`;
 }
 

@@ -70,7 +70,17 @@ function exigir(cond, msg) { if (!cond) throw new Error(msg); }
 test('validar normaliza entrada do formulário (vírgula decimal, vazios viram null)', () => {
   assert.deepStrictEqual(
     A.validar({ ganho: '0,12', offset_valor: '-20', unidade: ' °C ', casas: '1', alarme_alto: '45', alarme_baixo: '', histerese: '' }, 'AI2', exigir),
-    { ganho: 0.12, offset_valor: -20, unidade: '°C', casas: 1, alarme_alto: 45, alarme_baixo: null, histerese: 0 });
+    { ganho: 0.12, offset_valor: -20, unidade: '°C', casas: 1, alarme_alto: 45, alarme_baixo: null, histerese: 0, escala_min: null, escala_max: null });
+});
+
+test('validar: escala mínima/máxima vêm juntas e a mínima é menor que a máxima', () => {
+  const ok = A.validar({ ganho: 1, escala_min: '10', escala_max: '60,5' }, 'AI3', exigir);
+  assert.strictEqual(ok.escala_min, 10);
+  assert.strictEqual(ok.escala_max, 60.5);
+  assert.throws(() => A.validar({ ganho: 1, escala_min: '10' }, 'AI3', exigir), /AI3: informe a escala/);
+  assert.throws(() => A.validar({ ganho: 1, escala_max: '10' }, 'AI3', exigir), /AI3: informe a escala/);
+  assert.throws(() => A.validar({ ganho: 1, escala_min: '60', escala_max: '60' }, 'AI3', exigir), /AI3: a escala mínima/);
+  assert.throws(() => A.validar({ ganho: 1, escala_min: 'x', escala_max: '5' }, 'AI3', exigir), /AI3/);
 });
 
 test('validar rejeita ganho 0, limites invertidos, casas fora da faixa e histerese negativa', () => {

@@ -97,6 +97,8 @@ Cada salão tem `cameras` (RTSP) e cada câmera tem `camera_gatilhos` (ponto que
   `histerese`; eventos só nas transições. Regras em `src/analogico.js` (testadas); o coletor só lê AI se o CLP tem
   ponto AI monitorado (`qtd_ai`). Amostras vão para `amostras` a cada `AMOSTRA_INTERVALO_S`; o histórico
   (`/api/pontos/:id/historico`) agrupa no SQL sem `date_bin` (precisa rodar no PostgreSQL 13).
+  `escala_min`/`escala_max` (opcionais, sempre juntas e mín. < máx.; validadas em `analogico.validar`) definem a faixa de exibição:
+  grupo de gráficos em que **todos** os membros têm escala vira card de tubos verticais na Tela do mapa, senão mostra os mini-gráficos.
 - Colunas numéricas lidas pelo frontend usam `DOUBLE PRECISION`, não `NUMERIC` (o `pg` devolve NUMERIC como texto).
 - Módulos do frontend testados no Node não podem tocar `document` ao serem importados (`util.js` toca): ponha a parte
   pura num módulo próprio (ex.: `status-ponto.js`, `grafico.js`) e reexporte se preciso.
