@@ -267,7 +267,12 @@ function tuboDe(p, d) {
   const fmtValor = (v) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
   const lido = ['on', 'off', 'al'].includes(statusPonto(p, d)) && Number.isFinite(p.valor_num);
   const baixo = Number.isFinite(p.alarme_baixo) && p.alarme_baixo >= p.escala_min && p.alarme_baixo <= p.escala_max ? p.alarme_baixo : null;
+  // cor: vermelho = alarme (limite atingido ou ultrapassado); verde = dentro da escala; azul = fora da escala sem alarme
+  const v = p.valor_num;
+  const noLimite = Number.isFinite(p.alarme_baixo) && v <= p.alarme_baixo || Number.isFinite(p.alarme_alto) && v >= p.alarme_alto;
+  const nivel = !lido ? 'sem' : (p.em_alarme || noLimite) ? 'al' : (v < p.escala_min || v > p.escala_max) ? 'fora' : 'ok';
   return {
+    nivel,
     pct: lido ? pos(p.valor_num) : null,
     valor: lido ? fmtValor(p.valor_num) : '—',
     baixo: baixo === null ? null : pos(baixo),
@@ -304,10 +309,9 @@ function cardGrupo(g, slot) {
   const comEscala = membros.every(temEscala); // todos com faixa mín./máx.: níveis em tubos verticais em vez do histórico
   const tubos = membros.map((p) => {
     const d = store.dispositivo(p.dispositivo_id);
-    const s = statusPonto(p, d);
     const n = tuboDe(p, d);
     const rotuloBaixo = n.baixo === null ? '' : `<span class="tm-tubo-lim" style="bottom:${n.baixo}%">mín. ${esc(n.rotuloBaixo)}</span>`;
-    return `<div class="tm-tubo st-${s}" ${clicavel ? `data-grafico="${p.id}" style="cursor:pointer" title="Clique para ver o histórico completo"` : ''}>
+    return `<div class="tm-tubo n-${n.nivel}" ${clicavel ? `data-grafico="${p.id}" style="cursor:pointer" title="Clique para ver o histórico completo"` : ''}>
       <strong class="tm-tubo-valor">${esc(n.valor)}</strong>
       <div class="tm-tubo-area">
         <div class="tm-tubo-barra" role="img" aria-label="${esc(`${p.nome || `AI${p.numero}`}: ${textoStatus(p, d)}`)}">

@@ -317,7 +317,7 @@ Depois, na tela **Mapa**, carregue uma imagem do terreno e posicione os itens.
 | `dispositivos` | CLPs: IP, porta, unit id, intervalo, expansões, online/último contato/erro, posição no mapa |
 | `pontos` | I/O de cada CLP (`I`, `Q` e `AI`): monitorar, categoria, inversão, regra de alarme, **valor atual**, em_alarme, posição no mapa; nos AI também ganho, offset, unidade, casas, limites, histerese e `valor_num` |
 | `amostras` | histórico dos pontos analógicos (ponto, instante, valor), usado pelo gráfico |
-| `pontos.escala_min`/`escala_max` | faixa real da grandeza (opcional, AI): com ela em todos os pontos de um grupo, o card duplo mostra o nível atual em tubos verticais (preenchimento entre mín. e máx., traço do alarme baixo) em vez do histórico |
+| `pontos.escala_min`/`escala_max` | faixa real da grandeza (opcional, AI): com ela em todos os pontos de um grupo, o card duplo mostra o nível atual em tubos verticais (preenchimento entre mín. e máx., traço do alarme baixo; verde = dentro da escala, azul = fora da escala sem alarme, vermelho = limite de alarme atingido ou ultrapassado) em vez do histórico |
 | `grupos_grafico` | grupos de gráficos de um CLP (nome, tipo, posição do card duplo); os pontos apontam para o grupo por `pontos.grupo_id`/`grupo_ordem` |
 | `comandos` | comandos de rede de cada CLP (nome, NI, endereço VM/M, pulso) |
 | `cameras` | câmeras IP de cada salão (URL RTSP, usuário, senha, ativa, ordem) |

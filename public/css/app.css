@@ -356,9 +356,11 @@ body.modo-tela main { padding: 0; }
 .tm-grupo-valor { font-size: clamp(14px, 1.3vw, 20px); color: var(--texto); white-space: nowrap; }
 /* grupo com escala (mín./máx.): níveis atuais em tubos verticais, um por ponto */
 .tm-grupo-tubos { flex: 1; min-height: 0; display: flex; gap: 6px; border-top: 1px solid var(--borda); padding-top: 8px; }
-.tm-tubo { --cor: var(--info); flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.tm-tubo.st-al { --cor: var(--alarme); }
-.tm-tubo.st-of, .tm-tubo.st-nd { --cor: var(--offline); opacity: .7; }
+.tm-tubo { --cor: var(--offline); flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.tm-tubo.n-ok { --cor: var(--ligado); }   /* dentro da escala */
+.tm-tubo.n-fora { --cor: var(--info); }   /* fora da escala, sem alarme */
+.tm-tubo.n-al { --cor: var(--alarme); }   /* limite de alarme atingido ou ultrapassado */
+.tm-tubo.n-sem { opacity: .7; }           /* sem leitura / sem comunicação */
 .tm-tubo-valor { font-size: clamp(15px, 1.25vw, 20px); line-height: 1.1; color: var(--cor); white-space: nowrap; }
 .tm-tubo-area { flex: 1; min-height: 0; width: 100%; position: relative; }
 .tm-tubo-barra { position: absolute; left: 2px; top: 0; bottom: 0; width: clamp(26px, 2.4vw, 38px); border-radius: 8px; background: var(--fundo); border: 1px solid var(--borda); overflow: hidden; }
