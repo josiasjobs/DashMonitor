@@ -273,6 +273,8 @@ function tuboDe(p, d) {
   const nivel = !lido ? 'sem' : (p.em_alarme || noLimite) ? 'al' : (v < p.escala_min || v > p.escala_max) ? 'fora' : 'ok';
   return {
     nivel,
+    // percentual na escala sem limitar (0% = mín., 100% = máx.; fora da escala fica < 0% ou > 100%)
+    percentual: lido ? `${Math.round(((v - p.escala_min) / faixa) * 100).toLocaleString('pt-BR')}%` : '',
     pct: lido ? pos(p.valor_num) : null,
     valor: lido ? fmtValor(p.valor_num) : '—',
     baixo: baixo === null ? null : pos(baixo),
@@ -320,7 +322,8 @@ function cardGrupo(g, slot) {
         </div>
         <span class="tm-tubo-lim max">${esc(n.rotuloMax)}</span>${rotuloBaixo}<span class="tm-tubo-lim min">${esc(n.rotuloMin)}</span>
       </div>
-      <span class="tm-tubo-nome">${esc(p.nome || `AI${p.numero}`)}</span></div>`;
+      <span class="tm-tubo-nome">${esc(p.nome || `AI${p.numero}`)}</span>
+      ${n.percentual ? `<span class="tm-tubo-pct">${esc(n.percentual)}</span>` : ''}</div>`;
   }).join('');
   const blocos = membros.map((p) => {
     const d = store.dispositivo(p.dispositivo_id);
