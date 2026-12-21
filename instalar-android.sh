@@ -65,7 +65,7 @@ if [[ -f "$DEST/.env" ]]; then
   DB_PASS="$(sed -n 's/^DASH_DB_PASSWORD=//p' "$DEST/.env" | tail -n1)"
 fi
 if [[ -z "$DB_PASS" && -f "$DEST/.env" ]]; then
-  DB_PASS="$(sed -n 's|^DATABASE_URL=postgres://[^:]*:\\([^@]*\\)@.*|\\1|p' "$DEST/.env" | tail -n1)"
+  DB_PASS="$(grep '^DATABASE_URL=' "$DEST/.env" | tail -n1 | sed -E 's#^DATABASE_URL=postgres://[^:]+:([^@]+)@.*#\\1#')"
 fi
 [[ -n "$DB_PASS" ]] || DB_PASS="$(openssl rand -hex 24)"
 
