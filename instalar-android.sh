@@ -21,14 +21,6 @@ pkg install -y nodejs-lts git postgresql gh openssl
 
 command -v node >/dev/null || fail "Node.js não foi instalado."
 node -e 'if (+process.versions.node.split(".")[0] < 20) process.exit(1)' || fail "O DashMonitor exige Node.js 20 ou superior."
-command -v gh >/dev/null || fail "GitHub CLI (gh) não encontrado."
-
-if ! gh auth status --hostname github.com >/dev/null 2>&1; then
-  info "Autentique no GitHub. Escolha GitHub.com, HTTPS e login pelo navegador."
-  gh auth login
-fi
-gh auth status --hostname github.com >/dev/null 2>&1 || fail "A autenticação do GitHub não foi concluída."
-
 if [[ -d "$DEST/.git" ]]; then
   info "Repositório existente encontrado em $DEST."
   git -C "$DEST" remote set-url origin "https://github.com/$REPO.git"
@@ -36,7 +28,7 @@ if [[ -d "$DEST/.git" ]]; then
 else
   [[ ! -e "$DEST" ]] || fail "$DEST já existe e não é um clone Git. Renomeie a pasta ou faça backup antes de continuar."
   info "Clonando repositório privado..."
-  gh repo clone "$REPO" "$DEST" || fail "Falha ao clonar. Confira se sua conta tem acesso ao repositório."
+  git clone "https://github.com/$REPO.git" "$DEST" || fail "Falha ao clonar o repositório público."
 fi
 
 cd "$DEST"
@@ -67,11 +59,11 @@ fi
 if [[ -z "$DB_PASS" && -f "$DEST/.env" ]]; then
   DB_PASS="$(grep '^DATABASE_URL=' "$DEST/.env" | tail -n1 | sed -E 's#^DATABASE_URL=postgres://[^:]+:([^@]+)@.*#\\1#')"
 fi
-[[ -n "$DB_PASS" ]] || DB_PASS="$(openssl rand -hex 24)"
+[[ -n "$DB_PASS" ]] || DB_PASS="admin"
 
-psql -d postgres -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='dash') THEN CREATE ROLE dash LOGIN PASSWORD '$DB_PASS'; ELSE ALTER ROLE dash WITH LOGIN PASSWORD '$DB_PASS'; END IF; END \$\$;" >/dev/null
+psql -d postgres -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='admin') THEN CREATE ROLE admin LOGIN PASSWORD '$DB_PASS'; ELSE ALTER ROLE admin WITH LOGIN PASSWORD '$DB_PASS'; END IF; END \$\$;" >/dev/null
 if ! psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='dashmonitor'" | grep -q 1; then
-  createdb -U "$(whoami)" -O dash dashmonitor
+  createdb -U "$(whoami)" -O admin dashmonitor
 fi
 
 if [[ ! -f "$DEST/.env" ]]; then
@@ -84,7 +76,7 @@ if [[ ! -f "$DEST/.env" ]]; then
   SESSION_SECRET="$(openssl rand -hex 32)"
   cat > "$DEST/.env" <<ENV
 PORT=3000
-DATABASE_URL=postgres://dash:$DB_PASS@127.0.0.1:5432/dashmonitor
+DATABASE_URL=postgres://admin:$DB_PASS@127.0.0.1:5432/dashmonitor
 DASH_DB_PASSWORD=$DB_PASS
 SESSION_SECRET=$SESSION_SECRET
 ADMIN_LOGIN=$ADMIN_LOGIN
