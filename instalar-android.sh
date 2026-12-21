@@ -64,6 +64,9 @@ DB_PASS=""
 if [[ -f "$DEST/.env" ]]; then
   DB_PASS="$(sed -n 's/^DASH_DB_PASSWORD=//p' "$DEST/.env" | tail -n1)"
 fi
+if [[ -z "$DB_PASS" && -f "$DEST/.env" ]]; then
+  DB_PASS="$(sed -n 's|^DATABASE_URL=postgres://[^:]*:\\([^@]*\\)@.*|\\1|p' "$DEST/.env" | tail -n1)"
+fi
 [[ -n "$DB_PASS" ]] || DB_PASS="$(openssl rand -hex 24)"
 
 psql -d postgres -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='dash') THEN CREATE ROLE dash LOGIN PASSWORD '$DB_PASS'; ELSE ALTER ROLE dash WITH LOGIN PASSWORD '$DB_PASS'; END IF; END \$\$;" >/dev/null
@@ -129,7 +132,7 @@ case "${1:-status}" in
     if running; then echo "DashMonitor já está em execução (PID $(cat "$PIDFILE"))."; exit 0; fi
     db_start
     cd "$APP"
-    nohup npm start >> "$LOGFILE" 2>&1 </dev/null &
+    nohup node "$APP/src/server.js" >> "$LOGFILE" 2>&1 </dev/null &
     echo "$!" > "$PIDFILE"
     sleep 2
     if running; then echo "DashMonitor iniciado: http://localhost:3000"; else rm -f "$PIDFILE"; echo "Falha ao iniciar. Consulte: dashmonitor logs"; exit 1; fi
