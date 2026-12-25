@@ -405,4 +405,4 @@ as de texto são JSON de estado (`{"tipo":"conectando"}`, `{"tipo":"erro","mensa
 
 Desenvolvido por **Josias da Rosa** — **DJR STORE** · [djrstore.com.br](https://djrstore.com.br)
 
-Distribuído sob a licença MIT (veja [LICENSE](LICENSE)).
+Distribuído sob a licença MIT: veja [LICENSE](LICENSE) (original) ou a [tradução em português](LICENSE.pt-BR.md).
