@@ -400,3 +400,9 @@ as de texto são JSON de estado (`{"tipo":"conectando"}`, `{"tipo":"erro","mensa
 
 - Avisos locais extras em alarmes (ex.: acionar uma sirene/luz no LOGO! da guarita), já que não há internet para e-mail/WhatsApp.
 - Retenção/limpeza automática do histórico de eventos.
+
+## Autor e licença
+
+Desenvolvido por **Josias da Rosa** — **DJR STORE** · [djrstore.com.br](https://djrstore.com.br)
+
+Distribuído sob a licença MIT (veja [LICENSE](LICENSE)).
