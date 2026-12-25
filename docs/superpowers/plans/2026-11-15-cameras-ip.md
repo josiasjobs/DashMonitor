@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Cadastrar câmeras IP (RTSP) por salão, mostrar uma grade de preview ao vivo e abrir a câmera por cima do mapa na Tela do mapa quando um ponto do LOGO! liga.
+**Goal:** Cadastrar câmeras IP (RTSP) por local, mostrar uma grade de preview ao vivo e abrir a câmera por cima do mapa na Tela do mapa quando um ponto do LOGO! liga.
 
 **Architecture:** Um ffmpeg sob demanda por câmera converte RTSP em JPEGs (MJPEG). O servidor separa os quadros e os repassa por WebSocket (`/ws/camera/:id`) a cada navegador. No navegador, cada quadro vira um Blob num `<img>`. A abertura na Tela do mapa é calculada no frontend, a partir do estado dos pontos que já chega pelo WebSocket `/ws`.
 
@@ -67,7 +67,7 @@
 - Create: `test/esquema.test.js`
 
 **Interfaces:**
-- Produces: tabelas `cameras(id, salao_id, nome, url, usuario, senha, ativo, ordem)` e `camera_gatilhos(id, camera_id, ponto_id, canto, tamanho, manter_s)`, com o SQL exatamente como na seção "Banco" do spec (índice `idx_cameras_salao` incluso). Também `config.ffmpeg: string` e o script `npm test` → `node --test test/`.
+- Produces: tabelas `cameras(id, local_id, nome, url, usuario, senha, ativo, ordem)` e `camera_gatilhos(id, camera_id, ponto_id, canto, tamanho, manter_s)`, com o SQL exatamente como na seção "Banco" do spec (índice `idx_cameras_local` incluso). Também `config.ffmpeg: string` e o script `npm test` → `node --test test/`.
 
 - [ ] **Step 1: Escrever o teste** `test/esquema.test.js`, `schema tem as tabelas de câmeras`: lê `db/schema.sql` e verifica que contém `CREATE TABLE IF NOT EXISTS cameras`, `CREATE TABLE IF NOT EXISTS camera_gatilhos`, `CHECK (canto IN ('se', 'sd', 'ie', 'id'))`, `CHECK (tamanho IN ('p', 'm', 'g'))` e `CHECK (manter_s BETWEEN 0 AND 300)`. É só um teste de texto, porque não há banco nos testes.
 - [ ] **Step 2: Rodar** `npm test`. Esperado: FAIL (as tabelas não existem e o script `test` ainda não existe; adicione o script primeiro e rode de novo).
@@ -151,13 +151,13 @@
 - Consumes: `ServicoCameras.recarregar(id)` (Task 3), como `cameras` em `criarApi`.
 - Produces:
   - `validarCamera(corpo: object, exigir: (cond, msg) => void): { nome, url, usuario, senha, ativo, ordem, gatilhos: [{ id?: number, ponto_id: number, canto, tamanho, manter_s }] }`. `senha` vem `undefined` quando o campo está vazio ou ausente (significa manter a atual). Valores padrão: `canto 'sd'`, `tamanho 'm'`, `manter_s 0`, `ativo true`.
-  - `/api/estado`: `cameras: [{ id, salao_id, nome, url, ativo, ordem, tem_senha: boolean }]` (sem `usuario` e sem `senha`) (selecione as colunas explicitamente, nunca `SELECT *`) e `camera_gatilhos: [...]`.
-  - `POST /api/cameras` (admin, corpo com `salao_id`), `PUT /api/cameras/:id` (admin), `DELETE /api/cameras/:id` (admin). As respostas seguem o mesmo formato de câmera do `/estado`. `usuario` só aparece em `GET /api/cameras/:id` (admin), para preencher o formulário; a senha nunca aparece.
-- Mensagens de validação exatas: `'Informe o nome da câmera'`, `'A URL deve começar com rtsp:// ou rtsps://'`, `'Não coloque usuário e senha na URL; use os campos próprios'`, `'Canto inválido'`, `'Tamanho inválido'`, `'Tempo para manter aberta deve ser de 0 a 300 s'`, `'O ponto do gatilho precisa ser de um CLP do mesmo salão da câmera'`, `'Ponto repetido nos gatilhos'`.
+  - `/api/estado`: `cameras: [{ id, local_id, nome, url, ativo, ordem, tem_senha: boolean }]` (sem `usuario` e sem `senha`) (selecione as colunas explicitamente, nunca `SELECT *`) e `camera_gatilhos: [...]`.
+  - `POST /api/cameras` (admin, corpo com `local_id`), `PUT /api/cameras/:id` (admin), `DELETE /api/cameras/:id` (admin). As respostas seguem o mesmo formato de câmera do `/estado`. `usuario` só aparece em `GET /api/cameras/:id` (admin), para preencher o formulário; a senha nunca aparece.
+- Mensagens de validação exatas: `'Informe o nome da câmera'`, `'A URL deve começar com rtsp:// ou rtsps://'`, `'Não coloque usuário e senha na URL; use os campos próprios'`, `'Canto inválido'`, `'Tamanho inválido'`, `'Tempo para manter aberta deve ser de 0 a 300 s'`, `'O ponto do gatilho precisa ser de um CLP do mesmo local da câmera'`, `'Ponto repetido nos gatilhos'`.
 
-- [ ] **Step 1: Escrever os testes** de `validarCamera` com um `exigir` que lança `Error(msg)`: um caso válido completo normalizado (com espaços aparados); cada mensagem acima, exceto a do salão (essa depende do banco); `senha: ''` → `undefined`; `manter_s: 301` → erro; `url: 'rtsp://a:b@h/x'` → erro de credenciais.
+- [ ] **Step 1: Escrever os testes** de `validarCamera` com um `exigir` que lança `Error(msg)`: um caso válido completo normalizado (com espaços aparados); cada mensagem acima, exceto a do local (essa depende do banco); `senha: ''` → `undefined`; `manter_s: 301` → erro; `url: 'rtsp://a:b@h/x'` → erro de credenciais.
 - [ ] **Step 2: Rodar** e ver FAIL.
-- [ ] **Step 3: Implementar** `validar.js` e as rotas. Grave os gatilhos dentro de `db.transacao` no padrão de `salvarComandos` (`api.js:278`). A checagem do salão é uma query que junta `pontos → dispositivos → edificios` e compara o `salao_id`. Depois de gravar ou excluir: `cameras.recarregar(id)` e `notificar('config', {})`. Em `src/server.js`, crie o `ServicoCameras` (com `buscarCamera` = `SELECT id, url, usuario, senha, ativo FROM cameras WHERE id = $1`) e passe para `criarApi`. Acrescente `'cameras', 'camera_gatilhos'` ao fim de `TABELAS`, e as referências obrigatórias (`cameras.salao_id → saloes`, `camera_gatilhos.camera_id → cameras`, `camera_gatilhos.ponto_id → pontos`) no mapa da linha ~20 de `backup.js`.
+- [ ] **Step 3: Implementar** `validar.js` e as rotas. Grave os gatilhos dentro de `db.transacao` no padrão de `salvarComandos` (`api.js:278`). A checagem do local é uma query que junta `pontos → dispositivos → edificios` e compara o `local_id`. Depois de gravar ou excluir: `cameras.recarregar(id)` e `notificar('config', {})`. Em `src/server.js`, crie o `ServicoCameras` (com `buscarCamera` = `SELECT id, url, usuario, senha, ativo FROM cameras WHERE id = $1`) e passe para `criarApi`. Acrescente `'cameras', 'camera_gatilhos'` ao fim de `TABELAS`, e as referências obrigatórias (`cameras.local_id → locais`, `camera_gatilhos.camera_id → cameras`, `camera_gatilhos.ponto_id → pontos`) no mapa da linha ~20 de `backup.js`.
 - [ ] **Step 4: Verificar.** `npm test` PASS; `node --check` em `api.js`, `backup.js`, `server.js`. Com o servidor na porta 3017, use `curl` com o cookie do admin: crie uma câmera com senha, confira que `/api/estado` traz `tem_senha: true` e não tem `senha` nem `usuario`, e que um PUT sem senha mantém `tem_senha: true`. Faça um backup e restaure: as câmeras e os gatilhos voltam.
 - [ ] **Step 5: Commit** `feat(cameras): API, validação e backup`
 
@@ -191,7 +191,7 @@
 **Interfaces:**
 - Consumes: `/ws/camera/:id` (Task 5); `store.estado.cameras` (Task 4).
 - Produces: `abrirVideo(img: HTMLImageElement, cameraId: number, aoEstado?: (estado: 'conectando'|'ao-vivo'|'sem-sinal', mensagem?: string) => void): { fechar(): void }`. Cada quadro binário vira `URL.createObjectURL(new Blob([dado], { type: 'image/jpeg' }))`, e o URL anterior é revogado no `load` do novo. Fechamento inesperado → `'sem-sinal'` e reconexão em 3 s. Fechamento com 4404 → `'sem-sinal'` com a mensagem `'Câmera indisponível'`, sem reconectar. `fechar()` fecha o ws, revoga o último URL e cancela a reconexão.
-- A tela `cameras.js` segue o formato dos módulos de tela (`{ titulo: 'Câmeras', render, atualizar, sair }`): grade das câmeras **ativas** do `store.salaoAtual()` ordenadas por `ordem, nome`, 2 colunas (1 em `max-width: 760px`), nome + selo de estado por câmera; clique abre o modal grande (`abrirModal` de `util.js`) com outro `abrirVideo`, fechado junto com o modal; sem câmeras → cartão vazio "Nenhuma câmera cadastrada para este salão. Cadastre em Configurações › Câmeras." `atualizar('config')` refaz a grade; `sair()` fecha todos os vídeos.
+- A tela `cameras.js` segue o formato dos módulos de tela (`{ titulo: 'Câmeras', render, atualizar, sair }`): grade das câmeras **ativas** do `store.localAtual()` ordenadas por `ordem, nome`, 2 colunas (1 em `max-width: 760px`), nome + selo de estado por câmera; clique abre o modal grande (`abrirModal` de `util.js`) com outro `abrirVideo`, fechado junto com o modal; sem câmeras → cartão vazio "Nenhuma câmera cadastrada para este local. Cadastre em Configurações › Câmeras." `atualizar('config')` refaz a grade; `sair()` fecha todos os vídeos.
 
 - [ ] **Step 1: Implementar** os dois módulos, a rota e o menu (ícone SVG inline no estilo dos outros itens do `<nav>`).
 - [ ] **Step 2: Verificar a sintaxe.** `node --input-type=module --check < public/js/camera-video.js` e o mesmo para `cameras.js` e `app.js`.
@@ -245,10 +245,10 @@
 
 **Interfaces:**
 - Consumes: `POST/PUT/DELETE /api/cameras`, `GET /api/cameras/:id` (Task 4); `abrirVideo` (Task 6).
-- Produces: a aba `cameras` ("Câmeras"), com a lista das câmeras do salão atual (nome, URL, ativo, quantidade de gatilhos, botões editar/excluir com confirmação) e um formulário em modal com:
+- Produces: a aba `cameras` ("Câmeras"), com a lista das câmeras do local atual (nome, URL, ativo, quantidade de gatilhos, botões editar/excluir com confirmação) e um formulário em modal com:
   - Nome, URL RTSP (dica abaixo do campo: "Use a URL do substream da câmera (resolução menor) — ex.: rtsp://192.168.1.20:554/Streaming/Channels/102"), usuário, senha (`placeholder="mantida"` quando `tem_senha`), ativo.
   - Botão "Testar", que só funciona com a câmera já salva: abre `abrirVideo` dentro do modal. Com alterações não salvas, mostre o aviso "Salve para testar com os dados novos".
-  - A lista de gatilhos (adicionar e remover linhas): select de ponto com os pontos `monitorar` dos CLPs do salão, no formato `"<CLP> · <I|Q><n> — <nome>"`; select de canto (Superior esquerdo / Superior direito / Inferior esquerdo / Inferior direito); tamanho (Pequeno / Médio / Grande); "Manter aberta por (s)", número de 0 a 300.
+  - A lista de gatilhos (adicionar e remover linhas): select de ponto com os pontos `monitorar` dos CLPs do local, no formato `"<CLP> · <I|Q><n> — <nome>"`; select de canto (Superior esquerdo / Superior direito / Inferior esquerdo / Inferior direito); tamanho (Pequeno / Médio / Grande); "Manter aberta por (s)", número de 0 a 300.
   - Os erros da API aparecem com `toast(err.message, 'erro')`, como nas outras abas.
 
 - [ ] **Step 1: Implementar** seguindo o padrão do formulário de dispositivo com comandos (lista dinâmica de linhas).

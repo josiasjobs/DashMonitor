@@ -1,4 +1,4 @@
-// Tela "Configurações" (somente administradores): salões, edifícios, CLPs LOGO! e usuários.
+// Tela "Configurações" (somente administradores): locais, edifícios, CLPs LOGO! e usuários.
 import { store, recarregarEstado } from './app.js';
 import { api, esc, toast, abrirModal, fecharModal, confirmar, NOMES_CATEGORIA, CATEGORIAS, icone, dataHora, formatarValor } from './util.js';
 import { LISTA_ICONES } from './icones.js';
@@ -29,7 +29,7 @@ function render(el) {
   raiz = el;
   el.innerHTML = `
     <div class="abas">
-      ${[['dispositivos', 'Dispositivos (CLP)'], ['edificios', 'Edifícios'], ['saloes', 'Salões'], ['cameras', 'Câmeras'], ['categorias', 'Categorias'], ['usuarios', 'Usuários'], ['backup', 'Backup']]
+      ${[['dispositivos', 'Dispositivos (CLP)'], ['edificios', 'Edifícios'], ['locais', 'Locais'], ['cameras', 'Câmeras'], ['categorias', 'Categorias'], ['usuarios', 'Usuários'], ['backup', 'Backup']]
         .map(([k, v]) => `<button data-aba="${k}" class="${aba === k ? 'ativo' : ''}">${v}</button>`).join('')}
     </div>
     <div id="aba"></div>`;
@@ -40,7 +40,7 @@ function render(el) {
 
 function desenharAba() {
   const el = raiz.querySelector('#aba');
-  if (aba === 'saloes') el.innerHTML = abaSaloes();
+  if (aba === 'locais') el.innerHTML = abaLocais();
   else if (aba === 'edificios') el.innerHTML = abaEdificios();
   else if (aba === 'dispositivos') el.innerHTML = abaDispositivos();
   else if (aba === 'backup') el.innerHTML = abaBackup();
@@ -51,26 +51,26 @@ function desenharAba() {
 
 const cartao = (titulo, botao, corpo) => `<div class="cartao"><div class="cartao-topo"><h2>${titulo}</h2>${botao}</div>${corpo}</div>`;
 
-function abaSaloes() {
-  const s = store.estado.saloes;
-  return cartao('Salões de Assembleia', '<button class="btn primario" data-novo="salao">+ Novo salão</button>', s.length ? `
+function abaLocais() {
+  const s = store.estado.locais;
+  return cartao('Locais', '<button class="btn primario" data-novo="local">+ Novo local</button>', s.length ? `
     <div class="tabela-wrap"><table><thead><tr><th>Nome</th><th>Endereço</th><th>Edifícios</th><th>Mapa</th><th>Monitoramento</th><th></th></tr></thead><tbody>
     ${s.map((x) => `<tr><td>${esc(x.nome)}</td><td>${esc(x.endereco || '')}</td><td>${store.edificiosDo(x.id).length}</td>
       <td>${x.imagem_mapa ? '✔' : '<span class="mudo">—</span>'}</td>
       <td>${x.ativo ? '<span class="badge on">Ativo</span>' : '<span class="badge ina">Desativado</span>'}</td>
       <td style="text-align:right;white-space:nowrap">
-      <button class="btn pequeno" data-ativo-salao="${x.id}:${x.ativo ? 0 : 1}">${x.ativo ? 'Desativar' : 'Ativar'}</button>
-      <button class="btn pequeno" data-editar="salao:${x.id}">Editar</button>
-      <button class="btn pequeno perigo" data-excluir="salao:${x.id}">Excluir</button></td></tr>`).join('')}
-    </tbody></table></div>` : '<div class="vazio">Nenhum salão cadastrado.</div>');
+      <button class="btn pequeno" data-ativo-local="${x.id}:${x.ativo ? 0 : 1}">${x.ativo ? 'Desativar' : 'Ativar'}</button>
+      <button class="btn pequeno" data-editar="local:${x.id}">Editar</button>
+      <button class="btn pequeno perigo" data-excluir="local:${x.id}">Excluir</button></td></tr>`).join('')}
+    </tbody></table></div>` : '<div class="vazio">Nenhum local cadastrado.</div>');
 }
 
 function abaEdificios() {
   const e = store.estado.edificios;
-  const botao = store.estado.saloes.length ? '<button class="btn primario" data-novo="edificio">+ Novo edifício</button>' : '<span class="mudo pequeno">Cadastre um salão primeiro</span>';
-  return cartao('Edifícios / locais', botao, e.length ? `
-    <div class="tabela-wrap"><table><thead><tr><th>Nome</th><th>Tipo</th><th>Salão</th><th>CLPs</th><th></th></tr></thead><tbody>
-    ${e.map((x) => `<tr><td>${esc(x.nome)}</td><td>${TIPOS_EDIFICIO[x.tipo] || esc(x.tipo)}</td><td>${esc(store.salao(x.salao_id)?.nome)}</td>
+  const botao = store.estado.locais.length ? '<button class="btn primario" data-novo="edificio">+ Novo edifício</button>' : '<span class="mudo pequeno">Cadastre um local primeiro</span>';
+  return cartao('Edifícios', botao, e.length ? `
+    <div class="tabela-wrap"><table><thead><tr><th>Nome</th><th>Tipo</th><th>Local</th><th>CLPs</th><th></th></tr></thead><tbody>
+    ${e.map((x) => `<tr><td>${esc(x.nome)}</td><td>${TIPOS_EDIFICIO[x.tipo] || esc(x.tipo)}</td><td>${esc(store.local(x.local_id)?.nome)}</td>
       <td>${store.dispositivosDo(x.id).length}</td>
       <td style="text-align:right;white-space:nowrap"><button class="btn pequeno" data-editar="edificio:${x.id}">Editar</button>
       <button class="btn pequeno perigo" data-excluir="edificio:${x.id}">Excluir</button></td></tr>`).join('')}
@@ -81,16 +81,16 @@ function abaDispositivos() {
   const d = store.estado.dispositivos;
   const botao = store.estado.edificios.length ? '<button class="btn primario" data-novo="dispositivo">+ Adicionar dispositivo</button>' : '<span class="mudo pequeno">Cadastre um edifício primeiro</span>';
   return cartao('Dispositivos (CLP Siemens LOGO!)', botao, d.length ? `
-    <div class="tabela-wrap"><table><thead><tr><th>Dispositivo</th><th>Local</th><th>Conexão</th><th>Monitorados</th><th>Status</th><th></th></tr></thead><tbody>
+    <div class="tabela-wrap"><table><thead><tr><th>Dispositivo</th><th>Edifício</th><th>Conexão</th><th>Monitorados</th><th>Status</th><th></th></tr></thead><tbody>
     ${d.map((x) => {
       const ed = store.edificio(x.edificio_id);
       const mon = store.pontosDo(x.id).map((p) => `${p.tipo_io}${p.numero}`).join(' ');
       return `<tr><td><strong>${esc(x.nome)}</strong><div class="mudo pequeno">${esc(x.modelo)}</div></td>
-        <td>${esc(ed?.nome)}<div class="mudo pequeno">${esc(store.salao(ed?.salao_id)?.nome)}</div></td>
+        <td>${esc(ed?.nome)}<div class="mudo pequeno">${esc(store.local(ed?.local_id)?.nome)}</div></td>
         <td class="mono pequeno">${esc(x.ip)}:${x.porta}<div class="mudo">unit ${x.unit_id} · ${x.intervalo_ms} ms</div></td>
         <td class="mono pequeno">${mon || '<span class="mudo">nenhum</span>'}</td>
         <td>${!x.ativo ? '<span class="badge ina">Desativado</span>'
-          : !x.monitorando ? '<span class="badge ina" title="O monitoramento do salão está desativado">Salão desativado</span>' : x.online ? '<span class="badge on">Online</span>' : `<span class="badge off" title="${esc(x.ultimo_erro || '')}">Offline</span>`}</td>
+          : !x.monitorando ? '<span class="badge ina" title="O monitoramento do local está desativado">Local desativado</span>' : x.online ? '<span class="badge on">Online</span>' : `<span class="badge off" title="${esc(x.ultimo_erro || '')}">Offline</span>`}</td>
         <td style="text-align:right;white-space:nowrap"><button class="btn pequeno" data-grupos="${x.id}" title="Grupos de gráficos: card duplo na Tela do mapa com o histórico de até 3 entradas analógicas">Grupos${(store.estado.grupos || []).filter((g) => g.dispositivo_id === x.id).length ? ` (${(store.estado.grupos || []).filter((g) => g.dispositivo_id === x.id).length})` : ''}</button>
         <button class="btn pequeno" data-editar="dispositivo:${x.id}">Editar</button>
         <button class="btn pequeno perigo" data-excluir="dispositivo:${x.id}">Excluir</button></td></tr>`;
@@ -100,14 +100,14 @@ function abaDispositivos() {
 
 function abaCameras() {
   const lista = store.estado.cameras || [];
-  const botao = store.estado.saloes.length ? '<button class="btn primario" data-novo="camera">+ Nova câmera</button>' : '<span class="mudo pequeno">Cadastre um salão primeiro</span>';
+  const botao = store.estado.locais.length ? '<button class="btn primario" data-novo="camera">+ Nova câmera</button>' : '<span class="mudo pequeno">Cadastre um local primeiro</span>';
   const gatilhos = (id) => (store.estado.camera_gatilhos || []).filter((g) => g.camera_id === id).length;
   return cartao('Câmeras IP (RTSP)', botao, `
     <p class="mudo pequeno" style="margin-top:-6px">Somente visualização. As câmeras aparecem na tela <b>Câmeras</b> e podem abrir sozinhas na
       <b>Tela do mapa</b> enquanto um ponto (entrada ou saída) estiver ligado — configure isso no botão 📷 da linha do ponto,
       ao editar o dispositivo (CLP).</p>
-    ${lista.length ? `<div class="tabela-wrap"><table><thead><tr><th>Câmera</th><th>Salão</th><th>URL RTSP</th><th>Gatilhos</th><th>Status</th><th></th></tr></thead><tbody>
-    ${lista.map((c) => `<tr><td><strong>${esc(c.nome)}</strong></td><td>${esc(store.salao(c.salao_id)?.nome || '')}</td>
+    ${lista.length ? `<div class="tabela-wrap"><table><thead><tr><th>Câmera</th><th>Local</th><th>URL RTSP</th><th>Gatilhos</th><th>Status</th><th></th></tr></thead><tbody>
+    ${lista.map((c) => `<tr><td><strong>${esc(c.nome)}</strong></td><td>${esc(store.local(c.local_id)?.nome || '')}</td>
       <td class="mono pequeno">${esc(c.url)}${c.tem_senha ? ' <span class="mudo" title="Com usuário e senha">🔒</span>' : ''}</td>
       <td>${gatilhos(c.id) || '<span class="mudo">—</span>'}</td>
       <td>${c.ativo ? '<span class="badge on">Ativa</span>' : '<span class="badge ina">Desativada</span>'}</td>
@@ -161,7 +161,7 @@ function formCategoria(c) {
 
 function abaBackup() {
   return cartao('Backup das configurações', '', `
-    <p>O backup é um arquivo <span class="mono">.json</span> com o cadastro completo: <b>salões, edifícios, CLPs, pontos, comandos de rede, câmeras (com usuário e senha) e imagens dos mapas</b>.
+    <p>O backup é um arquivo <span class="mono">.json</span> com o cadastro completo: <b>locais, edifícios, CLPs, pontos, comandos de rede, câmeras (com usuário e senha) e imagens dos mapas</b>.
     Usuários e histórico de eventos <b>não</b> entram.</p>
     <p class="mudo pequeno">Para migrar para outro computador: instale o DashMonitor lá, entre como administrador e restaure o arquivo.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
@@ -178,13 +178,13 @@ async function aoEscolherBackup(e) {
   const arquivo = e.target.files[0];
   e.target.value = '';
   if (!arquivo) return;
-  if (!(await confirmar(`Restaurar "${arquivo.name}"? Todo o cadastro atual (salões, edifícios, CLPs, pontos, comandos, câmeras e mapas) `
+  if (!(await confirmar(`Restaurar "${arquivo.name}"? Todo o cadastro atual (locais, edifícios, CLPs, pontos, comandos, câmeras e mapas) `
     + 'será substituído pelo conteúdo do arquivo. Faça um backup antes se tiver dúvida.', { botao: 'Restaurar', perigo: true }))) return;
   const formData = new FormData();
   formData.append('arquivo', arquivo);
   try {
     const { resumo } = await api('/backup/restaurar', { metodo: 'POST', formData });
-    toast(`Backup restaurado: ${resumo.saloes} salão(ões), ${resumo.edificios} edifício(s), ${resumo.dispositivos} CLP(s), ${resumo.pontos} ponto(s)`, 'ok', 8000);
+    toast(`Backup restaurado: ${resumo.locais} local(ões), ${resumo.edificios} edifício(s), ${resumo.dispositivos} CLP(s), ${resumo.pontos} ponto(s)`, 'ok', 8000);
     await recarregarEstado();
   } catch (err) { toast(err.message, 'erro', 8000); }
 }
@@ -204,17 +204,17 @@ async function abaUsuarios() {
 
 // ------------------------------------------------------------------ ações
 async function aoClicar(e) {
-  const b = e.target.closest('[data-aba],[data-novo],[data-editar],[data-excluir],[data-ativo-salao],[data-backup],[data-grupos]');
+  const b = e.target.closest('[data-aba],[data-novo],[data-editar],[data-excluir],[data-ativo-local],[data-backup],[data-grupos]');
   if (!b) return;
   if (b.dataset.grupos) return abrirGrupos(Number(b.dataset.grupos));
   if (b.dataset.backup) return raiz.querySelector('#arquivo-backup').click();
-  if (b.dataset.ativoSalao) {
-    const [id, valor] = b.dataset.ativoSalao.split(':').map(Number);
-    const nome = store.salao(id)?.nome;
-    if (!valor && !(await confirmar(`Desativar o monitoramento de "${nome}"? A coleta de todos os CLPs deste salão será parada `
+  if (b.dataset.ativoLocal) {
+    const [id, valor] = b.dataset.ativoLocal.split(':').map(Number);
+    const nome = store.local(id)?.nome;
+    if (!valor && !(await confirmar(`Desativar o monitoramento de "${nome}"? A coleta de todos os CLPs deste local será parada `
       + '(sem leituras, alarmes ou comandos). O cadastro, o mapa e o histórico são mantidos.', { botao: 'Desativar', perigo: true }))) return;
     try {
-      await api(`/saloes/${id}/ativo`, { metodo: 'PUT', corpo: { ativo: !!valor } });
+      await api(`/locais/${id}/ativo`, { metodo: 'PUT', corpo: { ativo: !!valor } });
       toast(valor ? 'Monitoramento ativado' : 'Monitoramento desativado', 'ok');
       await recarregarEstado();
       desenharAba();
@@ -237,7 +237,7 @@ async function aoClicar(e) {
   if (b.dataset.excluir) {
     const [tipo, id] = b.dataset.excluir.split(':');
     const avisos = {
-      salao: 'Excluir este salão? Todos os edifícios, CLPs, pontos e o histórico de eventos dele serão apagados.',
+      local: 'Excluir este local? Todos os edifícios, CLPs, pontos e o histórico de eventos dele serão apagados.',
       edificio: 'Excluir este edifício? Os CLPs, pontos e o histórico dele serão apagados.',
       dispositivo: 'Excluir este dispositivo? Os pontos e o histórico dele serão apagados.',
       usuario: 'Excluir este usuário?',
@@ -245,7 +245,7 @@ async function aoClicar(e) {
       camera: 'Excluir esta câmera? Os gatilhos dela na Tela do mapa também serão removidos.',
     };
     if (!(await confirmar(avisos[tipo], { botao: 'Excluir', perigo: true }))) return;
-    const rota = { salao: 'saloes', edificio: 'edificios', dispositivo: 'dispositivos', usuario: 'usuarios', categoria: 'categorias', camera: 'cameras' }[tipo];
+    const rota = { local: 'locais', edificio: 'edificios', dispositivo: 'dispositivos', usuario: 'usuarios', categoria: 'categorias', camera: 'cameras' }[tipo];
     try {
       await api(`/${rota}/${id}`, { metodo: 'DELETE' });
       toast('Excluído', 'ok');
@@ -263,7 +263,7 @@ function avisoExcluirCategoria(id) {
 
 function abrirFormulario(tipo, id, item) {
   if (tipo === 'categoria') return formCategoria(item);
-  if (tipo === 'salao') return formSalao(id);
+  if (tipo === 'local') return formLocal(id);
   if (tipo === 'edificio') return formEdificio(id);
   if (tipo === 'dispositivo') return formDispositivo(id);
   if (tipo === 'usuario') return formUsuario(item);
@@ -294,28 +294,28 @@ function modalForm(titulo, corpo, aoSalvar, { estreito = true, largo = false } =
   return c;
 }
 
-function formSalao(id) {
-  const s = id ? store.salao(id) : {};
-  modalForm(id ? 'Editar salão' : 'Novo salão', `
-    <label>Nome do salão <input name="nome" value="${esc(s.nome || '')}" required placeholder="Ex.: Salão de Assembleias de ..."></label>
+function formLocal(id) {
+  const s = id ? store.local(id) : {};
+  modalForm(id ? 'Editar local' : 'Novo local', `
+    <label>Nome do local <input name="nome" value="${esc(s.nome || '')}" required placeholder="Ex.: Sede, Condomínio, Fábrica..."></label>
     <label>Endereço <input name="endereco" value="${esc(s.endereco || '')}"></label>
     <p class="mudo pequeno" style="margin:0">A imagem de satélite / planta é carregada na tela <b>Mapa</b>.</p>`,
   async (f) => {
     const corpo = { nome: f.nome.value, endereco: f.endereco.value };
-    const r = await api(id ? `/saloes/${id}` : '/saloes', { metodo: id ? 'PUT' : 'POST', corpo });
-    if (!id) store.definirSalao(r.id);
+    const r = await api(id ? `/locais/${id}` : '/locais', { metodo: id ? 'PUT' : 'POST', corpo });
+    if (!id) store.definirLocal(r.id);
   });
 }
 
 function formEdificio(id) {
-  const e = id ? store.edificio(id) : { salao_id: store.salaoAtual(), tipo: 'outro' };
+  const e = id ? store.edificio(id) : { local_id: store.localAtual(), tipo: 'outro' };
   modalForm(id ? 'Editar edifício' : 'Novo edifício', `
-    <label>Salão <select name="salao_id">${store.estado.saloes.map((s) => `<option value="${s.id}" ${s.id === e.salao_id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></label>
-    <label>Nome do edifício / local <input name="nome" value="${esc(e.nome || '')}" required placeholder="Ex.: Guarita, Auditório, Caixa d'água"></label>
+    <label>Local <select name="local_id">${store.estado.locais.map((s) => `<option value="${s.id}" ${s.id === e.local_id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></label>
+    <label>Nome do edifício <input name="nome" value="${esc(e.nome || '')}" required placeholder="Ex.: Guarita, Auditório, Caixa d'água"></label>
     <label>Tipo <select name="tipo">${Object.entries(TIPOS_EDIFICIO).map(([k, v]) => `<option value="${k}" ${k === e.tipo ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
     <label>Descrição <textarea name="descricao" rows="2">${esc(e.descricao || '')}</textarea></label>`,
   async (f) => {
-    const corpo = { salao_id: Number(f.salao_id.value), nome: f.nome.value, tipo: f.tipo.value, descricao: f.descricao.value };
+    const corpo = { local_id: Number(f.local_id.value), nome: f.nome.value, tipo: f.tipo.value, descricao: f.descricao.value };
     await api(id ? `/edificios/${id}` : '/edificios', { metodo: id ? 'PUT' : 'POST', corpo });
   });
 }
@@ -338,7 +338,7 @@ function formUsuario(u) {
 async function formDispositivo(id) {
   let d = {
     nome: '', modelo: MODELOS[0], ip: '', porta: 502, unit_id: 1, intervalo_ms: 1000, ativo: true, expansoes: 0, pontos: [], comandos: [],
-    edificio_id: store.edificiosDo(store.salaoAtual())[0]?.id ?? store.estado.edificios[0]?.id,
+    edificio_id: store.edificiosDo(store.localAtual())[0]?.id ?? store.estado.edificios[0]?.id,
   };
   if (id) {
     try { d = await api(`/dispositivos/${id}`); } catch (err) { return toast(err.message, 'erro'); }
@@ -347,13 +347,13 @@ async function formDispositivo(id) {
       .map(({ camera_id, canto, tamanho, manter_s, quando }) => ({ camera_id, canto, tamanho, manter_s, quando })) }));
   }
 
-  const opcoesEdificio = store.estado.saloes.map((s) => `<optgroup label="${esc(s.nome)}">${store.edificiosDo(s.id)
+  const opcoesEdificio = store.estado.locais.map((s) => `<optgroup label="${esc(s.nome)}">${store.edificiosDo(s.id)
     .map((e) => `<option value="${e.id}" ${e.id === d.edificio_id ? 'selected' : ''}>${esc(e.nome)}</option>`).join('')}</optgroup>`).join('');
 
   const c = modalForm(id ? `Editar dispositivo — ${esc(d.nome)}` : 'Adicionar dispositivo', `
     <div class="grade-form">
       <label>Nome do dispositivo <input name="nome" value="${esc(d.nome)}" required placeholder="Ex.: LOGO Guarita"></label>
-      <label>Local (edifício) <select name="edificio_id">${opcoesEdificio}</select></label>
+      <label>Edifício <select name="edificio_id">${opcoesEdificio}</select></label>
       <label>Modelo (CPU) <input name="modelo" value="${esc(d.modelo)}" list="modelos"><datalist id="modelos">
         ${MODELOS.map((m) => `<option>${esc(m)}</option>`).join('')}</datalist></label>
       <label title="Módulo DM8 12/24R 6ED1055-1MB00-0BA2: +4 entradas e +4 saídas cada">Módulos de expansão DM8 (4E/4S)
@@ -369,9 +369,9 @@ async function formDispositivo(id) {
     <div>
       <h3 style="margin-bottom:4px">Entradas e saídas</h3>
       <p class="mudo pequeno" style="margin:0 0 8px">Marque quais I/O serão monitorados. Somente os marcados terão status gravado no PostgreSQL, aparecerão no painel/mapa e gerarão eventos.
-        <b>Card</b>: mostra o status em um card lateral da Tela do mapa (até 8 por salão; o lado é escolhido automaticamente e pode ser trocado na própria tela).</p>
+        <b>Card</b>: mostra o status em um card lateral da Tela do mapa (até 8 por local; o lado é escolhido automaticamente e pode ser trocado na própria tela).</p>
       <div class="tabela-wrap"><table class="io-tabela">
-        <thead><tr><th title="Monitorar">Mon.</th><th>I/O</th><th>Nome / função</th><th>Categoria</th><th title="Inverter lógica (contato NF)">Inv.</th><th>Alarme</th><th title="Crítico: em alarme, mostra um banner e uma faixa vermelha piscando em volta do mapa">Crít.</th><th>Texto ligado</th><th>Texto desligado</th><th title="Permitir comando remoto">Cmd.</th><th title="Exibir o status em um card lateral da Tela do mapa (máx. 8 por salão: 4 à esquerda e 4 à direita)">Card</th></tr></thead>
+        <thead><tr><th title="Monitorar">Mon.</th><th>I/O</th><th>Nome / função</th><th>Categoria</th><th title="Inverter lógica (contato NF)">Inv.</th><th>Alarme</th><th title="Crítico: em alarme, mostra um banner e uma faixa vermelha piscando em volta do mapa">Crít.</th><th>Texto ligado</th><th>Texto desligado</th><th title="Permitir comando remoto">Cmd.</th><th title="Exibir o status em um card lateral da Tela do mapa (máx. 8 por local: 4 à esquerda e 4 à direita)">Card</th></tr></thead>
         <tbody>${linhasIO(d.expansoes, d.pontos)}</tbody></table></div>
     </div>
     <div>
@@ -427,7 +427,7 @@ async function formDispositivo(id) {
     const b = e.target.closest('[data-horario]');
     if (b) abrirPopupHorario(b.closest('tr'));
     const cam = e.target.closest('[data-cameras]');
-    if (cam) abrirPopupCameras(cam.closest('tr'), store.edificio(Number(c.querySelector('[name=edificio_id]').value))?.salao_id);
+    if (cam) abrirPopupCameras(cam.closest('tr'), store.edificio(Number(c.querySelector('[name=edificio_id]').value))?.local_id);
   });
   ligarAnalogicas(c, id);
   c.querySelector('tbody').addEventListener('change', (e) => {
@@ -882,10 +882,10 @@ function lerGatilhosLinha(tr) {
 }
 
 /** Popup (sobre o formulário do CLP) com as câmeras que este ponto abre na Tela do mapa. Grava ao salvar o CLP. */
-function abrirPopupCameras(tr, salaoId) {
+function abrirPopupCameras(tr, localId) {
   const io = tr.dataset.io;
   const nome = tr.querySelector('[name=nome]').value.trim();
-  const cameras = (store.estado.cameras || []).filter((c) => c.salao_id === salaoId);
+  const cameras = (store.estado.cameras || []).filter((c) => c.local_id === localId);
   const gatilhos = lerGatilhosLinha(tr).map((g) => ({ ...g }));
 
   const ov = document.createElement('div');
@@ -901,7 +901,7 @@ function abrirPopupCameras(tr, salaoId) {
         <thead><tr><th>Câmera</th><th>Abrir quando</th><th>Canto</th><th>Tamanho</th><th title="Segue aberta por estes segundos depois que o ponto desliga">Manter (s)</th><th></th></tr></thead>
         <tbody id="g-linhas"></tbody></table></div>
         <div><button type="button" class="btn" id="g-add">+ Adicionar câmera</button></div>`
-        : `<div class="cartao vazio" style="padding:14px">Nenhuma câmera cadastrada no salão deste dispositivo.
+        : `<div class="cartao vazio" style="padding:14px">Nenhuma câmera cadastrada no local deste dispositivo.
             Cadastre em <b>Configurações › Câmeras</b>.</div>`}
       <p class="teste-erro pequeno" id="g-erro" style="margin:0"></p>
     </div>
@@ -961,18 +961,18 @@ function abrirPopupCameras(tr, salaoId) {
 }
 
 async function formCamera(id) {
-  let c = { salao_id: store.salaoAtual(), nome: '', url: '', usuario: '', ativo: true, ordem: 0, tem_senha: false, gatilhos: [] };
+  let c = { local_id: store.localAtual(), nome: '', url: '', usuario: '', ativo: true, ordem: 0, tem_senha: false, gatilhos: [] };
   if (id) {
     try { c = await api(`/cameras/${id}`); } catch (err) { return toast(err.message, 'erro'); }
   }
-  const salaoDoForm = (f) => (id ? c.salao_id : Number(f.salao_id.value));
+  const localDoForm = (f) => (id ? c.local_id : Number(f.local_id.value));
   let video = null;
   const pararTeste = () => { video?.fechar(); video = null; };
 
   const caixa = modalForm(id ? 'Editar câmera' : 'Nova câmera', `
     <div class="grade-form">
-      ${id ? `<label>Salão <input value="${esc(store.salao(c.salao_id)?.nome || '')}" disabled></label>`
-        : `<label>Salão <select name="salao_id">${store.estado.saloes.map((s) => `<option value="${s.id}" ${s.id === c.salao_id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></label>`}
+      ${id ? `<label>Local <input value="${esc(store.local(c.local_id)?.nome || '')}" disabled></label>`
+        : `<label>Local <select name="local_id">${store.estado.locais.map((s) => `<option value="${s.id}" ${s.id === c.local_id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></label>`}
       <label>Nome <input name="nome" value="${esc(c.nome)}" required placeholder="Ex.: Portão principal"></label>
       <label>Situação <select name="ativo"><option value="1" ${c.ativo ? 'selected' : ''}>Ativa</option><option value="0" ${c.ativo ? '' : 'selected'}>Desativada</option></select></label>
       <label>Ordem <input name="ordem" type="number" step="1" value="${c.ordem ?? 0}" title="Ordem na grade da tela Câmeras"></label>
@@ -994,7 +994,7 @@ async function formCamera(id) {
     </div>`,
   async (f) => {
     const corpo = {
-      salao_id: salaoDoForm(f), nome: f.nome.value, url: f.url.value.trim(), usuario: f.usuario.value.trim(), senha: f.senha.value,
+      local_id: localDoForm(f), nome: f.nome.value, url: f.url.value.trim(), usuario: f.usuario.value.trim(), senha: f.senha.value,
       ativo: f.ativo.value === '1', ordem: Number(f.ordem.value) || 0,
     };
     pararTeste();

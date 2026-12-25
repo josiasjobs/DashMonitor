@@ -6,9 +6,9 @@ Data: 2026-11-16. Complementa `2026-11-15-cameras-ip-design.md`.
 Ter uma grade de câmeras para deixar numa TV, igual à "Tela do mapa": janela dedicada, sem menus, com tela cheia.
 
 ## Aprovado pelo usuário
-- No topo do app há um botão **"Câmeras ↗"**, ao lado de "Tela do mapa ↗", que abre `#/tela-cameras/<salão>` numa nova janela.
-- A janela não tem menus. No topo ficam o nome do salão, o relógio, um seletor de salão, o botão **⛶ Tela cheia** e, para o visualizador, "Sair".
-- A grade tem todas as câmeras **ativas** do salão, na ordem do cadastro, e se ajusta à tela sem barra de rolagem:
+- No topo do app há um botão **"Câmeras ↗"**, ao lado de "Tela do mapa ↗", que abre `#/tela-cameras/<local>` numa nova janela.
+- A janela não tem menus. No topo ficam o nome do local, o relógio, um seletor de local, o botão **⛶ Tela cheia** e, para o visualizador, "Sair".
+- A grade tem todas as câmeras **ativas** do local, na ordem do cadastro, e se ajusta à tela sem barra de rolagem:
   - 1 câmera ocupa a tela inteira;
   - 2 a 4 câmeras ficam em 2×2;
   - 5 a 9 câmeras ficam em 3×3;
@@ -22,10 +22,10 @@ Ter uma grade de câmeras para deixar numa TV, igual à "Tela do mapa": janela d
 - Descartado: reaproveitar a tela "Câmeras" com um parâmetro "modo TV". Misturaria responsabilidades e ainda exigiria mexer no menu.
 
 ## Decisões minhas
-- **Seletor de salão:** troca o hash (`#/tela-cameras/<id>`).
+- **Seletor de local:** troca o hash (`#/tela-cameras/<id>`).
 - **Mudança no cadastro (`config`):** a grade só é refeita se mudar o conjunto de câmeras (id, nome, URL), para não reconectar à toa.
-- **Botões de alternar:** "🗺 Mapa" na tela de câmeras e "📷 Câmeras" na Tela do mapa, na mesma janela e no mesmo salão.
-- **Salão sem câmeras ativas:** a tela mostra um aviso e o botão do mapa.
+- **Botões de alternar:** "🗺 Mapa" na tela de câmeras e "📷 Câmeras" na Tela do mapa, na mesma janela e no mesmo local.
+- **Local sem câmeras ativas:** a tela mostra um aviso e o botão do mapa.
 
 ## Plano (execução inline)
 1. `public/js/tela-cameras.js`: render, grade, ampliar, relógio, tela cheia, sair e seletor; vídeos fechados em `sair()`.

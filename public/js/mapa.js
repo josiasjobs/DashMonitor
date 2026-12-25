@@ -1,7 +1,7 @@
-// Tela "Mapa": imagem de satélite / planta do salão com marcadores animados dos CLPs e sensores.
+// Tela "Mapa": imagem de satélite / planta do local com marcadores animados dos CLPs e sensores.
 // No modo de edição (admin) é possível carregar a imagem (com recorte) e posicionar cada item manualmente.
 // A visualização (só CLPs; clique mostra os pontos do CLP) fica em mapa-vista.js, compartilhada com a tela-mapa.
-import { store, seletorSalao } from './app.js';
+import { store, seletorLocal } from './app.js';
 import { api, esc, toast, icone, ICONES, armazenado, armazenar } from './util.js';
 import { recortarImagem } from './recorte.js';
 import { criarVista } from './mapa-vista.js';
@@ -17,25 +17,25 @@ const chave = (tipo, id) => `${tipo}:${id}`;
 
 function render(el) {
   raiz = el;
-  if (!store.estado.saloes.length) {
-    el.innerHTML = '<div class="cartao vazio">Cadastre um salão em Configurações para usar o mapa.</div>';
+  if (!store.estado.locais.length) {
+    el.innerHTML = '<div class="cartao vazio">Cadastre um local em Configurações para usar o mapa.</div>';
     return;
   }
-  const salao = store.salao(store.salaoAtual());
+  const local = store.local(store.localAtual());
   const admin = store.pode('admin');
   if (!admin) editando = false;
-  // CLPs do salão ainda sem posição: só aparecem na paleta do modo de edição, então avisa fora dele
-  const naoPosicionados = store.edificiosDo(store.salaoAtual())
+  // CLPs do local ainda sem posição: só aparecem na paleta do modo de edição, então avisa fora dele
+  const naoPosicionados = store.edificiosDo(store.localAtual())
     .flatMap((e) => store.dispositivosDo(e.id)).filter((d) => d.mapa_x === null).length;
   const avisoPosicionar = admin && !editando && naoPosicionados
-    ? `<div class="aviso-salao">${naoPosicionados} CLP(s) deste salão ainda não estão no mapa.
-        ${salao?.imagem_mapa ? '<button class="btn pequeno" data-acao="editar">Posicionar agora</button>'
+    ? `<div class="aviso-local">${naoPosicionados} CLP(s) deste local ainda não estão no mapa.
+        ${local?.imagem_mapa ? '<button class="btn pequeno" data-acao="editar">Posicionar agora</button>'
           : 'Carregue uma imagem do terreno para posicioná-los.'}</div>`
     : '';
 
   el.innerHTML = `
     <div class="barra">
-      <span id="sel-salao"></span>
+      <span id="sel-local"></span>
       <button class="btn icone" data-acao="zoom-" title="Diminuir zoom">−</button>
       <span class="mudo pequeno" id="zoom-valor">${Math.round(zoom * 100)}%</span>
       <button class="btn icone" data-acao="zoom+" title="Aumentar zoom">+</button>
@@ -43,7 +43,7 @@ function render(el) {
       <span class="espaco"></span>
       ${admin ? `
         <label class="btn" style="display:inline-block;color:var(--texto);font-size:14px">
-          ${salao?.imagem_mapa ? 'Trocar imagem' : 'Carregar imagem'}
+          ${local?.imagem_mapa ? 'Trocar imagem' : 'Carregar imagem'}
           <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" id="arquivo-mapa" hidden></label>
         <button class="btn ${editando ? 'primario' : ''}" data-acao="editar">${editando ? 'Concluir edição' : 'Editar posições'}</button>` : ''}
     </div>
@@ -59,11 +59,11 @@ function render(el) {
     <div class="banner-critico" id="banner-critico" role="alert" hidden></div>
     <div class="mapa-layout ${editando ? '' : 'sem-lateral'}">
       <div class="mapa-quadro" id="quadro">
-        ${salao?.imagem_mapa
+        ${local?.imagem_mapa
           ? `<div class="mapa-palco ${editando ? 'editando' : ''} ${etiquetas ? '' : 'sem-etiquetas'}" id="palco" style="width:${zoom * 100}%">
-               <img src="${esc(salao.imagem_mapa)}" alt="Mapa do salão ${esc(salao.nome)}"><div id="marcadores"></div><div id="popup"></div></div>`
+               <img src="${esc(local.imagem_mapa)}" alt="Mapa do local ${esc(local.nome)}"><div id="marcadores"></div><div id="popup"></div></div>`
           : `<div class="mapa-vazio"><div style="font-size:40px">🗺️</div>
-               <div><strong>Nenhuma imagem para este salão</strong><br>Carregue uma imagem de satélite ou a planta do terreno
+               <div><strong>Nenhuma imagem para este local</strong><br>Carregue uma imagem de satélite ou a planta do terreno
                para posicionar os CLPs e sensores.</div></div>`}
       </div>
       ${editando ? `<aside class="cartao"><div class="cartao-topo"><h2>Posicionar itens</h2></div>
@@ -71,7 +71,7 @@ function render(el) {
         <div class="paleta" id="paleta"></div></aside>` : ''}
     </div>`;
 
-  el.querySelector('#sel-salao').append(seletorSalao(() => { vista.limpar(); selecionado = null; render(raiz); }));
+  el.querySelector('#sel-local').append(seletorLocal(() => { vista.limpar(); selecionado = null; render(raiz); }));
   el.onclick = aoClicar;
   el.querySelector('#arquivo-mapa')?.addEventListener('change', enviarImagem);
   const palco = el.querySelector('#palco');
@@ -86,7 +86,7 @@ function render(el) {
 // ------------------------------------------------------------------ marcadores (mapa-vista.js)
 const vista = criarVista({
   obterPalco: () => raiz?.querySelector('#palco'),
-  salaoId: () => store.salaoAtual(),
+  localId: () => store.localAtual(),
   editando: () => editando,
   obterBanner: () => raiz?.querySelector('#banner-critico'),
   obterMoldura: () => raiz?.querySelector('#quadro'),
@@ -101,8 +101,8 @@ function desenharMarcadores() {
 function desenharPaleta() {
   const el = raiz?.querySelector('#paleta');
   if (!el) return;
-  const salaoId = store.salaoAtual();
-  const grupos = store.edificiosDo(salaoId).map((e) => {
+  const localId = store.localAtual();
+  const grupos = store.edificiosDo(localId).map((e) => {
     const itens = store.dispositivosDo(e.id).flatMap((d) => [
       itemPaleta('dispositivo', d.id, d.nome, `CLP · ${d.ip}`, ICONES.dispositivo, d.mapa_x !== null, true),
       ...store.pontosDo(d.id).map((p) => itemPaleta('ponto', p.id, p.nome || `${p.tipo_io}${p.numero}`,
@@ -110,7 +110,7 @@ function desenharPaleta() {
     ]);
     return itens.length ? `<div class="paleta-grupo">${esc(e.nome)}</div>${itens.join('')}` : '';
   }).join('');
-  el.innerHTML = grupos || '<div class="mudo pequeno">Nenhum CLP ou ponto monitorado neste salão.</div>';
+  el.innerHTML = grupos || '<div class="mudo pequeno">Nenhum CLP ou ponto monitorado neste local.</div>';
 }
 
 function itemPaleta(tipo, id, nome, sub, svg, posicionado, ehDisp) {
@@ -153,7 +153,7 @@ async function aoClicar(e) {
     selecionado = selecionado?.tipo === tipo && selecionado?.id === Number(id) ? null : { tipo, id: Number(id) };
     raiz.querySelector('#palco')?.classList.toggle('posicionando', !!selecionado);
     desenharPaleta();
-    if (selecionado && !raiz.querySelector('#palco')) toast('Carregue primeiro a imagem do salão', 'erro');
+    if (selecionado && !raiz.querySelector('#palco')) toast('Carregue primeiro a imagem do local', 'erro');
   }
 }
 
@@ -234,8 +234,8 @@ async function enviarImagem(ev) {
   const fd = new FormData();
   fd.append('imagem', arquivo);
   try {
-    const r = await api(`/saloes/${store.salaoAtual()}/imagem`, { metodo: 'POST', formData: fd });
-    store.salao(store.salaoAtual()).imagem_mapa = r.imagem_mapa;
+    const r = await api(`/locais/${store.localAtual()}/imagem`, { metodo: 'POST', formData: fd });
+    store.local(store.localAtual()).imagem_mapa = r.imagem_mapa;
     toast('Imagem do mapa atualizada', 'ok');
     editando = true;
     render(raiz);
@@ -243,7 +243,7 @@ async function enviarImagem(ev) {
 }
 
 export default {
-  titulo: 'Mapa do salão',
+  titulo: 'Mapa do local',
   render,
   atualizar(motivo) {
     if (!raiz?.isConnected) return;

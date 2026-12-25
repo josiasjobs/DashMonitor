@@ -2,14 +2,14 @@
 
 ## Intenção
 
-O DashMonitor será usado em vários salões, cada um com um programa de LOGO! e sensores diferentes.
+O DashMonitor será usado em vários locais, cada um com um programa de LOGO! e sensores diferentes.
 Hoje o app só lê bits (I e Q). Sensores como a PT100 do boiler (0–10 V, −20..100 °C) ou os
 transmissores de nível das caixas d'água (vários por CLP, cada um com ganho/offset próprio, em metros)
 ficam invisíveis: o app mostra se a resistência está ligada, mas não a temperatura nem o nível.
 
 Objetivo: o app passa a ler **entradas analógicas (AI1–AI8) do LOGO!**, converte para a grandeza real
 (°C, m, %...), mostra o valor atual no painel, no mapa e nos cards, avisa quando passa de limites e
-**desenha um gráfico de evolução**. Tudo configurável por ponto, sem mexer no código quando o salão muda.
+**desenha um gráfico de evolução**. Tudo configurável por ponto, sem mexer no código quando o local muda.
 
 Por que gráfico: facilita a visualização de nível e temperatura ao longo do tempo (pedido do usuário).
 

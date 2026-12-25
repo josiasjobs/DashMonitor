@@ -443,10 +443,10 @@ body.modo-tela main { padding: 0; }
   50% { box-shadow: 0 0 0 4px rgba(239, 68, 68, .25), 0 0 0 0 rgba(239, 68, 68, 0); }
 }
 
-/* aviso de salão com monitoramento desativado (Painel) */
-.aviso-salao { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding: 10px 14px;
+/* aviso de local com monitoramento desativado (Painel) */
+.aviso-local { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding: 10px 14px;
   border: 1px solid #854d0e; background: #2a2110; color: #fde68a; border-radius: 10px; }
-.aviso-salao[hidden] { display: none; }
+.aviso-local[hidden] { display: none; }
 
 /* botões dos comandos de rede (NI) no cartão do CLP e no balão do mapa */
 .comandos-rede { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; padding-top: 8px; border-top: 1px solid var(--borda); }
@@ -522,7 +522,7 @@ body.modo-tela main { padding: 0; }
 @keyframes tm-camera-abrir { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
 
 /* Tela de câmeras (janela dedicada): grade que ocupa toda a área abaixo do topo, sem rolagem */
-.tc-salao { width: auto; min-width: 150px; }
+.tc-local { width: auto; min-width: 150px; }
 .tc-grade { --colunas: 1; --linhas: 1; position: relative; flex: 1; min-height: 0; padding: 8px; display: grid; gap: 8px;
   grid-template-columns: repeat(var(--colunas), minmax(0, 1fr)); grid-template-rows: repeat(var(--linhas), minmax(0, 1fr)); }
 .tc-item { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--painel); border: 1px solid var(--borda);

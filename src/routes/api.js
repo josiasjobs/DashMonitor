@@ -33,7 +33,7 @@ function pulsoMs(v, rotulo) {
   return ms;
 }
 // colunas da câmera que podem ir ao navegador (usuário e senha ficam só no servidor)
-const COLUNAS_CAMERA = "id, salao_id, nome, url, ativo, ordem, senha IS NOT NULL AND senha <> '' AS tem_senha";
+const COLUNAS_CAMERA = "id, local_id, nome, url, ativo, ordem, senha IS NOT NULL AND senha <> '' AS tem_senha";
 const posicao = (v) => (v === null || v === undefined || v === '' ? null : Math.min(100, Math.max(0, Number(v))));
 
 module.exports = function criarApi({ modbus, notificar, cameras }) {
@@ -60,13 +60,13 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
 
   // ------------------------------------------------------------------ visão geral
   r.get('/estado', async (_req, res) => {
-    const [saloes, edificios, dispositivos, pontos, alarmes, comandos, categorias, listaCameras, gatilhos, listaGrupos] = await Promise.all([
-      db.query('SELECT * FROM saloes ORDER BY nome'),
+    const [locais, edificios, dispositivos, pontos, alarmes, comandos, categorias, listaCameras, gatilhos, listaGrupos] = await Promise.all([
+      db.query('SELECT * FROM locais ORDER BY nome'),
       db.query('SELECT * FROM edificios ORDER BY nome'),
-      // "monitorando": o CLP está sendo coletado (ele e o salão dele estão ativos)
+      // "monitorando": o CLP está sendo coletado (ele e o local dele estão ativos)
       db.query(`SELECT d.id, d.edificio_id, d.nome, d.modelo, host(d.ip) AS ip, d.porta, d.unit_id, d.intervalo_ms, d.expansoes,
                        d.ativo, d.ativo AND s.ativo AS monitorando, d.online, d.ultimo_contato, d.ultimo_erro, d.mapa_x, d.mapa_y
-                  FROM dispositivos d JOIN edificios e ON e.id = d.edificio_id JOIN saloes s ON s.id = e.salao_id
+                  FROM dispositivos d JOIN edificios e ON e.id = d.edificio_id JOIN locais s ON s.id = e.local_id
                  ORDER BY d.nome`),
       db.query('SELECT * FROM pontos ORDER BY dispositivo_id, tipo_io, numero'),
       db.query("SELECT count(*)::int AS n FROM eventos WHERE tipo = 'alarme' AND NOT reconhecido"),
@@ -78,7 +78,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     ]);
     res.json({
       categorias: categorias.rows,
-      saloes: saloes.rows,
+      locais: locais.rows,
       edificios: edificios.rows,
       dispositivos: dispositivos.rows.map(numerosMapa),
       pontos: pontos.rows.map(numerosMapa),
@@ -91,38 +91,38 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     });
   });
 
-  // ------------------------------------------------------------------ salões
-  r.post('/saloes', admin, async (req, res) => {
+  // ------------------------------------------------------------------ locais
+  r.post('/locais', admin, async (req, res) => {
     const nome = texto(req.body.nome);
-    exigir(nome, 'Informe o nome do salão');
-    const { rows } = await db.query('INSERT INTO saloes (nome, endereco) VALUES ($1, $2) RETURNING *', [nome, texto(req.body.endereco)]);
+    exigir(nome, 'Informe o nome do local');
+    const { rows } = await db.query('INSERT INTO locais (nome, endereco) VALUES ($1, $2) RETURNING *', [nome, texto(req.body.endereco)]);
     res.status(201).json(rows[0]);
     notificar('config', {});
   });
 
-  r.put('/saloes/:id', admin, async (req, res) => {
+  r.put('/locais/:id', admin, async (req, res) => {
     const nome = texto(req.body.nome);
-    exigir(nome, 'Informe o nome do salão');
-    const { rows } = await db.query('UPDATE saloes SET nome = $2, endereco = $3 WHERE id = $1 RETURNING *', [req.params.id, nome, texto(req.body.endereco)]);
-    exigir(rows[0], 'Salão não encontrado');
+    exigir(nome, 'Informe o nome do local');
+    const { rows } = await db.query('UPDATE locais SET nome = $2, endereco = $3 WHERE id = $1 RETURNING *', [req.params.id, nome, texto(req.body.endereco)]);
+    exigir(rows[0], 'Local não encontrado');
     res.json(rows[0]);
     notificar('config', {});
   });
 
-  // Ativa/desativa o monitoramento do salão: desativado, a coleta de todos os CLPs dele para
+  // Ativa/desativa o monitoramento do local: desativado, a coleta de todos os CLPs dele para
   // (cadastro, mapa e histórico são mantidos; comandos de saída ficam indisponíveis).
-  r.put('/saloes/:id/ativo', admin, async (req, res) => {
+  r.put('/locais/:id/ativo', admin, async (req, res) => {
     exigir(typeof req.body.ativo === 'boolean', 'Informe ativo: true ou false');
-    const { rows } = await db.query('UPDATE saloes SET ativo = $2 WHERE id = $1 RETURNING *', [req.params.id, req.body.ativo]);
-    exigir(rows[0], 'Salão não encontrado');
+    const { rows } = await db.query('UPDATE locais SET ativo = $2 WHERE id = $1 RETURNING *', [req.params.id, req.body.ativo]);
+    exigir(rows[0], 'Local não encontrado');
     await modbus.recarregar();
-    console.log(`[dashmonitor] Monitoramento do salão "${rows[0].nome}" ${rows[0].ativo ? 'ativado' : 'desativado'} por ${req.usuario.login}`);
+    console.log(`[dashmonitor] Monitoramento do local "${rows[0].nome}" ${rows[0].ativo ? 'ativado' : 'desativado'} por ${req.usuario.login}`);
     res.json(rows[0]);
     notificar('config', {});
   });
 
-  r.delete('/saloes/:id', admin, async (req, res) => {
-    const { rows } = await db.query('DELETE FROM saloes WHERE id = $1 RETURNING imagem_mapa', [req.params.id]);
+  r.delete('/locais/:id', admin, async (req, res) => {
+    const { rows } = await db.query('DELETE FROM locais WHERE id = $1 RETURNING imagem_mapa', [req.params.id]);
     if (rows[0]) removerImagem(rows[0].imagem_mapa);
     await modbus.recarregar();
     res.json({ ok: true });
@@ -138,12 +138,12 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     fileFilter: (_req, file, cb) => cb(null, /^image\/(png|jpe?g|webp|gif)$/.test(file.mimetype)),
   });
 
-  r.post('/saloes/:id/imagem', admin, upload.single('imagem'), async (req, res) => {
+  r.post('/locais/:id/imagem', admin, upload.single('imagem'), async (req, res) => {
     exigir(req.file, 'Envie uma imagem PNG, JPG, WEBP ou GIF (máx. 15 MB)');
     const url = `/uploads/${req.file.filename}`;
-    const { rows: ant } = await db.query('SELECT imagem_mapa FROM saloes WHERE id = $1', [req.params.id]);
-    if (!ant[0]) { fs.unlink(req.file.path, () => {}); throw new ErroValidacao('Salão não encontrado'); }
-    await db.query('UPDATE saloes SET imagem_mapa = $2 WHERE id = $1', [req.params.id, url]);
+    const { rows: ant } = await db.query('SELECT imagem_mapa FROM locais WHERE id = $1', [req.params.id]);
+    if (!ant[0]) { fs.unlink(req.file.path, () => {}); throw new ErroValidacao('Local não encontrado'); }
+    await db.query('UPDATE locais SET imagem_mapa = $2 WHERE id = $1', [req.params.id, url]);
     removerImagem(ant[0].imagem_mapa);
     res.json({ imagem_mapa: url });
     notificar('config', {});
@@ -151,12 +151,12 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
 
   // ------------------------------------------------------------------ edifícios
   r.post('/edificios', admin, async (req, res) => {
-    const { salao_id } = req.body;
+    const { local_id } = req.body;
     const nome = texto(req.body.nome);
-    exigir(salao_id && nome, 'Informe o salão e o nome do edifício');
+    exigir(local_id && nome, 'Informe o local e o nome do edifício');
     const { rows } = await db.query(
-      'INSERT INTO edificios (salao_id, nome, tipo, descricao) VALUES ($1, $2, $3, $4) RETURNING *',
-      [salao_id, nome, texto(req.body.tipo) || 'outro', texto(req.body.descricao)]
+      'INSERT INTO edificios (local_id, nome, tipo, descricao) VALUES ($1, $2, $3, $4) RETURNING *',
+      [local_id, nome, texto(req.body.tipo) || 'outro', texto(req.body.descricao)]
     );
     res.status(201).json(rows[0]);
     notificar('config', {});
@@ -164,18 +164,18 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
 
   r.put('/edificios/:id', admin, async (req, res) => {
     const nome = texto(req.body.nome);
-    exigir(nome && req.body.salao_id, 'Informe o salão e o nome do edifício');
+    exigir(nome && req.body.local_id, 'Informe o local e o nome do edifício');
     const rows = await db.transacao(async (cx) => {
       const r2 = await cx.query(
-        'UPDATE edificios SET salao_id = $2, nome = $3, tipo = $4, descricao = $5 WHERE id = $1 RETURNING *',
-        [req.params.id, req.body.salao_id, nome, texto(req.body.tipo) || 'outro', texto(req.body.descricao)]
+        'UPDATE edificios SET local_id = $2, nome = $3, tipo = $4, descricao = $5 WHERE id = $1 RETURNING *',
+        [req.params.id, req.body.local_id, nome, texto(req.body.tipo) || 'outro', texto(req.body.descricao)]
       );
       exigir(r2.rows[0], 'Edifício não encontrado');
-      // se o edifício mudou de salão, os cards dos pontos dele podem colidir com os do salão de destino
-      await acomodarCards(cx, r2.rows[0].salao_id);
+      // se o edifício mudou de local, os cards dos pontos dele podem colidir com os do local de destino
+      await acomodarCards(cx, r2.rows[0].local_id);
       return r2.rows;
     });
-    await modbus.recarregar(); // o salão de destino pode estar com o monitoramento desativado
+    await modbus.recarregar(); // o local de destino pode estar com o monitoramento desativado
     res.json(rows[0]);
     notificar('config', {});
   });
@@ -191,7 +191,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   function validarDispositivo(b) {
     const nome = texto(b.nome);
     exigir(nome, 'Informe o nome do dispositivo');
-    exigir(b.edificio_id, 'Selecione o local (edifício)');
+    exigir(b.edificio_id, 'Selecione o edifício');
     const ip = texto(b.ip);
     exigir(ip && net.isIP(ip), 'IP de conexão inválido');
     const porta = Number(b.porta || LOGO.PORTA_PADRAO);
@@ -206,14 +206,14 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
       modelo: texto(b.modelo) || 'LOGO! 12/24RCE (6ED1052-1MD08-0BA2)', ativo: b.ativo !== false };
   }
 
-  /** Itens (pontos com card e grupos de gráficos) do salão, no formato de src/cards.js. */
-  async function itensDoSalao(cx, salaoId) {
+  /** Itens (pontos com card e grupos de gráficos) do local, no formato de src/cards.js. */
+  async function itensDoLocal(cx, localId) {
     const { rows: pts } = await cx.query(
       `SELECT p.id, p.card_posicao FROM pontos p JOIN dispositivos d ON d.id = p.dispositivo_id
-       JOIN edificios e ON e.id = d.edificio_id WHERE e.salao_id = $1 AND p.card_posicao IS NOT NULL`, [salaoId]);
+       JOIN edificios e ON e.id = d.edificio_id WHERE e.local_id = $1 AND p.card_posicao IS NOT NULL`, [localId]);
     const { rows: grs } = await cx.query(
       `SELECT g.id, g.card_posicao FROM grupos_grafico g JOIN dispositivos d ON d.id = g.dispositivo_id
-       JOIN edificios e ON e.id = d.edificio_id WHERE e.salao_id = $1`, [salaoId]);
+       JOIN edificios e ON e.id = d.edificio_id WHERE e.local_id = $1`, [localId]);
     return [
       ...pts.map((p) => ({ id: `p${p.id}`, posicao: p.card_posicao, tamanho: 1 })),
       ...grs.map((g) => ({ id: `g${g.id}`, posicao: g.card_posicao, tamanho: 2 })),
@@ -230,12 +230,12 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   }
 
   /**
-   * Garante que os cards do salão (pontos e grupos) tenham posição válida e sem sobreposição e dá posição aos pontos em
+   * Garante que os cards do local (pontos e grupos) tenham posição válida e sem sobreposição e dá posição aos pontos em
    * `novos` (marcados como card, ainda sem posição) e aos grupos sem posição: esquerda 1–5 primeiro, depois direita 1–5.
    */
-  async function acomodarCards(cx, salaoId, novos = []) {
-    await cx.query('SELECT id FROM saloes WHERE id = $1 FOR UPDATE', [salaoId]); // serializa alterações no salão
-    const itens = await itensDoSalao(cx, salaoId);
+  async function acomodarCards(cx, localId, novos = []) {
+    await cx.query('SELECT id FROM locais WHERE id = $1 FOR UPDATE', [localId]); // serializa alterações no local
+    const itens = await itensDoLocal(cx, localId);
     for (const id of novos) itens.push({ id: `p${id}`, posicao: null, tamanho: 1 });
     const { atribuicoes, erro } = cards.acomodar(itens);
     exigir(!erro, erro);
@@ -254,8 +254,8 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     for (let n = 1; n <= qtd.saidas; n++) lista.push(['Q', n]);
     const novos = []; // pontos marcados como card que ainda não têm posição
     const { rows: [s] } = await cx.query(
-      'SELECT e.salao_id FROM dispositivos d JOIN edificios e ON e.id = d.edificio_id WHERE d.id = $1', [dispositivoId]);
-    const camerasDoSalao = new Set((await cx.query('SELECT id FROM cameras WHERE salao_id = $1', [s.salao_id])).rows.map((c) => c.id));
+      'SELECT e.local_id FROM dispositivos d JOIN edificios e ON e.id = d.edificio_id WHERE d.id = $1', [dispositivoId]);
+    const camerasDoLocal = new Set((await cx.query('SELECT id FROM cameras WHERE local_id = $1', [s.local_id])).rows.map((c) => c.id));
     const chavesCategoria = new Set((await cx.query('SELECT chave FROM categorias')).rows.map((c) => c.chave));
     for (const [tipo, numero] of lista) {
       const p = pontos.find((x) => x.tipo_io === tipo && Number(x.numero) === numero) || {};
@@ -290,7 +290,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
           !!p.horario_ativo, horario ? JSON.stringify(horario) : null]
       );
       if (p.card && p.monitorar && rows[0].card_posicao === null) novos.push(rows[0].id);
-      if (Array.isArray(p.gatilhos)) await salvarGatilhosPonto(cx, rows[0].id, `${tipo}${numero}`, p.gatilhos, camerasDoSalao);
+      if (Array.isArray(p.gatilhos)) await salvarGatilhosPonto(cx, rows[0].id, `${tipo}${numero}`, p.gatilhos, camerasDoLocal);
     }
     // entradas analógicas (AI): as que não vieram no formulário são removidas do CLP
     const analogicas = (Array.isArray(pontos) ? pontos : []).filter((x) => x.tipo_io === 'AI');
@@ -345,17 +345,17 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
       "DELETE FROM pontos WHERE dispositivo_id = $1 AND tipo_io = 'AI' AND NOT (numero = ANY($2::int[]))",
       [dispositivoId, [...numerosAI]]
     );
-    await acomodarCards(cx, s.salao_id, novos);
+    await acomodarCards(cx, s.local_id, novos);
   }
 
   /**
    * Câmeras que o ponto abre na Tela do mapa (lista completa vinda do formulário do CLP). Atualiza pelo camera_id,
    * insere as novas e apaga as que saíram — os ids se mantêm (o ✕ dado na Tela do mapa continua valendo).
    */
-  async function salvarGatilhosPonto(cx, pontoId, rotulo, lista, camerasDoSalao) {
+  async function salvarGatilhosPonto(cx, pontoId, rotulo, lista, camerasDoLocal) {
     const gatilhos = validarGatilhosPonto(lista, rotulo, exigir);
     for (const g of gatilhos) {
-      exigir(camerasDoSalao.has(g.camera_id), `${rotulo}: a câmera escolhida é de outro salão`);
+      exigir(camerasDoLocal.has(g.camera_id), `${rotulo}: a câmera escolhida é de outro local`);
       const { rowCount } = await cx.query(
         'UPDATE camera_gatilhos SET canto = $3, tamanho = $4, manter_s = $5, quando = $6 WHERE ponto_id = $1 AND camera_id = $2',
         [pontoId, g.camera_id, g.canto, g.tamanho, g.manter_s, g.quando]);
@@ -499,7 +499,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   });
 
   // ------------------------------------------------------------------ cards laterais da Tela do mapa
-  // Move um card (ponto avulso ou grupo de gráficos) para outra posição do salão; regras em src/cards.js.
+  // Move um card (ponto avulso ou grupo de gráficos) para outra posição do local; regras em src/cards.js.
   r.put('/cards/posicao', admin, async (req, res) => {
     const destino = Number(req.body.posicao);
     const ehGrupo = req.body.grupo_id !== undefined && req.body.grupo_id !== null;
@@ -508,13 +508,13 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     const alterados = await db.transacao(async (cx) => {
       const { rows: [dono] } = await cx.query(
         ehGrupo
-          ? `SELECT e.salao_id FROM grupos_grafico g JOIN dispositivos d ON d.id = g.dispositivo_id
+          ? `SELECT e.local_id FROM grupos_grafico g JOIN dispositivos d ON d.id = g.dispositivo_id
              JOIN edificios e ON e.id = d.edificio_id WHERE g.id = $1`
-          : `SELECT e.salao_id FROM pontos p JOIN dispositivos d ON d.id = p.dispositivo_id
+          : `SELECT e.local_id FROM pontos p JOIN dispositivos d ON d.id = p.dispositivo_id
              JOIN edificios e ON e.id = d.edificio_id WHERE p.id = $1`, [idItem]);
       exigir(dono, ehGrupo ? 'Grupo não encontrado' : 'Este ponto não está nos cards');
-      await cx.query('SELECT id FROM saloes WHERE id = $1 FOR UPDATE', [dono.salao_id]);
-      const itens = await itensDoSalao(cx, dono.salao_id);
+      await cx.query('SELECT id FROM locais WHERE id = $1 FOR UPDATE', [dono.local_id]);
+      const itens = await itensDoLocal(cx, dono.local_id);
       const chave = `${ehGrupo ? 'g' : 'p'}${idItem}`;
       const item = itens.find((i) => i.id === chave);
       exigir(item && item.posicao !== null, ehGrupo ? 'Este grupo não está nos cards' : 'Este ponto não está nos cards');
@@ -530,9 +530,9 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   async function salvarGrupo(grupoId, dispositivoId, corpo) {
     return db.transacao(async (cx) => {
       const { rows: [d] } = await cx.query(
-        'SELECT d.id, e.salao_id FROM dispositivos d JOIN edificios e ON e.id = d.edificio_id WHERE d.id = $1', [dispositivoId]);
+        'SELECT d.id, e.local_id FROM dispositivos d JOIN edificios e ON e.id = d.edificio_id WHERE d.id = $1', [dispositivoId]);
       exigir(d, 'Dispositivo não encontrado');
-      await cx.query('SELECT id FROM saloes WHERE id = $1 FOR UPDATE', [d.salao_id]);
+      await cx.query('SELECT id FROM locais WHERE id = $1 FOR UPDATE', [d.local_id]);
       const { rows: ai } = await cx.query(
         "SELECT id, dispositivo_id, grupo_id FROM pontos WHERE dispositivo_id = $1 AND tipo_io = 'AI' AND monitorar", [dispositivoId]);
       const { erro, valor } = grupos.validarGrupo(corpo, ai, dispositivoId);
@@ -557,7 +557,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
         // ponto de grupo deixa de ser card avulso
         await cx.query('UPDATE pontos SET grupo_id = $1, grupo_ordem = $2, card_posicao = NULL WHERE id = $3', [grupo.id, ordem, id]);
       }
-      await acomodarCards(cx, d.salao_id);
+      await acomodarCards(cx, d.local_id);
       return (await cx.query('SELECT id, dispositivo_id, nome, tipo, card_posicao FROM grupos_grafico WHERE id = $1', [grupo.id])).rows[0];
     });
   }
@@ -620,15 +620,15 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   // ------------------------------------------------------------------ comando de saídas
   r.post('/pontos/:id/comando', operador, async (req, res) => {
     const { rows } = await db.query(
-      `SELECT p.*, d.nome AS dispositivo, d.ativo AS disp_ativo, s.ativo AS salao_ativo
+      `SELECT p.*, d.nome AS dispositivo, d.ativo AS disp_ativo, s.ativo AS local_ativo
          FROM pontos p JOIN dispositivos d ON d.id = p.dispositivo_id
-         JOIN edificios e ON e.id = d.edificio_id JOIN saloes s ON s.id = e.salao_id
+         JOIN edificios e ON e.id = d.edificio_id JOIN locais s ON s.id = e.local_id
         WHERE p.id = $1`,
       [req.params.id]
     );
     const p = rows[0];
     exigir(p, 'Ponto não encontrado');
-    exigir(p.salao_ativo, 'O monitoramento deste salão está desativado');
+    exigir(p.local_ativo, 'O monitoramento deste local está desativado');
     exigir(p.disp_ativo, 'Este dispositivo está desativado');
     exigir(p.tipo_io === 'Q' && p.permite_comando, 'Este ponto não permite comando remoto');
     const rotulo = `${p.dispositivo} · Q${p.numero}${p.nome ? ` (${p.nome})` : ''}`;
@@ -663,13 +663,13 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   // ------------------------------------------------------------------ comandos de rede (NI / VM / M)
   r.post('/comandos/:id/acionar', operador, async (req, res) => {
     const { rows } = await db.query(
-      `SELECT c.*, d.nome AS dispositivo, d.ativo AS disp_ativo, s.ativo AS salao_ativo
+      `SELECT c.*, d.nome AS dispositivo, d.ativo AS disp_ativo, s.ativo AS local_ativo
          FROM comandos c JOIN dispositivos d ON d.id = c.dispositivo_id
-         JOIN edificios e ON e.id = d.edificio_id JOIN saloes s ON s.id = e.salao_id
+         JOIN edificios e ON e.id = d.edificio_id JOIN locais s ON s.id = e.local_id
         WHERE c.id = $1`, [req.params.id]);
     const c = rows[0];
     exigir(c, 'Comando não encontrado');
-    exigir(c.salao_ativo, 'O monitoramento deste salão está desativado');
+    exigir(c.local_ativo, 'O monitoramento deste local está desativado');
     exigir(c.disp_ativo, 'Este dispositivo está desativado');
     const end = LOGO.enderecoComando(c.endereco);
     exigir(end, `Endereço do comando inválido: ${c.endereco}`);
@@ -702,7 +702,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     const filtros = [];
     const params = [];
     const add = (sql, v) => { params.push(v); filtros.push(sql.replace('?', `$${params.length}`)); };
-    if (req.query.salao_id) add('s.id = ?', req.query.salao_id);
+    if (req.query.local_id) add('s.id = ?', req.query.local_id);
     if (req.query.dispositivo_id) add('ev.dispositivo_id = ?', req.query.dispositivo_id);
     if (req.query.ponto_id) add('ev.ponto_id = ?', req.query.ponto_id);
     if (req.query.tipo) add('ev.tipo = ?', req.query.tipo);
@@ -711,12 +711,12 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     if (req.query.pendentes === 'true') filtros.push("ev.tipo = 'alarme' AND NOT ev.reconhecido");
     params.push(Math.min(Number(req.query.limite) || 200, 2000));
     const { rows } = await db.query(
-      `SELECT ev.*, d.nome AS dispositivo, e.nome AS edificio, s.nome AS salao, s.id AS salao_id,
+      `SELECT ev.*, d.nome AS dispositivo, e.nome AS edificio, s.nome AS local, s.id AS local_id,
               p.tipo_io || p.numero AS endereco, p.categoria, u.nome AS reconhecido_por_nome
          FROM eventos ev
          LEFT JOIN dispositivos d ON d.id = ev.dispositivo_id
          LEFT JOIN edificios e ON e.id = d.edificio_id
-         LEFT JOIN saloes s ON s.id = e.salao_id
+         LEFT JOIN locais s ON s.id = e.local_id
          LEFT JOIN pontos p ON p.id = ev.ponto_id
          LEFT JOIN usuarios u ON u.id = ev.reconhecido_por
         ${filtros.length ? 'WHERE ' + filtros.join(' AND ') : ''}
@@ -857,16 +857,16 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   // /api/estado; o usuário só aparece aqui (admin) para preencher o formulário, e a senha não sai do servidor.
 
   /** Grava a lista completa de gatilhos da câmera (atualiza por id, cria os novos, remove os que saíram). */
-  async function salvarGatilhos(cx, cameraId, salaoId, gatilhos) {
+  async function salvarGatilhos(cx, cameraId, localId, gatilhos) {
     const manter = [];
     // remove antes os que saíram, para um ponto poder "trocar de linha" sem esbarrar no UNIQUE
     await cx.query('DELETE FROM camera_gatilhos WHERE camera_id = $1 AND NOT (id = ANY($2::int[]))',
       [cameraId, gatilhos.map((g) => g.id).filter(Boolean)]);
     for (const g of gatilhos) {
       const { rows: [ponto] } = await cx.query(
-        `SELECT e.salao_id FROM pontos p JOIN dispositivos d ON d.id = p.dispositivo_id JOIN edificios e ON e.id = d.edificio_id
+        `SELECT e.local_id FROM pontos p JOIN dispositivos d ON d.id = p.dispositivo_id JOIN edificios e ON e.id = d.edificio_id
           WHERE p.id = $1`, [g.ponto_id]);
-      exigir(ponto && ponto.salao_id === salaoId, 'O ponto do gatilho precisa ser de um CLP do mesmo salão da câmera');
+      exigir(ponto && ponto.local_id === localId, 'O ponto do gatilho precisa ser de um CLP do mesmo local da câmera');
       const valores = [g.ponto_id, g.canto, g.tamanho, g.manter_s, g.quando];
       if (g.id) {
         const { rows } = await cx.query(
@@ -891,13 +891,13 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
 
   r.post('/cameras', admin, async (req, res) => {
     const c = validarCamera(req.body, exigir);
-    const salaoId = Number(req.body.salao_id);
-    exigir(Number.isInteger(salaoId) && salaoId > 0, 'Informe o salão da câmera');
+    const localId = Number(req.body.local_id);
+    exigir(Number.isInteger(localId) && localId > 0, 'Informe o local da câmera');
     const nova = await db.transacao(async (cx) => {
       const { rows } = await cx.query(
-        `INSERT INTO cameras (salao_id, nome, url, usuario, senha, ativo, ordem) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING ${COLUNAS_CAMERA}`,
-        [salaoId, c.nome, c.url, c.usuario, c.senha ?? null, c.ativo, c.ordem]);
-      if (c.gatilhos) await salvarGatilhos(cx, rows[0].id, salaoId, c.gatilhos);
+        `INSERT INTO cameras (local_id, nome, url, usuario, senha, ativo, ordem) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING ${COLUNAS_CAMERA}`,
+        [localId, c.nome, c.url, c.usuario, c.senha ?? null, c.ativo, c.ordem]);
+      if (c.gatilhos) await salvarGatilhos(cx, rows[0].id, localId, c.gatilhos);
       return rows[0];
     });
     res.status(201).json(nova);
@@ -914,7 +914,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
           WHERE id = $1 RETURNING ${COLUNAS_CAMERA}`,
         [req.params.id, c.nome, c.url, c.usuario, c.ativo, c.ordem, c.senha !== undefined, c.senha ?? null]);
       exigir(rows[0], 'Câmera não encontrada');
-      if (c.gatilhos) await salvarGatilhos(cx, rows[0].id, rows[0].salao_id, c.gatilhos);
+      if (c.gatilhos) await salvarGatilhos(cx, rows[0].id, rows[0].local_id, c.gatilhos);
       return rows[0];
     });
     cameras.recarregar(camera.id);

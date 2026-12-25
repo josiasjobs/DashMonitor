@@ -5,7 +5,7 @@
 A Tela do mapa roda em TV/notebook e hoje só mostra o valor atual de cada ponto analógico (AI); o histórico só
 aparece num modal, ao clicar. Na caixa d'água de Itatiba (3 células C1–C3, cada uma com um sensor de nível em
 AI1/AI3/AI4) o operador precisa **ver a tendência de cada célula de relance**, sem clicar. A solução precisa servir
-a qualquer salão (outros conjuntos de medições, não só caixa d'água).
+a qualquer local (outros conjuntos de medições, não só caixa d'água).
 
 ## Objetivos
 
@@ -69,7 +69,7 @@ uma flag em `configuracoes`), para não deslocar a cada inicialização.
   `moverItem(itens, id, destino)`.
 - Mover: se o destino cobre só cards avulsos, eles vão para as células que o item deixou (na ordem); grupo sobre
   grupo só troca se cobrirem exatamente as mesmas células, senão erro 400 "posição ocupada por outro grupo".
-- `acomodarCards` passa a usar essas funções; salão cheio gera o 400 já existente (mensagem com 5 por lado).
+- `acomodarCards` passa a usar essas funções; local cheio gera o 400 já existente (mensagem com 5 por lado).
 
 ### API
 
@@ -97,7 +97,7 @@ uma flag em `configuracoes`), para não deslocar a cada inicialização.
 
 1. Máximo de 3 pontos por grupo; período fixo de 6 h no card.
 2. Tipos: `caixa_dagua`, `temperatura`, `generico` — por ora só mudam ícone e rótulo; não alteram unidade/categoria.
-3. Grupo pertence a um dispositivo (CLP), não ao salão, porque os pontos pertencem a um CLP.
+3. Grupo pertence a um dispositivo (CLP), não ao local, porque os pontos pertencem a um CLP.
 4. Histórico liberado para visualizador apenas para pontos de grupo (necessário para a TV com conta visualizador).
 5. Migração das posições da direita (+1) uma única vez.
 
@@ -108,6 +108,6 @@ Estilo visual exato dos mini-gráficos, ícone de cada tipo, textos de erro, e a
 
 ## Testes e docs
 
-`node:test` para `src/cards.js` (ocupação, pares no mesmo lado, mover/trocar, salão cheio), para o SVG compacto
+`node:test` para `src/cards.js` (ocupação, pares no mesmo lado, mover/trocar, local cheio), para o SVG compacto
 (`grafico.js`) e validação de grupos; teste manual no navegador com simulador. Atualizar `README.md` e `AGENTS.md`
 (5 por lado, grupos de gráficos, regra do histórico do visualizador).

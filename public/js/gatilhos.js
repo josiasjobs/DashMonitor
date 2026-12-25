@@ -13,7 +13,7 @@ export function gatilhoAtivo(ponto, dispositivo, quando = 'ligado') {
 
 /**
  * @param {object} o
- * @param {Array<{id, camera_id, canto, tamanho, manter_s}>} o.gatilhos  gatilhos do salão
+ * @param {Array<{id, camera_id, canto, tamanho, manter_s}>} o.gatilhos  gatilhos do local
  * @param {(g) => boolean} o.ativo
  * @param {Map<number, {ativo: boolean, ultimoAtivoEm: number|null, dispensado: boolean}>} o.estado  mantido entre chamadas
  * @param {number} o.agora  ms

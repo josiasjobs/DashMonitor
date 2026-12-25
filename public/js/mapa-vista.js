@@ -1,4 +1,4 @@
-// Visualização do mapa do salão, compartilhada pela tela "Mapa" e pela "Tela do mapa" (janela dedicada):
+// Visualização do mapa do local, compartilhada pela tela "Mapa" e pela "Tela do mapa" (janela dedicada):
 // desenha os marcadores dos CLPs e pontos, o balão de detalhes e trata os cliques de visualização.
 // Fora da edição só os CLPs aparecem; ao clicar em um CLP aparecem os pontos (sensores, sirenes...) dele.
 // Pontos em alarme aparecem sempre (piscando, na posição definida); pontos críticos em alarme
@@ -16,12 +16,12 @@ export function statusDispositivo(d) {
 /**
  * Cria a visualização ligada a um palco (elemento com #marcadores e #popup dentro).
  * @param {() => HTMLElement|null} obterPalco  palco atual (pode ser recriado a cada render)
- * @param {() => number} salaoId               salão exibido
+ * @param {() => number} localId               local exibido
  * @param {() => boolean} [editando]           no modo de edição todos os pontos aparecem e não há balão
  */
-/** Pontos críticos do salão em alarme agora (CLP online). */
-export function criticosAtivos(salaoId) {
-  return store.edificiosDo(salaoId).flatMap((e) => store.dispositivosDo(e.id))
+/** Pontos críticos do local em alarme agora (CLP online). */
+export function criticosAtivos(localId) {
+  return store.edificiosDo(localId).flatMap((e) => store.dispositivosDo(e.id))
     .flatMap((d) => store.pontosDo(d.id).filter((p) => p.critico && statusPonto(p, d) === 'al').map((p) => ({ p, d })));
 }
 
@@ -30,12 +30,12 @@ export function criticosAtivos(salaoId) {
  * @param {() => HTMLElement|null} [obterMoldura] elemento que ganha a faixa vermelha piscando
  * @param {() => HTMLElement|null} [obterRodape]  se informado, os detalhes do CLP/ponto aparecem ali em vez do balão sobre o mapa
  */
-export function criarVista({ obterPalco, salaoId, editando = () => false, obterBanner = () => null, obterMoldura = () => null, obterRodape = () => null }) {
+export function criarVista({ obterPalco, localId, editando = () => false, obterBanner = () => null, obterMoldura = () => null, obterRodape = () => null }) {
   let popup = null;     // { tipo: 'dispositivo' | 'ponto', id }
   let clpAberto = null; // id do CLP cujos pontos estão visíveis
 
   function itens() {
-    const disps = store.edificiosDo(salaoId()).flatMap((e) => store.dispositivosDo(e.id));
+    const disps = store.edificiosDo(localId()).flatMap((e) => store.dispositivosDo(e.id));
     return { disps, pontos: disps.flatMap((d) => store.pontosDo(d.id)) };
   }
 
@@ -66,7 +66,7 @@ export function criarVista({ obterPalco, salaoId, editando = () => false, obterB
   }
 
   function desenharCritico() {
-    const ativos = criticosAtivos(salaoId());
+    const ativos = criticosAtivos(localId());
     obterMoldura()?.classList.toggle('alarme-critico', ativos.length > 0);
     const banner = obterBanner();
     if (!banner) return;

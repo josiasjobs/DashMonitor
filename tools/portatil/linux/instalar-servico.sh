@@ -11,7 +11,7 @@ mkdir -p "$DADOS_DIR"
 chown -R "$USUARIO" "$RAIZ"
 cat > /etc/systemd/system/dashmonitor.service <<EOF
 [Unit]
-Description=DashMonitor - monitoramento dos Saloes de Assembleia
+Description=DashMonitor - monitoramento com CLPs
 After=network-online.target
 Wants=network-online.target
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Gera o PACOTE PORTÁTIL do DashMonitor (sem Docker e sem instalar nada no computador do salão):
+// Gera o PACOTE PORTÁTIL do DashMonitor (sem Docker e sem instalar nada no computador do local):
 // Node.js + PostgreSQL embutido + ffmpeg (câmeras IP) + aplicação, numa única pasta.
 //
 // Rode em uma máquina COM internet (Windows, Linux ou macOS, com Node.js 20+ e curl/tar):

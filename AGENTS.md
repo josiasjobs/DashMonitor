@@ -1,6 +1,6 @@
 # AGENTS.md — DashMonitor
 
-Dashboard web de monitoramento dos Salões de Assembleia: lê CLPs **Siemens LOGO!** via **Modbus TCP**,
+Dashboard web de monitoramento com CLPs (ex.: **Siemens LOGO!**): lê os CLPs via **Modbus TCP**,
 grava status/eventos no **PostgreSQL** e mostra tudo em tempo real no navegador. Roda 100% na rede
 local, sem internet. Toda a interface, código, mensagens e documentação são em **português do Brasil**.
 
@@ -23,7 +23,7 @@ npm start              # node src/server.js (porta PORT, padrão 3000)
 npm run dev            # node --watch src/server.js
 npm test               # node --test (Node 22.12+; testes em test/, apoio em tools/teste/)
 npm run simulador      # 3 LOGO! simulados em 127.0.0.1:5020–5022
-npm run seed           # salão de demonstração apontando para o simulador
+npm run seed           # local de demonstração apontando para o simulador
 npm run empacotar      # pacotes portáteis Windows / Raspberry Pi em dist/ (precisa de internet)
 docker compose up -d --build                 # PostgreSQL + app
 docker compose --profile demo up -d          # + simulador
@@ -65,13 +65,13 @@ tools/                 simulador, seed, empacotadores e scripts dos pacotes port
 dados/, uploads/       dados de execução (banco embutido, logs, imagens) — fora do git
 ```
 
-Hierarquia de dados: **salão → edifício → dispositivo (CLP) → ponto (I/Q/AI)**; cada CLP também tem `comandos`
+Hierarquia de dados: **local → edifício → dispositivo (CLP) → ponto (I/Q/AI)**; cada CLP também tem `comandos`
 (comandos de rede: escrevem um bit V/M, ligado a uma entrada NI do programa do LOGO!); `eventos` guarda o histórico.
-Cada salão tem `cameras` (RTSP) e cada câmera tem `camera_gatilhos` (ponto que a abre na Tela do mapa).
+Cada local tem `cameras` (RTSP) e cada câmera tem `camera_gatilhos` (ponto que a abre na Tela do mapa).
 
 ## Convenções
 
-- Nomes de variáveis, funções, colunas e rotas em português (`salao`, `dispositivo`, `ponto`,
+- Nomes de variáveis, funções, colunas e rotas em português (`local`, `dispositivo`, `ponto`,
   `exigir`, `recarregar`...). Mantenha o padrão.
 - **Esquema do banco**: não há ferramenta de migração. Toda mudança vai em `db/schema.sql` de forma
   idempotente (`CREATE ... IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`), pois o
@@ -85,11 +85,11 @@ Cada salão tem `cameras` (RTSP) e cada câmera tem `camera_gatilhos` (ponto que
   (`grupos_grafico`, `pontos.grupo_id`) ocupa 2 seguidas na mesma coluna. Toda regra de posição/troca fica em
   `src/cards.js` (testada); a API (`acomodarCards`, `PUT /cards/posicao`) só a aplica. Ponto de grupo não é card avulso
   (`card_posicao` nulo).
-- Depois de alterar cadastro que afete a coleta (salões, edifícios, dispositivos), chame
+- Depois de alterar cadastro que afete a coleta (locais, edifícios, dispositivos), chame
   `await modbus.recarregar()` e `notificar('config', {})` para os navegadores recarregarem o estado.
 - Mensagens WebSocket: `pontos`, `dispositivo`, `eventos`, `config`, `posicao`, `cards`. Vídeo das câmeras em
   canal próprio `/ws/camera/:id` (binário = quadro JPEG, texto = JSON de estado, fechamento 4404 = indisponível).
-- Um CLP só é coletado quando `dispositivos.ativo` **e** `saloes.ativo` são verdadeiros; a API expõe
+- Um CLP só é coletado quando `dispositivos.ativo` **e** `locais.ativo` são verdadeiros; a API expõe
   isso em `/api/estado` como `dispositivos[].monitorando`. No frontend use `monitorando` (não `ativo`)
   para decidir se o CLP está em coleta.
 - **Pontos analógicos (`tipo_io = 'AI'`, AI1–AI8)**: o valor é `bruto × ganho + offset` (mesma escala do bloco do

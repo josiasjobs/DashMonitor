@@ -1,4 +1,4 @@
-// Popula o banco com um salão de exemplo apontando para o simulador (tools/simulador-logo.js).
+// Popula o banco com um local de exemplo apontando para o simulador (tools/simulador-logo.js).
 // Uso: npm run simulador   (em outro terminal)   e   npm run seed
 const db = require('../src/db');
 const config = require('../src/config');
@@ -7,7 +7,7 @@ async function main() {
   // pacote portátil: garante o banco embutido no ar (reutiliza se o DashMonitor já estiver rodando)
   if (config.dbEmbutido) db.conectar(await require('../src/pg-embutido').iniciar());
   await db.migrar();
-  const { rows: existe } = await db.query("SELECT id FROM saloes WHERE nome = 'Salão de Assembleias (demonstração)'");
+  const { rows: existe } = await db.query("SELECT id FROM locais WHERE nome = 'Local de demonstração'");
   if (existe.length) {
     console.log('Dados de demonstração já existem.');
     return;
@@ -15,7 +15,7 @@ async function main() {
   const host = process.env.SIM_HOST || '127.0.0.1';
   await db.transacao(async (cx) => {
     const { rows: [s] } = await cx.query(
-      "INSERT INTO saloes (nome, endereco) VALUES ('Salão de Assembleias (demonstração)', 'Endereço de exemplo') RETURNING id");
+      "INSERT INTO locais (nome, endereco) VALUES ('Local de demonstração', 'Endereço de exemplo') RETURNING id");
     const edificios = [
       ['Guarita', 'guarita', [
         ['I', 1, 'Presença portão principal', 'presenca', 'nunca', 'Presença detectada', 'Sem presença', 20, 78],
@@ -36,7 +36,7 @@ async function main() {
     ];
     let porta = Number(process.env.SIM_PORTA || 5020);
     for (const [nome, tipo, pontos, mx, my] of edificios) {
-      const { rows: [e] } = await cx.query('INSERT INTO edificios (salao_id, nome, tipo) VALUES ($1,$2,$3) RETURNING id', [s.id, nome, tipo]);
+      const { rows: [e] } = await cx.query('INSERT INTO edificios (local_id, nome, tipo) VALUES ($1,$2,$3) RETURNING id', [s.id, nome, tipo]);
       const { rows: [d] } = await cx.query(
         `INSERT INTO dispositivos (edificio_id, nome, ip, porta, mapa_x, mapa_y) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
         [e.id, `LOGO ${nome}`, host, porta++, mx, my]);

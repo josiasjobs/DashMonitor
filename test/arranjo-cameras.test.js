@@ -4,7 +4,7 @@ const assert = require('node:assert');
 let a;
 test.before(async () => { a = await import('../public/js/arranjo-cameras.js'); });
 
-const IDS = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]; // câmeras ativas do salão, na ordem do cadastro
+const IDS = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]; // câmeras ativas do local, na ordem do cadastro
 const vazio = { layout: 'grade', destaque: null, favoritas: [] };
 
 test('sem favoritas: destaque é a primeira e as 9 seguintes ocupam os lugares', () => {

@@ -1,8 +1,11 @@
-# DashMonitor — Monitoramento dos Salões de Assembleia
+# DashMonitor — Monitoramento com CLPs
 
-Dashboard web para monitorar, em tempo real, os edifícios de um Salão de Assembleias
-(guarita, auditório, escritórios, galpão, caixa d'água etc.) por meio de CLPs **Siemens LOGO!**
-ligados em rede via **Modbus TCP**. O status de cada entrada/saída é gravado no **PostgreSQL**.
+Dashboard web para monitorar, em tempo real, instalações controladas por **CLPs** — como o **Siemens LOGO!** —
+ligados em rede via **Modbus TCP**. Serve para prédios, condomínios, galpões, pátios, sistemas de água e
+outros locais com vários edifícios (guarita, auditório, escritórios, caixa d'água etc.).
+O status de cada entrada/saída é gravado no **PostgreSQL**.
+O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus TCP exigem adaptar
+`src/modbus/logo.js`.
 
 ```
  ┌─────────────┐   Modbus TCP (502)   ┌───────────────────────────┐     WebSocket / HTTP     ┌───────────┐
@@ -20,10 +23,10 @@ ligados em rede via **Modbus TCP**. O status de cada entrada/saída é gravado n
 ## Funcionalidades
 
 - **Cadastro (Configurações)**
-  - Salões → Edifícios/locais → Dispositivos (CLP LOGO!).
-  - **Ativar/desativar o monitoramento de um salão** (aba Salões): desativado, a coleta Modbus de
+  - Locais → Edifícios → Dispositivos (CLP LOGO!).
+  - **Ativar/desativar o monitoramento de um local** (aba Locais): desativado, a coleta Modbus de
     todos os CLPs dele para (sem leituras, alarmes ou comandos); cadastro, mapa e histórico são mantidos.
-  - Novo dispositivo: **nome**, **local (edifício)**, **IP de conexão**, porta Modbus, Unit ID,
+  - Novo dispositivo: **nome**, **edifício**, **IP de conexão**, porta Modbus, Unit ID,
     intervalo de leitura, modelo e quantidade de **módulos de expansão DM8**.
   - Tabela de **entradas I1…I8** e **saídas Q1…Q4** (mais I9…/Q5… com expansão), onde se define
     **quais serão monitoradas**, nome/função, categoria (presença, sirene, motor, nível, porta, bomba,
@@ -72,14 +75,14 @@ ligados em rede via **Modbus TCP**. O status de cada entrada/saída é gravado n
     (acessa **somente as telas dedicadas — Tela do mapa e Tela de câmeras** —, sem menus: qualquer outra tela o devolve à
     Tela do mapa e a API recusa o resto).
   - **Câmeras IP** (aba Câmeras): ver a seção [Câmeras IP (RTSP)](#câmeras-ip-rtsp).
-  - **Backup das configurações** (aba Backup): baixa um arquivo `.json` com salões, edifícios, CLPs, pontos,
+  - **Backup das configurações** (aba Backup): baixa um arquivo `.json` com locais, edifícios, CLPs, pontos,
     comandos de rede, câmeras (com usuário e senha) e imagens dos mapas (usuários e eventos não entram). **Restaurar** substitui todo o cadastro
     pelo conteúdo do arquivo, sincronizando pelos IDs: o histórico de eventos dos CLPs que continuam existindo é
     mantido; os eventos de CLPs que não estão no arquivo são apagados junto com eles. Serve para voltar atrás ou
     migrar para outro computador. Arquivo inválido é rejeitado sem alterar nada.
 - **Painel**: indicadores (CLPs online, alarmes ativos, alarmes não reconhecidos, pontos monitorados),
   cartões por edifício/CLP com LED de cada ponto, botões ligar/desligar e últimos eventos.
-- **Mapa**: carregue uma **imagem de satélite ou planta** do salão e posicione manualmente cada CLP
+- **Mapa**: carregue uma **imagem de satélite ou planta** do local e posicione manualmente cada CLP
   e cada sensor (clique no item e depois no mapa; arraste para ajustar). Os marcadores são
   **animados** conforme o status:
   - verde com onda = ligado/ativo · cinza = desligado · **vermelho piscando com ondas = alarme** ·
@@ -87,16 +90,16 @@ ligados em rede via **Modbus TCP**. O status de cada entrada/saída é gravado n
   - motor/bomba ligados giram, sirene tocando vibra, iluminação acesa brilha.
   - Zoom, etiquetas e balão com detalhes e comandos ao clicar no marcador.
   - Na **Tela do mapa** os detalhes (e comandos) do CLP/ponto clicado aparecem num **rodapé** de largura total, em vez do balão; clicar fora do rodapé (ou escolher outro item no mapa) o esvazia. O botão **Legenda** do topo liga/desliga os nomes sobre o mapa; desligada, o nome aparece ao passar o mouse no item.
-- **Câmeras**: grade com o vídeo ao vivo das câmeras IP do salão (admin e operador); clique para ampliar.
+- **Câmeras**: grade com o vídeo ao vivo das câmeras IP do local (admin e operador); clique para ampliar.
 - **Tela de câmeras** (botão **Câmeras ↗** no topo): janela dedicada, sem menus, para deixar numa TV — grade das câmeras
-  ativas do salão que se ajusta à tela (1 câmera ocupa tudo; até 4 → 2×2; até 9 → 3×3; mais → 4 colunas); clicar numa
-  câmera abre ela em tela maior (fecha clicando fora, no ✕ ou com Esc); relógio, troca de salão e **⛶ Tela cheia**. Os botões **🗺 Mapa** / **📷 Câmeras** alternam entre ela e a
-  Tela do mapa do mesmo salão.
+  ativas do local que se ajusta à tela (1 câmera ocupa tudo; até 4 → 2×2; até 9 → 3×3; mais → 4 colunas); clicar numa
+  câmera abre ela em tela maior (fecha clicando fora, no ✕ ou com Esc); relógio, troca de local e **⛶ Tela cheia**. Os botões **🗺 Mapa** / **📷 Câmeras** alternam entre ela e a
+  Tela do mapa do mesmo local.
   - Layout **Destaque (10)** (seletor no topo): uma câmera grande e 9 menores — 4 na lateral direita e 5 embaixo.
     **☆** marca as favoritas que ocupam esses lugares (até 9); **⤢** coloca a câmera em destaque (ela troca de lugar com a
     que estava em destaque); **☆ Escolher câmeras** define quais e em que ordem (1–4 lateral, 5–9 embaixo). Sem favoritas,
     entram as câmeras na ordem do cadastro. Câmeras sem lugar ficam ocultas e sem vídeo.
-  - Layout, favoritas e destaque ficam guardados **no navegador**, por salão (cada TV tem o seu arranjo; limpar os dados
+  - Layout, favoritas e destaque ficam guardados **no navegador**, por local (cada TV tem o seu arranjo; limpar os dados
     do navegador volta ao padrão).
 - **Eventos**: histórico gravado no PostgreSQL (mudanças, alarmes, normalização, comandos, CLP
   online/offline), filtros, **reconhecimento de alarmes** e exportação **CSV**.
@@ -157,12 +160,12 @@ Somente **visualização** (sem gravação, PTZ ou áudio). O navegador não toc
 **ffmpeg**, converte o vídeo em imagens JPEG (10 por segundo, até 480 linhas) e as envia por WebSocket. Assim funciona
 com câmeras em H.264 ou H.265 e com atraso abaixo de 1 segundo.
 
-- **Cadastro** (Configurações › Câmeras, admin): salão, nome, URL RTSP, usuário e senha. Use a URL do **substream** da
+- **Cadastro** (Configurações › Câmeras, admin): local, nome, URL RTSP, usuário e senha. Use a URL do **substream** da
   câmera (a resolução menor), que pesa bem menos no computador — ex.: `rtsp://192.168.1.20:554/Streaming/Channels/102`.
   Não coloque usuário e senha na URL. O botão **Testar** mostra o vídeo ali mesmo (com os dados já salvos).
-- **Tela Câmeras**: grade com as câmeras ativas do salão.
+- **Tela Câmeras**: grade com as câmeras ativas do local.
 - **Gatilhos na Tela do mapa**: no cadastro do CLP (Configurações › Dispositivos › Editar), o botão 📷 ao lado do nome de
-  cada entrada/saída abre a lista de câmeras que aquele ponto aciona (câmeras do mesmo salão; gravado ao salvar o CLP).
+  cada entrada/saída abre a lista de câmeras que aquele ponto aciona (câmeras do mesmo local; gravado ao salvar o CLP).
   Para cada câmera escolha **quando abre** (ponto ligado ou desligado), o **canto** do mapa, o **tamanho** (pequeno, médio, grande = 25%, 35% ou 50% da largura do mapa) e por quantos
   segundos ela **continua aberta** depois que o ponto sai desse estado (0–300). Enquanto o ponto estiver no estado escolhido
   (CLP online e dentro do horário do sensor) a câmera aparece por cima do mapa; várias podem abrir ao mesmo tempo e, no mesmo canto, ficam
@@ -178,20 +181,20 @@ com câmeras em H.264 ou H.265 e com atraso abaixo de 1 segundo.
 
 ## Funcionamento 100% local (sem internet)
 
-O DashMonitor foi feito para rodar **apenas na rede local do salão**, sem acesso à internet:
+O DashMonitor foi feito para rodar **apenas na rede interna da instalação**, sem acesso à internet:
 
 - A interface não usa CDN, fontes ou mapas online: HTML, CSS, JS e ícones são servidos pelo próprio
   servidor. Qualquer computador, tablet ou celular **na rede local** acessa `http://IP-DO-SERVIDOR:3000`.
-- A imagem do mapa é um **arquivo enviado por você** (não há mapa online). Antes de ir para o salão,
+- A imagem do mapa é um **arquivo enviado por você** (não há mapa online). Antes de ir para o local,
   salve uma captura da vista de satélite (ex.: Google Earth / Google Maps) ou exporte a planta do
   terreno como PNG/JPG; depois é só carregar na tela **Mapa**.
-- Banco de dados, coleta Modbus e histórico ficam todos no computador do salão.
+- Banco de dados, coleta Modbus e histórico ficam todos no computador do local.
 - Internet só é necessária **uma vez**, em outra máquina, para gerar o pacote de instalação.
 
-## Instalação no salão: pacote portátil (recomendado)
+## Instalação no local: pacote portátil (recomendado)
 
 Uma única pasta com **tudo incluído** — Node.js, **PostgreSQL embutido**, ffmpeg (câmeras IP) e a aplicação.
-No computador do salão **não é preciso instalar nada** (nem Docker, nem Node.js, nem PostgreSQL).
+No computador do local **não é preciso instalar nada** (nem Docker, nem Node.js, nem PostgreSQL).
 O banco de dados é criado sozinho na primeira execução, na pasta `dados/`.
 
 | Pacote | Para | Arquivo |
@@ -211,7 +214,7 @@ node tools/empacotar-portatil.js windows      # só Windows
 node tools/empacotar-portatil.js raspberry    # só Raspberry Pi
 ```
 
-Leve o arquivo para o salão (pendrive). Cada pacote tem um `LEIA-ME.txt` com o passo a passo.
+Leve o arquivo para o local (pendrive). Cada pacote tem um `LEIA-ME.txt` com o passo a passo.
 
 ### 2a. Windows
 
@@ -302,7 +305,7 @@ criado o usuário `ADMIN_LOGIN` / `ADMIN_PASSWORD` (padrão `admin` / `admin123`
 
 ```bash
 npm run simulador   # 3 LOGO! simulados em 127.0.0.1:5020, 5021, 5022
-npm run seed        # cria um salão de exemplo (Guarita, Auditório, Caixa d'água), com 2 entradas analógicas
+npm run seed        # cria um local de exemplo (Guarita, Auditório, Caixa d'água), com 2 entradas analógicas
 npm start
 ```
 
@@ -312,15 +315,15 @@ Depois, na tela **Mapa**, carregue uma imagem do terreno e posicione os itens.
 
 | Tabela | Conteúdo |
 |---|---|
-| `saloes` | salão, caminho da imagem do mapa e se o monitoramento está ativo |
-| `edificios` | edifícios/locais de cada salão |
+| `locais` | local, caminho da imagem do mapa e se o monitoramento está ativo |
+| `edificios` | edifícios de cada local |
 | `dispositivos` | CLPs: IP, porta, unit id, intervalo, expansões, online/último contato/erro, posição no mapa |
 | `pontos` | I/O de cada CLP (`I`, `Q` e `AI`): monitorar, categoria, inversão, regra de alarme, **valor atual**, em_alarme, posição no mapa; nos AI também ganho, offset, unidade, casas, limites, histerese e `valor_num` |
 | `amostras` | histórico dos pontos analógicos (ponto, instante, valor), usado pelo gráfico |
 | `pontos.escala_min`/`escala_max` | faixa real da grandeza (opcional, AI): com ela em todos os pontos de um grupo, o card duplo mostra o nível atual em tubos verticais (preenchimento entre mín. e máx., traço do alarme baixo; verde = dentro da escala, azul = fora da escala sem alarme, vermelho = limite de alarme atingido ou ultrapassado; abaixo do nome, a posição na escala em %: 0% = mín., 100% = máx., e fora da escala valores como -10% ou 115%) em vez do histórico |
 | `grupos_grafico` | grupos de gráficos de um CLP (nome, tipo, posição do card duplo); os pontos apontam para o grupo por `pontos.grupo_id`/`grupo_ordem` |
 | `comandos` | comandos de rede de cada CLP (nome, NI, endereço VM/M, pulso) |
-| `cameras` | câmeras IP de cada salão (URL RTSP, usuário, senha, ativa, ordem) |
+| `cameras` | câmeras IP de cada local (URL RTSP, usuário, senha, ativa, ordem) |
 | `camera_gatilhos` | ponto que abre a câmera na Tela do mapa, com canto, tamanho e tempo para manter aberta |
 | `eventos` | histórico de mudanças, alarmes, comandos e comunicação, com reconhecimento |
 | `usuarios` | usuários e perfis |
@@ -329,8 +332,8 @@ A view **`vw_status_pontos`** traz o status atual de todos os pontos monitorados
 relatórios ou integrações (Grafana, Power BI etc.):
 
 ```sql
-SELECT salao, edificio, dispositivo, endereco, nome, status_texto, em_alarme, atualizado_em
-FROM vw_status_pontos ORDER BY salao, edificio, dispositivo, endereco;
+SELECT local, edificio, dispositivo, endereco, nome, status_texto, em_alarme, atualizado_em
+FROM vw_status_pontos ORDER BY local, edificio, dispositivo, endereco;
 ```
 
 ## Estrutura do projeto
@@ -366,12 +369,12 @@ tools/seed-demo.js       dados de demonstração
 | Método | Rota | Descrição |
 |---|---|---|
 | POST | `/api/login` · `/api/logout` | sessão |
-| GET | `/api/estado` | salões, edifícios, dispositivos e pontos com status atual |
+| GET | `/api/estado` | locais, edifícios, dispositivos e pontos com status atual |
 | POST/PUT/DELETE | `/api/grupos-grafico` | grupos de gráficos — `{ dispositivo_id, nome, tipo, ponto_ids }` (admin) |
 | PUT | `/api/cards/posicao` | move um card da Tela do mapa — `{ ponto_id \| grupo_id, posicao }`, posições 0–4 (esquerda) e 5–9 (direita); grupo ocupa a posição e a seguinte (admin) |
-| POST/PUT/DELETE | `/api/saloes`, `/api/edificios`, `/api/dispositivos` | cadastro (admin); em `/api/dispositivos`, `pontos[].gatilhos` = câmeras que o ponto abre na Tela do mapa |
-| PUT | `/api/saloes/:id/ativo` | ativa/desativa o monitoramento do salão — corpo `{ "ativo": true\|false }` (admin) |
-| POST | `/api/saloes/:id/imagem` | upload da imagem do mapa (admin) |
+| POST/PUT/DELETE | `/api/locais`, `/api/edificios`, `/api/dispositivos` | cadastro (admin); em `/api/dispositivos`, `pontos[].gatilhos` = câmeras que o ponto abre na Tela do mapa |
+| PUT | `/api/locais/:id/ativo` | ativa/desativa o monitoramento do local — corpo `{ "ativo": true\|false }` (admin) |
+| POST | `/api/locais/:id/imagem` | upload da imagem do mapa (admin) |
 | GET | `/api/backup` | baixa o backup do cadastro em JSON (admin) |
 | POST | `/api/backup/restaurar` | restaura o cadastro a partir de um backup — campo `arquivo` multipart (admin) |
 | POST/PUT/DELETE | `/api/categorias` | cria/edita/exclui categorias de sensores — nome, ícone, comportamento, textos sugeridos (admin) |

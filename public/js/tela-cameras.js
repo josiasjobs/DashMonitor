@@ -1,5 +1,5 @@
-// "Tela de câmeras": janela dedicada (ex.: TV na portaria) sem os menus do app, com as câmeras ativas do salão.
-// Dois layouts (escolha guardada no navegador, por salão):
+// "Tela de câmeras": janela dedicada (ex.: TV na portaria) sem os menus do app, com as câmeras ativas do local.
+// Dois layouts (escolha guardada no navegador, por local):
 //  - Grade: se ajusta à tela (1 → inteira, até 4 → 2×2, até 9 → 3×3, depois 4 colunas);
 //  - Destaque (10): grade 5×5 com uma câmera grande (4×4) e 9 favoritas na lateral direita e embaixo
 //    (lógica em arranjo-cameras.js). ☆ marca favorita; ⤢ põe a câmera em destaque (troca de lugar com a atual).
@@ -12,22 +12,22 @@ import { ligarQuadro, htmlQuadro } from './camera-video.js';
 import { calcularArranjo, destacar, alternarFavorita, ehFavorita, LUGARES } from './arranjo-cameras.js';
 
 let raiz;
-let salaoId = null;
+let localId = null;
 let relogio = null;
 let prefs = null;
 let modalCamera = null; // { ov, video } da câmera aberta em tela maior
 const itens = new Map(); // camera_id -> { el, video: { fechar() } | null }
 
-/** Salão da URL (#/tela-cameras/ID); se inválido, o salão selecionado no app. */
-function salaoDaUrl() {
+/** Local da URL (#/tela-cameras/ID); se inválido, o local selecionado no app. */
+function localDaUrl() {
   const id = Number(location.hash.split('/')[2]);
-  return store.salao(id) ? id : store.salaoAtual();
+  return store.local(id) ? id : store.localAtual();
 }
 
-const camerasDoSalao = () => (store.estado.cameras || []).filter((c) => c.salao_id === salaoId && c.ativo);
-const idsDoSalao = () => camerasDoSalao().map((c) => c.id);
+const camerasDoLocal = () => (store.estado.cameras || []).filter((c) => c.local_id === localId && c.ativo);
+const idsDoLocal = () => camerasDoLocal().map((c) => c.id);
 const colunas = (n) => (n <= 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4);
-const chavePrefs = () => `cameras-tela:${salaoId}`;
+const chavePrefs = () => `cameras-tela:${localId}`;
 function salvarPrefs(novas) {
   prefs = novas;
   armazenar(chavePrefs(), prefs);
@@ -41,34 +41,34 @@ function fecharTudo() {
 
 function render(el) {
   raiz = el;
-  salaoId = salaoDaUrl();
-  const salao = store.salao(salaoId);
+  localId = localDaUrl();
+  const local = store.local(localId);
   fecharTudo();
-  if (!salao) {
-    el.innerHTML = '<div class="cartao vazio">Cadastre um salão em Configurações para usar a tela de câmeras.</div>';
+  if (!local) {
+    el.innerHTML = '<div class="cartao vazio">Cadastre um local em Configurações para usar a tela de câmeras.</div>';
     return;
   }
   prefs = { layout: 'grade', destaque: null, favoritas: [], ...armazenado(chavePrefs(), {}) };
-  document.title = `Câmeras · ${salao.nome} — DashMonitor`;
+  document.title = `Câmeras · ${local.nome} — DashMonitor`;
   el.innerHTML = `
     <div class="tm tc">
       <header class="tm-topo">
-        <strong class="tm-titulo">${esc(salao.nome)}</strong>
+        <strong class="tm-titulo">${esc(local.nome)}</strong>
         <span class="mudo pequeno">Câmeras</span>
         <span class="espaco"></span>
         <select class="tc-layout" data-acao="layout" title="Layout">
           <option value="grade">Grade</option><option value="destaque">Destaque (10)</option></select>
         <button class="btn" data-acao="escolher" title="Escolher as câmeras favoritas e a ordem da lateral e de baixo">☆ Escolher câmeras</button>
-        ${store.estado.saloes.length > 1 ? `<select class="tc-salao" data-acao="salao" title="Salão">${store.estado.saloes
-          .map((s) => `<option value="${s.id}" ${s.id === salaoId ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>` : ''}
+        ${store.estado.locais.length > 1 ? `<select class="tc-local" data-acao="local" title="Local">${store.estado.locais
+          .map((s) => `<option value="${s.id}" ${s.id === localId ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>` : ''}
         <span class="tm-relogio mono" id="tc-relogio"></span>
-        <a class="btn" href="#/tela-mapa/${salaoId}" title="Ver o mapa deste salão">🗺 Mapa</a>
+        <a class="btn" href="#/tela-mapa/${localId}" title="Ver o mapa deste local">🗺 Mapa</a>
         <button class="btn" data-acao="tela-cheia" title="Tela cheia (F11)">⛶ Tela cheia</button>
         ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Sair</button>' : ''}
       </header>
       <div class="tc-grade" id="tc-grade">
         ${Array.from({ length: LUGARES }, (_, i) => `<div class="tc-vazio-lugar" data-lugar="${i}" hidden>Vazio</div>`).join('')}
-        <div class="cartao vazio tc-vazio" hidden>Nenhuma câmera ativa neste salão.
+        <div class="cartao vazio tc-vazio" hidden>Nenhuma câmera ativa neste local.
           ${store.pode('admin') ? 'Cadastre em Configurações › Câmeras.' : ''}</div>
       </div>
     </div>`;
@@ -76,7 +76,7 @@ function render(el) {
   el.onclick = aoClicar;
   el.onchange = (e) => {
     const acao = e.target.dataset.acao;
-    if (acao === 'salao') location.hash = `#/tela-cameras/${e.target.value}`;
+    if (acao === 'local') location.hash = `#/tela-cameras/${e.target.value}`;
     if (acao === 'layout') salvarPrefs({ ...prefs, layout: e.target.value });
   };
   clearInterval(relogio);
@@ -90,11 +90,11 @@ function atualizarRelogio() {
   if (el) el.textContent = new Date().toLocaleTimeString('pt-BR');
 }
 
-/** Cria/remove os elementos conforme as câmeras do salão (sem recriar os que continuam) e posiciona. */
+/** Cria/remove os elementos conforme as câmeras do local (sem recriar os que continuam) e posiciona. */
 function sincronizar() {
   const grade = raiz?.querySelector('#tc-grade');
   if (!grade) return;
-  const cameras = camerasDoSalao();
+  const cameras = camerasDoLocal();
   const ids = new Set(cameras.map((c) => c.id));
   for (const [id, it] of itens) if (!ids.has(id)) { it.video?.fechar(); it.el.remove(); itens.delete(id); }
   for (const c of cameras) {
@@ -120,7 +120,7 @@ function sincronizar() {
 function posicionar() {
   const grade = raiz?.querySelector('#tc-grade');
   if (!grade) return;
-  const ids = idsDoSalao();
+  const ids = idsDoLocal();
   const destaqueLayout = prefs.layout === 'destaque';
   grade.classList.toggle('layout-destaque', destaqueLayout);
   raiz.querySelector('[data-acao=escolher]').hidden = !destaqueLayout;
@@ -177,18 +177,18 @@ function aoClicar(e) {
   if (!item) return;
   const id = Number(item.dataset.camera);
   if (e.target.closest('[data-fav]')) {
-    const r = alternarFavorita(prefs, idsDoSalao(), id);
+    const r = alternarFavorita(prefs, idsDoLocal(), id);
     if (r.erro) return toast(r.erro, 'erro');
     return salvarPrefs(r.prefs);
   }
-  if (e.target.closest('[data-destacar]')) return salvarPrefs(destacar(prefs, idsDoSalao(), id));
+  if (e.target.closest('[data-destacar]')) return salvarPrefs(destacar(prefs, idsDoLocal(), id));
   abrirModalCamera(id);
 }
 
 /** Câmera em tela maior por cima da grade. O servidor reaproveita o ffmpeg dela: a imagem aparece na hora. */
 function abrirModalCamera(id) {
   fecharModalCamera();
-  const camera = camerasDoSalao().find((c) => c.id === id);
+  const camera = camerasDoLocal().find((c) => c.id === id);
   if (!camera) return;
   const ov = document.createElement('div');
   ov.className = 'modal tc-modal-fundo';
@@ -217,7 +217,7 @@ function fecharModalCamera() {
 
 /** Painel para marcar as favoritas (até 9) e definir a ordem dos lugares (1–4 lateral, 5–9 embaixo). */
 function abrirEscolha() {
-  const cameras = camerasDoSalao();
+  const cameras = camerasDoLocal();
   const ids = cameras.map((c) => c.id);
   const { destaque, lugares } = calcularArranjo(ids, prefs);
   // começa pelo arranjo atual (inclui o padrão quando ainda não há favoritas)
@@ -256,7 +256,7 @@ function abrirEscolha() {
         <button type="button" class="btn pequeno" data-mover="1" ${i === selecionadas.length - 1 ? 'disabled' : ''} title="Descer">↓</button></div>`),
       ...outras.map((id) => `<div class="tc-escolha-linha" data-id="${id}"><span class="tc-escolha-num"></span>
         <label><input type="checkbox"> ${esc(nome(id))}${id === destaque ? ' <span class="mudo">(em destaque)</span>' : ''}</label></div>`),
-    ].join('') || '<p class="mudo">Nenhuma câmera ativa neste salão.</p>';
+    ].join('') || '<p class="mudo">Nenhuma câmera ativa neste local.</p>';
   };
   desenhar();
   lista.addEventListener('click', (ev) => {
@@ -297,10 +297,10 @@ export default {
     if (!raiz?.isConnected) return;
     if (motivo === 'config' || motivo === 'tudo') {
       // câmera do modal desativada/excluída: fecha o modal
-      if (modalCamera && !camerasDoSalao().some((c) => c.id === modalCamera.id)) fecharModalCamera();
-      // salão renomeado/excluído muda o topo; câmeras alteradas só sincronizam a grade
-      const salao = store.salao(salaoId);
-      if (!salao || raiz.querySelector('.tm-titulo')?.textContent !== salao.nome) return render(raiz);
+      if (modalCamera && !camerasDoLocal().some((c) => c.id === modalCamera.id)) fecharModalCamera();
+      // local renomeado/excluído muda o topo; câmeras alteradas só sincronizam a grade
+      const local = store.local(localId);
+      if (!local || raiz.querySelector('.tm-titulo')?.textContent !== local.nome) return render(raiz);
       sincronizar();
     }
   },
@@ -308,6 +308,6 @@ export default {
     clearInterval(relogio);
     fecharModalCamera();
     fecharTudo();
-    document.title = 'DashMonitor · Salões de Assembleia';
+    document.title = 'DashMonitor · Monitoramento com CLPs';
   },
 };

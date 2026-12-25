@@ -35,7 +35,7 @@ switch ($acao) {
          -DontStopIfGoingOnBatteries -StartWhenAvailable -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1)
     $p = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
     Register-ScheduledTask -TaskName $tarefa -Action $a -Trigger $g -Settings $c -Principal $p `
-      -Description 'DashMonitor - monitoramento dos Salões de Assembleia' -Force | Out-Null
+      -Description 'DashMonitor - monitoramento com CLPs' -Force | Out-Null
     Remove-NetFirewallRule -DisplayName $tarefa -ErrorAction SilentlyContinue
     New-NetFirewallRule -DisplayName $tarefa -Direction Inbound -Action Allow -Protocol TCP -LocalPort $porta -Profile Any | Out-Null
     Parar-DashMonitor

@@ -12,7 +12,7 @@ Não precisa instalar nada: o Node.js e o banco de dados PostgreSQL já estão d
    Outros computadores/celulares da rede:  http://IP-DESTE-PC:3000
    (se o Windows perguntar sobre o Firewall, clique em "Permitir")
 
-INICIAR JUNTO COM O COMPUTADOR (recomendado para o computador do salão)
+INICIAR JUNTO COM O COMPUTADOR (recomendado para o computador do local)
    Dê dois cliques em "Instalar inicio automatico.bat" e confirme a permissão de administrador.
    O DashMonitor passa a rodar em segundo plano sempre que o computador ligar, mesmo sem
    ninguém fazer login. Com o início automático instalado NÃO use o "Iniciar DashMonitor.bat".

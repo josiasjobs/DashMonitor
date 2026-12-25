@@ -6,7 +6,7 @@
 const POR_LADO = 5;
 const TOTAL = POR_LADO * 2;
 
-const MSG_SEM_LUGAR_AVULSO = `Este salão já tem ${TOTAL} cards na Tela do mapa (${POR_LADO} de cada lado). `
+const MSG_SEM_LUGAR_AVULSO = `Este local já tem ${TOTAL} cards na Tela do mapa (${POR_LADO} de cada lado). `
   + 'Desmarque "Card" em outro ponto antes de marcar este.';
 const MSG_SEM_LUGAR_GRUPO = 'Não há 2 posições livres seguidas na mesma coluna da Tela do mapa. '
   + 'Libere espaço antes de criar o grupo.';
