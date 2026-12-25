@@ -17,7 +17,7 @@ command -v pkg >/dev/null 2>&1 || fail "Este instalador precisa ser executado de
 info "Atualizando os pacotes do Termux..."
 pkg update -y
 pkg upgrade -y
-pkg install -y nodejs-lts git postgresql gh openssl
+pkg install -y nodejs-lts git postgresql openssl
 
 command -v node >/dev/null || fail "Node.js não foi instalado."
 node -e 'if (+process.versions.node.split(".")[0] < 20) process.exit(1)' || fail "O DashMonitor exige Node.js 20 ou superior."
@@ -27,8 +27,8 @@ if [[ -d "$DEST/.git" ]]; then
   git -C "$DEST" pull --ff-only origin main || fail "Não foi possível atualizar sem sobrescrever alterações locais. Verifique o repositório."
 else
   [[ ! -e "$DEST" ]] || fail "$DEST já existe e não é um clone Git. Renomeie a pasta ou faça backup antes de continuar."
-  info "Clonando repositório privado..."
-  git clone "https://github.com/$REPO.git" "$DEST" || fail "Falha ao clonar o repositório público."
+  info "Clonando o repositório..."
+  git clone "https://github.com/$REPO.git" "$DEST" || fail "Falha ao clonar o repositório. Verifique a conexão e se ele está acessível."
 fi
 
 cd "$DEST"
@@ -57,7 +57,7 @@ if [[ -f "$DEST/.env" ]]; then
   DB_PASS="$(sed -n 's/^DASH_DB_PASSWORD=//p' "$DEST/.env" | tail -n1)"
 fi
 if [[ -z "$DB_PASS" && -f "$DEST/.env" ]]; then
-  DB_PASS="$(grep '^DATABASE_URL=' "$DEST/.env" | tail -n1 | sed -E 's#^DATABASE_URL=postgres://[^:]+:([^@]+)@.*#\\1#')"
+  DB_PASS="$(grep '^DATABASE_URL=' "$DEST/.env" | tail -n1 | sed -E 's#^DATABASE_URL=postgres://[^:]+:([^@]+)@.*#\1#')"
 fi
 [[ -n "$DB_PASS" ]] || DB_PASS="admin"
 
@@ -153,9 +153,15 @@ case "${1:-status}" in
     "$0" start
     ;;
   backup)
-    mkdir -p "$APP/backups"
-    arquivo="$APP/backups/dados-$(date +%Y%m%d-%H%M%S).tar.gz"
-    tar -czf "$arquivo" -C "$APP" dados .env
+    db_start
+    umask 077
+    mkdir -p "$APP/backups" "$APP/uploads"
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    url="$(sed -n 's/^DATABASE_URL=//p' "$APP/.env" | tail -n1)"
+    pg_dump --clean --if-exists --no-owner -d "$url" -f "$tmp/banco.sql"
+    arquivo="$APP/backups/dashmonitor-$(date +%Y%m%d-%H%M%S).tar.gz"
+    tar -czf "$arquivo" -C "$tmp" banco.sql -C "$APP" .env uploads
     echo "Backup criado: $arquivo"
     ;;
   *) echo "Uso: dashmonitor {start|stop|restart|status|logs|update|backup}"; exit 2 ;;

@@ -10,14 +10,13 @@ Instalação do DashMonitor em Android ARM64 e TV Box Android compatível com Te
 
 ## Primeira instalação
 
-Depois que o repositório estiver público, execute no Termux:
+Execute no Termux (o clone sem autenticação exige que o repositório seja público):
 
 ```bash
 pkg update -y
 pkg install -y git
 git clone https://github.com/josiasjobs/DashMonitor.git
 cd DashMonitor
-git checkout feat/android-termux-installer
 bash instalar-android.sh
 ```
 
@@ -47,14 +46,33 @@ dashmonitor backup
 
 - Aplicação: `http://localhost:3000`
 - Rede local: `http://IP-DO-DISPOSITIVO:3000`
-- Dados e banco PostgreSQL: `~/DashMonitor/dados`
+- Banco PostgreSQL: `$PREFIX/var/lib/postgresql`
+- Imagens dos mapas: `~/DashMonitor/uploads`
+- Logs: `~/DashMonitor/dados`
 - Configuração e credenciais: `~/DashMonitor/.env`
 - Backups: `~/DashMonitor/backups`
+
+## Backup e restauração
+
+`dashmonitor backup` gera um `.tar.gz` com o banco (`banco.sql`: cadastro, usuários e histórico), o `.env` e as
+imagens dos mapas. O arquivo contém senhas: guarde-o em local protegido.
+
+Para restaurar (substitui os dados atuais):
+
+```bash
+dashmonitor stop
+pg_ctl -D "$PREFIX/var/lib/postgresql" status || pg_ctl -D "$PREFIX/var/lib/postgresql" -l "$PREFIX/var/lib/postgresql/logfile" start
+cd ~/DashMonitor
+tar -xzf backups/ARQUIVO.tar.gz
+psql "$(sed -n 's/^DATABASE_URL=//p' .env)" -v ON_ERROR_STOP=1 -f banco.sql
+rm banco.sql
+dashmonitor start
+```
 
 ## Observações
 
 - O instalador é para Termux em Android/TV Box; não é um APK e não instala um serviço Android nativo.
 - O Android pode encerrar processos em segundo plano por economia de bateria. Para operação contínua, desative a otimização de bateria do Termux e avalie Termux:Boot e wakelock. Isso depende da versão do Android e do fabricante.
 - A primeira versão não instala ffmpeg. O painel e o monitoramento Modbus funcionam; câmeras RTSP dependem de ffmpeg e serão tratadas separadamente.
-- O comando `update` preserva `.env` e `dados`, mas atualiza o código a partir de `main` com `git pull --ff-only`. Faça backup antes de atualizar.
+- O comando `update` preserva `.env`, o banco e as imagens, mas atualiza o código a partir de `main` com `git pull --ff-only`. Faça backup antes de atualizar.
 - Faça cópias de backup também fora do dispositivo.
