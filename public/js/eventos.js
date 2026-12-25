@@ -4,7 +4,7 @@ import { api, esc, toast, dataHora, confirmar } from './util.js';
 
 let raiz;
 let lista = [];
-const filtros = { salao_id: '', tipo: '', pendentes: false, desde: '', ate: '', limite: 300 };
+const filtros = { local_id: '', tipo: '', pendentes: false, desde: '', ate: '', limite: 300 };
 
 const TIPOS = { alarme: 'Alarme', normalizado: 'Normalizado', mudanca: 'Mudança', comando: 'Comando', online: 'Online', offline: 'Offline' };
 
@@ -13,7 +13,7 @@ function render(el) {
   el.innerHTML = `
     <div class="cartao">
       <div class="barra">
-        <select id="f-salao"><option value="">Todos os salões</option>${store.estado.saloes.map((s) => `<option value="${s.id}">${esc(s.nome)}</option>`).join('')}</select>
+        <select id="f-local"><option value="">Todos os locais</option>${store.estado.locais.map((s) => `<option value="${s.id}">${esc(s.nome)}</option>`).join('')}</select>
         <select id="f-tipo"><option value="">Todos os tipos</option>${Object.entries(TIPOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
         <input type="datetime-local" id="f-desde" title="Desde">
         <input type="datetime-local" id="f-ate" title="Até">
@@ -25,12 +25,12 @@ function render(el) {
     </div>
     <div class="cartao tabela-wrap" id="tabela"></div>`;
   const $ = (s) => el.querySelector(s);
-  $('#f-salao').value = filtros.salao_id;
+  $('#f-local').value = filtros.local_id;
   $('#f-tipo').value = filtros.tipo;
   $('#f-pend').checked = filtros.pendentes;
   $('#f-desde').value = filtros.desde;
   $('#f-ate').value = filtros.ate;
-  for (const [id, campo] of [['#f-salao', 'salao_id'], ['#f-tipo', 'tipo'], ['#f-desde', 'desde'], ['#f-ate', 'ate']]) {
+  for (const [id, campo] of [['#f-local', 'local_id'], ['#f-tipo', 'tipo'], ['#f-desde', 'desde'], ['#f-ate', 'ate']]) {
     $(id).addEventListener('change', (e) => { filtros[campo] = e.target.value; carregar(); });
   }
   $('#f-pend').addEventListener('change', (e) => { filtros.pendentes = e.target.checked; carregar(); });
@@ -40,7 +40,7 @@ function render(el) {
 
 async function carregar() {
   const q = new URLSearchParams();
-  if (filtros.salao_id) q.set('salao_id', filtros.salao_id);
+  if (filtros.local_id) q.set('local_id', filtros.local_id);
   if (filtros.tipo) q.set('tipo', filtros.tipo);
   if (filtros.pendentes) q.set('pendentes', 'true');
   if (filtros.desde) q.set('desde', new Date(filtros.desde).toISOString());
@@ -58,13 +58,13 @@ function desenhar() {
   if (!lista.length) { el.innerHTML = '<div class="vazio">Nenhum evento encontrado.</div>'; return; }
   const podeReconhecer = store.pode('operador');
   el.innerHTML = `<table>
-    <thead><tr><th>Data/hora</th><th>Tipo</th><th>Salão / edifício</th><th>Mensagem</th><th>Reconhecimento</th></tr></thead>
+    <thead><tr><th>Data/hora</th><th>Tipo</th><th>Local / edifício</th><th>Mensagem</th><th>Reconhecimento</th></tr></thead>
     <tbody>${lista.map((e) => {
       const pendente = e.tipo === 'alarme' && !e.reconhecido;
       return `<tr class="${pendente ? 'pendente' : ''}">
         <td class="mono pequeno" style="white-space:nowrap">${dataHora(e.criado_em)}</td>
         <td><span class="tag ${e.tipo}">${TIPOS[e.tipo] || e.tipo}</span></td>
-        <td class="pequeno">${esc(e.salao || '—')}<div class="mudo">${esc(e.edificio || '')}</div></td>
+        <td class="pequeno">${esc(e.local || '—')}<div class="mudo">${esc(e.edificio || '')}</div></td>
         <td>${esc(e.mensagem)}</td>
         <td class="pequeno">${e.tipo !== 'alarme' ? '' : e.reconhecido
           ? `<span class="mudo">${esc(e.reconhecido_por_nome || '')} · ${dataHora(e.reconhecido_em)}</span>`
@@ -94,9 +94,9 @@ async function aoClicar(e) {
 
 function exportarCsv() {
   const cel = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const linhas = [['Data/hora', 'Tipo', 'Salão', 'Edifício', 'Dispositivo', 'Ponto', 'Mensagem', 'Reconhecido por', 'Reconhecido em']];
+  const linhas = [['Data/hora', 'Tipo', 'Local', 'Edifício', 'Dispositivo', 'Ponto', 'Mensagem', 'Reconhecido por', 'Reconhecido em']];
   for (const e of lista) {
-    linhas.push([dataHora(e.criado_em), TIPOS[e.tipo] || e.tipo, e.salao, e.edificio, e.dispositivo, e.endereco, e.mensagem,
+    linhas.push([dataHora(e.criado_em), TIPOS[e.tipo] || e.tipo, e.local, e.edificio, e.dispositivo, e.endereco, e.mensagem,
       e.reconhecido_por_nome, e.reconhecido_em ? dataHora(e.reconhecido_em) : '']);
   }
   const blob = new Blob(['﻿' + linhas.map((l) => l.map(cel).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });

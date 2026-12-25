@@ -1,7 +1,7 @@
 {
   "name": "dashmonitor",
   "version": "1.0.0",
-  "description": "Dashboard de monitoramento de Salões de Assembleia com CLPs Siemens LOGO! via Modbus TCP e PostgreSQL",
+  "description": "Dashboard de monitoramento com CLPs (ex.: Siemens LOGO!) via Modbus TCP e PostgreSQL",
   "main": "src/server.js",
   "private": true,
   "scripts": {

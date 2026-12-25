@@ -60,7 +60,7 @@ class ColetorDispositivo {
         const analogicas = this.d.qtd_ai > 0 ? await LOGO.lerAnalogicas(this.client, this.d.qtd_ai) : [];
         return { ...leitura, analogicas };
       });
-      if (this.parado) return; // parado durante a leitura (CLP/salão desativado): não grava nada
+      if (this.parado) return; // parado durante a leitura (CLP/local desativado): não grava nada
       this.falhas = 0;
       await this.servico.registrarLeitura(this.d, entradas, saidas, analogicas, !this.online);
       this.online = true;
@@ -168,13 +168,13 @@ class ServicoModbus {
 
   /** Relê a configuração do banco e (re)cria os coletores. Chamado após qualquer alteração. */
   async recarregar() {
-    // um CLP só é coletado se ele e o salão dele estiverem ativos
+    // um CLP só é coletado se ele e o local dele estiverem ativos
     const { rows } = await db.query(
       `SELECT d.id, d.nome, host(d.ip) AS ip, d.porta, d.unit_id, d.intervalo_ms, d.expansoes, d.online,
               d.ativo AND s.ativo AS ativo,
               COALESCE((SELECT MAX(p.numero) FROM pontos p
                          WHERE p.dispositivo_id = d.id AND p.tipo_io = 'AI' AND p.monitorar), 0)::int AS qtd_ai
-         FROM dispositivos d JOIN edificios e ON e.id = d.edificio_id JOIN saloes s ON s.id = e.salao_id`
+         FROM dispositivos d JOIN edificios e ON e.id = d.edificio_id JOIN locais s ON s.id = e.local_id`
     );
     const ids = new Set();
     for (const d of rows) {
@@ -197,10 +197,10 @@ class ServicoModbus {
         this.coletores.delete(id);
       }
     }
-    // Dispositivos desativados (ou de salão desativado) não devem aparecer como online
+    // Dispositivos desativados (ou de local desativado) não devem aparecer como online
     await db.query(
-      `UPDATE dispositivos d SET online = FALSE FROM edificios e, saloes s
-        WHERE e.id = d.edificio_id AND s.id = e.salao_id AND d.online AND NOT (d.ativo AND s.ativo)`
+      `UPDATE dispositivos d SET online = FALSE FROM edificios e, locais s
+        WHERE e.id = d.edificio_id AND s.id = e.local_id AND d.online AND NOT (d.ativo AND s.ativo)`
     );
   }
 
@@ -348,7 +348,7 @@ class ServicoModbus {
 
   coletorAtivo(dispositivoId) {
     const c = this.coletores.get(Number(dispositivoId));
-    if (!c) throw new Error('Dispositivo inativo, salão com monitoramento desativado ou dispositivo não encontrado');
+    if (!c) throw new Error('Dispositivo inativo, local com monitoramento desativado ou dispositivo não encontrado');
     return c;
   }
 

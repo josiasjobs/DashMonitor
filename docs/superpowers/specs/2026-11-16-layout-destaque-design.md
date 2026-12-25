@@ -10,10 +10,10 @@ Data: 2026-11-16. Complementa `2026-11-16-tela-cameras-design.md`. Modelo: layou
   - Marca-se pelo botão ☆/★ em cada câmera, ou num painel "Escolher câmeras" que também define a ordem.
 - **Botão de destaque** em cada câmera pequena: ela vai para o lugar grande e a que estava em destaque vai para o lugar dela (troca, como no SIM Next).
 - Lugares sem câmera mostram "Vazio".
-- **Onde fica guardado:** no navegador (localStorage), por salão. Cada TV tem o seu arranjo. Limpar o navegador perde o arranjo e volta ao padrão.
+- **Onde fica guardado:** no navegador (localStorage), por local. Cada TV tem o seu arranjo. Limpar o navegador perde o arranjo e volta ao padrão.
 
 ## Decisões minhas
-- **Chave no navegador:** `cameras-tela:<salaoId>` = `{ layout, destaque, favoritas: [ids] }`. Ler e gravar passa por `armazenado`/`armazenar` (já tolerantes a falha).
+- **Chave no navegador:** `cameras-tela:<localId>` = `{ layout, destaque, favoritas: [ids] }`. Ler e gravar passa por `armazenado`/`armazenar` (já tolerantes a falha).
 - **Sem favoritas definidas:** o destaque é a primeira câmera ativa e as 9 seguintes ocupam os lugares, na ordem do cadastro. Assim o layout funciona sem configurar nada.
 - **Câmeras excluídas ou desativadas** somem do arranjo. Os lugares delas ficam "Vazio".
 - **Mais de 9 favoritas:** não é possível; o ☆ avisa que o limite foi atingido.

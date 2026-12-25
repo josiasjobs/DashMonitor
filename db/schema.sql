@@ -1,8 +1,29 @@
 -- =====================================================================
 -- DashMonitor - Esquema PostgreSQL
--- Hierarquia: salão -> edifício -> dispositivo (CLP LOGO!) -> ponto (I1..I8 / Q1..Q4)
+-- Hierarquia: local -> edifício -> dispositivo (CLP LOGO!) -> ponto (I1..I8 / Q1..Q4)
 -- Este script é idempotente: é executado automaticamente na inicialização.
 -- =====================================================================
+
+-- migração de bancos antigos: a tabela "locais" e as colunas "local_id" tinham outros nomes. Precisa rodar antes dos
+-- CREATE TABLE abaixo, senão uma tabela "locais" vazia seria criada ao lado da antiga, que tem os dados.
+DO $$
+BEGIN
+  IF to_regclass('saloes') IS NULL OR to_regclass('locais') IS NOT NULL THEN
+    RETURN;
+  END IF;
+  DROP VIEW IF EXISTS vw_status_pontos;  -- os nomes das colunas mudam; é recriada mais abaixo
+  ALTER TABLE saloes RENAME TO locais;
+  ALTER SEQUENCE saloes_id_seq RENAME TO locais_id_seq;
+  ALTER INDEX saloes_pkey RENAME TO locais_pkey;
+  ALTER TABLE edificios RENAME COLUMN salao_id TO local_id;
+  ALTER TABLE edificios RENAME CONSTRAINT edificios_salao_id_fkey TO edificios_local_id_fkey;
+  ALTER INDEX IF EXISTS idx_edificios_salao RENAME TO idx_edificios_local;
+  IF to_regclass('cameras') IS NOT NULL THEN
+    ALTER TABLE cameras RENAME COLUMN salao_id TO local_id;
+    ALTER TABLE cameras RENAME CONSTRAINT cameras_salao_id_fkey TO cameras_local_id_fkey;
+    ALTER INDEX IF EXISTS idx_cameras_salao RENAME TO idx_cameras_local;
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS usuarios (
   id          SERIAL PRIMARY KEY,
@@ -13,7 +34,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
   criado_em   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS saloes (
+CREATE TABLE IF NOT EXISTS locais (
   id           SERIAL PRIMARY KEY,
   nome         TEXT NOT NULL,
   endereco     TEXT,
@@ -23,7 +44,7 @@ CREATE TABLE IF NOT EXISTS saloes (
 
 CREATE TABLE IF NOT EXISTS edificios (
   id         SERIAL PRIMARY KEY,
-  salao_id   INTEGER NOT NULL REFERENCES saloes(id) ON DELETE CASCADE,
+  local_id   INTEGER NOT NULL REFERENCES locais(id) ON DELETE CASCADE,
   nome       TEXT NOT NULL,        -- Guarita, Auditório, Escritórios, Galpão, Caixa d'água...
   tipo       TEXT NOT NULL DEFAULT 'outro',
   descricao  TEXT,
@@ -46,7 +67,7 @@ CREATE TABLE IF NOT EXISTS dispositivos (
   online         BOOLEAN NOT NULL DEFAULT FALSE,
   ultimo_contato TIMESTAMPTZ,
   ultimo_erro    TEXT,
-  -- posição no mapa do salão (percentual 0..100, NULL = não posicionado)
+  -- posição no mapa do local (percentual 0..100, NULL = não posicionado)
   mapa_x         NUMERIC(6,3),
   mapa_y         NUMERIC(6,3),
   criado_em      TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -69,7 +90,7 @@ CREATE TABLE IF NOT EXISTS pontos (
   valor            BOOLEAN,           -- valor lógico (já considerando "inverter")
   em_alarme        BOOLEAN NOT NULL DEFAULT FALSE,
   atualizado_em    TIMESTAMPTZ,
-  -- posição no mapa do salão
+  -- posição no mapa do local
   mapa_x           NUMERIC(6,3),
   mapa_y           NUMERIC(6,3),
   UNIQUE (dispositivo_id, tipo_io, numero)
@@ -92,7 +113,7 @@ CREATE TABLE IF NOT EXISTS eventos (
 -- migração para bancos criados antes da coluna "expansoes"
 ALTER TABLE dispositivos ADD COLUMN IF NOT EXISTS expansoes INTEGER NOT NULL DEFAULT 0 CHECK (expansoes BETWEEN 0 AND 4);
 -- posição do ponto nos cards laterais da "Tela do mapa": 0–4 = esquerda (de cima para baixo), 5–9 = direita.
--- No máximo um card por célula em cada salão (garantido pela API, pois o salão vem do edifício do CLP).
+-- No máximo um card por célula em cada local (garantido pela API, pois o local vem do edifício do CLP).
 ALTER TABLE pontos ADD COLUMN IF NOT EXISTS card_posicao SMALLINT CHECK (card_posicao BETWEEN 0 AND 9);
 -- migração única de bancos antigos (cards 0–7, 4 por lado): a constraint antiga cita o limite 7; ao trocá-la, a coluna
 -- direita (4–7) passa a 5–8. Depois da troca a definição já não contém 7, então a migração não roda de novo.
@@ -136,8 +157,8 @@ CREATE TABLE IF NOT EXISTS comandos (
 CREATE INDEX IF NOT EXISTS idx_comandos_dispositivo ON comandos (dispositivo_id);
 -- eventos de comando de rede apontam para o comando (o ponto fica nulo)
 ALTER TABLE eventos ADD COLUMN IF NOT EXISTS comando_id INTEGER REFERENCES comandos(id) ON DELETE SET NULL;
--- salão desativado: a coleta Modbus de todos os CLPs dele fica parada (cadastro e histórico são mantidos)
-ALTER TABLE saloes ADD COLUMN IF NOT EXISTS ativo BOOLEAN NOT NULL DEFAULT TRUE;
+-- local desativado: a coleta Modbus de todos os CLPs dele fica parada (cadastro e histórico são mantidos)
+ALTER TABLE locais ADD COLUMN IF NOT EXISTS ativo BOOLEAN NOT NULL DEFAULT TRUE;
 
 -- programação de horário do ponto (ver src/horario.js): fora das faixas o ponto fica inativo (sem status, alarme ou eventos).
 -- fora_horario é estado de execução, mantido pelo coletor Modbus.
@@ -186,15 +207,15 @@ CREATE INDEX IF NOT EXISTS idx_amostras_ponto ON amostras (ponto_id, criado_em D
 CREATE INDEX IF NOT EXISTS idx_eventos_criado_em ON eventos (criado_em DESC);
 CREATE INDEX IF NOT EXISTS idx_eventos_ponto ON eventos (ponto_id, criado_em DESC);
 CREATE INDEX IF NOT EXISTS idx_eventos_pendentes ON eventos (criado_em DESC) WHERE tipo = 'alarme' AND NOT reconhecido;
-CREATE INDEX IF NOT EXISTS idx_edificios_salao ON edificios (salao_id);
+CREATE INDEX IF NOT EXISTS idx_edificios_local ON edificios (local_id);
 CREATE INDEX IF NOT EXISTS idx_dispositivos_edificio ON dispositivos (edificio_id);
 
 -- Visão consolidada usada pela dashboard e por integrações externas (Grafana, relatórios...)
 CREATE OR REPLACE VIEW vw_status_pontos AS
 SELECT
   p.id               AS ponto_id,
-  s.id               AS salao_id,
-  s.nome             AS salao,
+  s.id               AS local_id,
+  s.nome             AS local,
   e.id               AS edificio_id,
   e.nome             AS edificio,
   d.id               AS dispositivo_id,
@@ -215,7 +236,7 @@ SELECT
 FROM pontos p
 JOIN dispositivos d ON d.id = p.dispositivo_id
 JOIN edificios e    ON e.id = d.edificio_id
-JOIN saloes s       ON s.id = e.salao_id
+JOIN locais s       ON s.id = e.local_id
 WHERE p.monitorar;
 
 -- Categorias dos sensores (nome, ícone e comportamento no mapa), editáveis na tela Configurações > Categorias.
@@ -249,7 +270,7 @@ WHERE NOT EXISTS (SELECT 1 FROM categorias);
 -- Câmeras IP (somente visualização): o servidor lê o RTSP com o ffmpeg e repassa os quadros ao navegador.
 CREATE TABLE IF NOT EXISTS cameras (
   id        SERIAL PRIMARY KEY,
-  salao_id  INTEGER NOT NULL REFERENCES saloes(id) ON DELETE CASCADE,
+  local_id  INTEGER NOT NULL REFERENCES locais(id) ON DELETE CASCADE,
   nome      TEXT NOT NULL,
   url       TEXT NOT NULL,            -- rtsp://host[:porta]/caminho (sem usuário/senha)
   usuario   TEXT,
@@ -257,7 +278,7 @@ CREATE TABLE IF NOT EXISTS cameras (
   ativo     BOOLEAN NOT NULL DEFAULT TRUE,
   ordem     SMALLINT NOT NULL DEFAULT 0
 );
-CREATE INDEX IF NOT EXISTS idx_cameras_salao ON cameras (salao_id);
+CREATE INDEX IF NOT EXISTS idx_cameras_local ON cameras (local_id);
 
 -- Gatilho: abre a câmera na "Tela do mapa" enquanto o ponto está ligado.
 CREATE TABLE IF NOT EXISTS camera_gatilhos (

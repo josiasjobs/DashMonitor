@@ -1,5 +1,5 @@
-// Tela "Câmeras": grade de preview ao vivo das câmeras IP do salão. Clicar em uma câmera amplia; clicar de novo volta.
-import { store, seletorSalao } from './app.js';
+// Tela "Câmeras": grade de preview ao vivo das câmeras IP do local. Clicar em uma câmera amplia; clicar de novo volta.
+import { store, seletorLocal } from './app.js';
 import { esc } from './util.js';
 import { ligarQuadro, htmlQuadro } from './camera-video.js';
 
@@ -7,9 +7,9 @@ let raiz;
 let videos = [];       // { fechar() } de cada câmera da grade
 let assinatura = '';   // câmeras desenhadas (para não reconectar à toa quando chega um "config" que não as muda)
 
-function camerasDoSalao() {
-  const salao = store.salaoAtual();
-  return (store.estado.cameras || []).filter((c) => c.salao_id === salao && c.ativo);
+function camerasDoLocal() {
+  const local = store.localAtual();
+  return (store.estado.cameras || []).filter((c) => c.local_id === local && c.ativo);
 }
 
 function fecharVideos() {
@@ -20,8 +20,8 @@ function fecharVideos() {
 
 function render(el) {
   raiz = el;
-  el.innerHTML = '<div class="barra"><span id="sel-salao"></span></div><div id="cameras-grade"></div>';
-  el.querySelector('#sel-salao').append(seletorSalao(desenhar));
+  el.innerHTML = '<div class="barra"><span id="sel-local"></span></div><div id="cameras-grade"></div>';
+  el.querySelector('#sel-local').append(seletorLocal(desenhar));
   el.onclick = (e) => e.target.closest('.camera-item')?.classList.toggle('ampliada');
   desenhar();
 }
@@ -29,14 +29,14 @@ function render(el) {
 function desenhar() {
   const grade = raiz?.querySelector('#cameras-grade');
   if (!grade) return;
-  const cameras = camerasDoSalao();
+  const cameras = camerasDoLocal();
   const nova = JSON.stringify(cameras.map((c) => [c.id, c.nome, c.url]));
   if (nova === assinatura && grade.childElementCount) return;
   fecharVideos();
   assinatura = nova;
   if (!cameras.length) {
     grade.className = '';
-    grade.innerHTML = `<div class="cartao vazio">Nenhuma câmera cadastrada para este salão.
+    grade.innerHTML = `<div class="cartao vazio">Nenhuma câmera cadastrada para este local.
       ${store.pode('admin') ? 'Cadastre em <a href="#/config">Configurações › Câmeras</a>.' : 'Peça ao administrador para cadastrar em Configurações › Câmeras.'}</div>`;
     return;
   }

@@ -12,29 +12,29 @@ const ROTAS = { painel, mapa, eventos, cameras, config: configuracoes, 'tela-map
 
 export const store = {
   usuario: null,
-  estado: { saloes: [], edificios: [], dispositivos: [], pontos: [], categorias: [], cameras: [], camera_gatilhos: [], alarmes_pendentes: 0 },
-  salaoId: armazenado('salaoId', null),
+  estado: { locais: [], edificios: [], dispositivos: [], pontos: [], categorias: [], cameras: [], camera_gatilhos: [], alarmes_pendentes: 0 },
+  localId: armazenado('localId', null),
   som: armazenado('som', true),
 
   dispositivo(id) { return this.estado.dispositivos.find((d) => d.id === id); },
   edificio(id) { return this.estado.edificios.find((e) => e.id === id); },
-  salao(id) { return this.estado.saloes.find((s) => s.id === id); },
-  edificiosDo(salaoId) { return this.estado.edificios.filter((e) => e.salao_id === salaoId); },
+  local(id) { return this.estado.locais.find((s) => s.id === id); },
+  edificiosDo(localId) { return this.estado.edificios.filter((e) => e.local_id === localId); },
   dispositivosDo(edificioId) { return this.estado.dispositivos.filter((d) => d.edificio_id === edificioId); },
   pontosDo(dispId, soMonitorados = true) {
     return this.estado.pontos.filter((p) => p.dispositivo_id === dispId && (!soMonitorados || p.monitorar));
   },
   comandosDo(dispId) { return (this.estado.comandos || []).filter((c) => c.dispositivo_id === dispId); },
-  salaoDoDispositivo(d) { return this.edificio(d.edificio_id)?.salao_id; },
+  localDoDispositivo(d) { return this.edificio(d.edificio_id)?.local_id; },
   pode(papel) {
     const n = { visualizador: 0, operador: 1, admin: 2 };
     return this.usuario && n[this.usuario.papel] >= n[papel];
   },
-  /** Salão atual (selecionado) — garante um valor válido. */
-  salaoAtual() {
-    const s = this.estado.saloes;
-    if (!s.find((x) => x.id === this.salaoId)) this.salaoId = s[0]?.id ?? null;
-    return this.salaoId;
+  /** Local atual (selecionado) — garante um valor válido. */
+  localAtual() {
+    const s = this.estado.locais;
+    if (!s.find((x) => x.id === this.localId)) this.localId = s[0]?.id ?? null;
+    return this.localId;
   },
   /** Aplica posições de card vindas da API/WebSocket: [{ tipo: 'ponto' | 'grupo', id, card_posicao }] (tipo ausente = ponto). */
   aplicarCards(lista) {
@@ -43,7 +43,7 @@ export const store = {
       if (alvo) alvo.card_posicao = m.card_posicao;
     }
   },
-  definirSalao(id) { this.salaoId = id ? Number(id) : null; armazenar('salaoId', this.salaoId); },
+  definirLocal(id) { this.localId = id ? Number(id) : null; armazenar('localId', this.localId); },
 };
 
 let rotaAtual = null;
@@ -113,13 +113,13 @@ function atualizarBotaoSom() {
 }
 btnSom.addEventListener('click', () => { store.som = !store.som; armazenar('som', store.som); atualizarBotaoSom(); if (store.som) bip(); });
 
-// Abre a "Tela do mapa" (sem menus) do salão selecionado em uma nova janela/aba; a sessão é compartilhada
-// Abre a "Tela de câmeras" (grade sem menus) do salão selecionado em uma nova janela/aba
+// Abre a "Tela do mapa" (sem menus) do local selecionado em uma nova janela/aba; a sessão é compartilhada
+// Abre a "Tela de câmeras" (grade sem menus) do local selecionado em uma nova janela/aba
 document.getElementById('btn-tela-cameras').addEventListener('click', () => {
-  window.open(`${location.pathname}#/tela-cameras/${store.salaoAtual() ?? ''}`, '_blank');
+  window.open(`${location.pathname}#/tela-cameras/${store.localAtual() ?? ''}`, '_blank');
 });
 document.getElementById('btn-tela-mapa').addEventListener('click', () => {
-  window.open(`${location.pathname}#/tela-mapa/${store.salaoAtual() ?? ''}`, '_blank');
+  window.open(`${location.pathname}#/tela-mapa/${store.localAtual() ?? ''}`, '_blank');
 });
 
 window.addEventListener('sessao-expirada', () => { if (store.usuario) { store.usuario = null; mostrarLogin(); } });
@@ -138,7 +138,7 @@ async function entrarNoApp() {
 export async function recarregarEstado() {
   store.estado = await api('/estado');
   definirCategorias(store.estado.categorias);
-  store.salaoAtual();
+  store.localAtual();
   atualizarAlarmes();
 }
 
@@ -230,7 +230,7 @@ function navegar() {
   let nome = location.hash.replace(/^#\//, '').split('/')[0] || 'painel';
   // visualizador: só as telas dedicadas (mapa e câmeras); qualquer outro endereço o devolve para a Tela do mapa
   if (store.usuario.papel === 'visualizador' && !TELAS_DEDICADAS.includes(nome)) {
-    location.replace(`#/tela-mapa/${store.salaoAtual() ?? ''}`);
+    location.replace(`#/tela-mapa/${store.localAtual() ?? ''}`);
     return;
   }
   if (!ROTAS[nome] || (nome === 'config' && !store.pode('admin')) || (nome === 'cameras' && !store.pode('operador'))) nome = 'painel';
@@ -245,13 +245,13 @@ function navegar() {
 }
 window.addEventListener('hashchange', navegar);
 
-/** Seletor de salão reutilizado pelas telas. */
-export function seletorSalao(onChange, { todos = false } = {}) {
+/** Seletor de local reutilizado pelas telas. */
+export function seletorLocal(onChange, { todos = false } = {}) {
   const sel = document.createElement('select');
-  sel.innerHTML = (todos ? '<option value="">Todos os salões</option>' : '') +
-    store.estado.saloes.map((s) => `<option value="${s.id}">${esc(s.nome)}${s.ativo ? '' : ' (desativado)'}</option>`).join('');
-  sel.value = store.salaoAtual() ?? '';
-  sel.addEventListener('change', () => { store.definirSalao(sel.value); onChange(); });
+  sel.innerHTML = (todos ? '<option value="">Todos os locais</option>' : '') +
+    store.estado.locais.map((s) => `<option value="${s.id}">${esc(s.nome)}${s.ativo ? '' : ' (desativado)'}</option>`).join('');
+  sel.value = store.localAtual() ?? '';
+  sel.addEventListener('change', () => { store.definirLocal(sel.value); onChange(); });
   return sel;
 }
 

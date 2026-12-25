@@ -1,4 +1,4 @@
-// Backup e restauração do cadastro (salões, edifícios, CLPs, pontos, comandos e imagens dos mapas).
+// Backup e restauração do cadastro (locais, edifícios, CLPs, pontos, comandos e imagens dos mapas).
 // Não inclui usuários nem eventos. A restauração sincroniza pelos IDs (upsert + remoção do que não está
 // no arquivo), para que o histórico de eventos dos CLPs que continuam existindo seja preservado.
 const fs = require('fs');
@@ -7,25 +7,29 @@ const db = require('./db');
 const config = require('./config');
 
 // versão 2: cards laterais com 5 posições por lado (0–4 / 5–9) e tabela grupos_grafico
-const VERSAO = 2;
+// versão 3: o nível mais alto da hierarquia passou a se chamar "local" (tabela "locais" e colunas "local_id")
+const VERSAO = 3;
+// nomes usados até a versão 2
+const TABELA_ANTIGA = 'saloes';
+const COLUNA_ANTIGA = 'salao_id';
 // ordem de inserção (pais antes dos filhos); a remoção usa a ordem inversa
-const TABELAS = ['categorias', 'saloes', 'edificios', 'dispositivos', 'grupos_grafico', 'pontos', 'comandos', 'cameras', 'camera_gatilhos'];
+const TABELAS = ['categorias', 'locais', 'edificios', 'dispositivos', 'grupos_grafico', 'pontos', 'comandos', 'cameras', 'camera_gatilhos'];
 // ausentes em backups antigos: nesse caso a tabela atual é mantida como está
 const OPCIONAIS = ['categorias', 'cameras', 'camera_gatilhos', 'grupos_grafico'];
 // estado de execução: é recalculado pela coleta Modbus, não faz parte da configuração
 const EXECUCAO = {
-  categorias: [], saloes: [], edificios: [], comandos: [], cameras: [], camera_gatilhos: [], grupos_grafico: [],
+  categorias: [], locais: [], edificios: [], comandos: [], cameras: [], camera_gatilhos: [], grupos_grafico: [],
   dispositivos: ['online', 'ultimo_contato', 'ultimo_erro'],
   pontos: ['valor', 'em_alarme', 'atualizado_em', 'fora_horario', 'valor_num', 'valor_bruto'],
 };
 // referências obrigatórias entre tabelas: tabela -> [[coluna, tabelaPai]]
 const PAIS = {
-  edificios: [['salao_id', 'saloes']],
+  edificios: [['local_id', 'locais']],
   dispositivos: [['edificio_id', 'edificios']],
   grupos_grafico: [['dispositivo_id', 'dispositivos']],
   pontos: [['dispositivo_id', 'dispositivos']],
   comandos: [['dispositivo_id', 'dispositivos']],
-  cameras: [['salao_id', 'saloes']],
+  cameras: [['local_id', 'locais']],
   camera_gatilhos: [['camera_id', 'cameras'], ['ponto_id', 'pontos']],
 };
 const ARQUIVO_IMAGEM = /^mapa-[A-Za-z0-9_-]+\.(png|jpg|webp|gif)$/;
@@ -56,13 +60,13 @@ async function exportar() {
       dados.tabelas[t] = rows[0].linhas;
     }
   });
-  for (const s of dados.tabelas.saloes) {
+  for (const s of dados.tabelas.locais) {
     const nome = nomeImagem(s.imagem_mapa);
     if (!nome) continue;
     try {
       const buf = fs.readFileSync(path.join(config.diretorioUploads, nome));
       dados.imagens[nome] = buf.toString('base64');
-    } catch { /* imagem ausente no disco: o salão volta sem mapa */ s.imagem_mapa = null; }
+    } catch { /* imagem ausente no disco: o local volta sem mapa */ s.imagem_mapa = null; }
   }
   return dados;
 }
@@ -76,11 +80,27 @@ function nomeImagem(url) {
 /**
  * Leva um backup antigo ao layout atual (sem alterar o objeto recebido). Versão 1 tinha 4 cards por lado (0–3 esquerda,
  * 4–7 direita); agora são 5 (0–4 / 5–9), então a coluna direita (>= 4) sobe uma posição — a mesma migração do schema.sql.
+ * Até a versão 2 a tabela "locais" e as colunas "local_id" tinham outros nomes.
  */
 function adaptar(b) {
-  if (b.versao >= 2 || !Array.isArray(b.tabelas?.pontos)) return b;
-  const pontos = b.tabelas.pontos.map((p) => (Number.isInteger(p.card_posicao) && p.card_posicao >= 4 ? { ...p, card_posicao: p.card_posicao + 1 } : p));
-  return { ...b, tabelas: { ...b.tabelas, pontos } };
+  if (!b || typeof b !== 'object' || !(b.versao < VERSAO) || !b.tabelas || typeof b.tabelas !== 'object') return b;
+  const tabelas = { ...b.tabelas };
+  if (b.versao < 2 && Array.isArray(tabelas.pontos)) {
+    tabelas.pontos = tabelas.pontos.map((p) => (Number.isInteger(p.card_posicao) && p.card_posicao >= 4 ? { ...p, card_posicao: p.card_posicao + 1 } : p));
+  }
+  if (tabelas[TABELA_ANTIGA]) {
+    tabelas.locais = tabelas[TABELA_ANTIGA];
+    delete tabelas[TABELA_ANTIGA];
+  }
+  for (const t of ['edificios', 'cameras']) {
+    if (!Array.isArray(tabelas[t])) continue;
+    tabelas[t] = tabelas[t].map((l) => {
+      if (!l || !(COLUNA_ANTIGA in l)) return l;
+      const { [COLUNA_ANTIGA]: id, ...resto } = l;
+      return { ...resto, local_id: id };
+    });
+  }
+  return { ...b, tabelas };
 }
 
 /** Confere a estrutura do arquivo antes de tocar no banco. */
@@ -116,10 +136,10 @@ function validar(b) {
   for (const [nome, b64] of Object.entries(imagens)) {
     exigir(ARQUIVO_IMAGEM.test(nome) && typeof b64 === 'string', `Backup inválido: imagem "${nome}"`);
   }
-  for (const s of b.tabelas.saloes) {
+  for (const s of b.tabelas.locais) {
     if (s.imagem_mapa !== null && s.imagem_mapa !== undefined) {
       const nome = nomeImagem(s.imagem_mapa);
-      exigir(nome && imagens[nome] !== undefined, `Backup inválido: imagem do salão "${s.nome}" ausente`);
+      exigir(nome && imagens[nome] !== undefined, `Backup inválido: imagem do local "${s.nome}" ausente`);
     }
   }
   return imagens;
@@ -127,8 +147,8 @@ function validar(b) {
 
 /** Substitui o cadastro atual pelo conteúdo do backup. Devolve um resumo com as quantidades. */
 async function restaurar(original) {
-  const imagens = validar(original);
   const b = adaptar(original);
+  const imagens = validar(b);
   fs.mkdirSync(config.diretorioUploads, { recursive: true });
 
   // imagens novas vão para o disco antes da transação; se ela falhar, são removidas
@@ -178,7 +198,7 @@ async function restaurar(original) {
   }
 
   // remove imagens de mapa que deixaram de ser usadas
-  const usadas = new Set(b.tabelas.saloes.map((s) => nomeImagem(s.imagem_mapa)).filter(Boolean));
+  const usadas = new Set(b.tabelas.locais.map((s) => nomeImagem(s.imagem_mapa)).filter(Boolean));
   for (const f of fs.readdirSync(config.diretorioUploads)) {
     if (ARQUIVO_IMAGEM.test(f) && !usadas.has(f)) fs.unlink(path.join(config.diretorioUploads, f), () => {});
   }

@@ -6,8 +6,8 @@ const base = (versao, extra = {}) => ({
   formato: 'dashmonitor-config', versao, gerado_em: '2026-11-30T00:00:00Z', imagens: {},
   tabelas: {
     categorias: [{ id: 1, chave: 'generico' }],
-    saloes: [{ id: 1, nome: 'S', imagem_mapa: null }],
-    edificios: [{ id: 1, salao_id: 1 }],
+    locais: [{ id: 1, nome: 'S', imagem_mapa: null }],
+    edificios: [{ id: 1, local_id: 1 }],
     dispositivos: [{ id: 1, edificio_id: 1 }],
     pontos: [{ id: 1, dispositivo_id: 1, card_posicao: 3 }, { id: 2, dispositivo_id: 1, card_posicao: 4 }, { id: 3, dispositivo_id: 1, card_posicao: 7 }],
     comandos: [], cameras: [], camera_gatilhos: [],
@@ -52,4 +52,17 @@ test('adaptar: não altera o objeto original e mantém posição nula', () => {
   const novo = B.adaptar(b);
   assert.strictEqual(novo.tabelas.pontos[3].card_posicao, null);
   assert.strictEqual(b.tabelas.pontos[1].card_posicao, 4);
+});
+
+test('adaptar: backup com os nomes antigos de tabela e coluna passa a usar "locais" e "local_id"', () => {
+  const b = base(2);
+  b.tabelas.saloes = b.tabelas.locais;
+  delete b.tabelas.locais;
+  b.tabelas.edificios = [{ id: 1, salao_id: 1 }];
+  b.tabelas.cameras = [{ id: 1, salao_id: 1 }];
+  const novo = B.adaptar(b);
+  assert.deepStrictEqual(novo.tabelas.edificios, [{ id: 1, local_id: 1 }]);
+  assert.deepStrictEqual(novo.tabelas.cameras, [{ id: 1, local_id: 1 }]);
+  assert.strictEqual('saloes' in novo.tabelas, false);
+  assert.doesNotThrow(() => B.validar(novo));
 });

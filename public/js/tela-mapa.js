@@ -19,7 +19,7 @@ const CELULAR = window.matchMedia('(max-width: 760px)');
 const ROTULO_STATUS = { on: 'ligado', off: 'desligado', al: 'alarme', of: 'sem comunicação', nd: 'aguardando' };
 
 let raiz;
-let salaoId = null;
+let localId = null;
 let organizando = false;
 let legenda = armazenado('telaMapaLegenda', true); // etiquetas com o nome dos itens sobre o mapa
 let escolhido = null;   // ponto selecionado para troca por clique (modo organizar)
@@ -35,31 +35,31 @@ const CANTOS = ['se', 'sd', 'ie', 'id'];
 
 const vista = criarVista({
   obterPalco: () => raiz?.querySelector('#palco'),
-  salaoId: () => salaoId,
+  localId: () => localId,
   obterBanner: () => raiz?.querySelector('#banner-critico'),
   obterMoldura: () => raiz?.querySelector('#tm-mapa'),
   obterRodape: () => raiz?.querySelector('#tm-rodape'),
 });
 
-/** Salão da URL (#/tela-mapa/ID); se inválido, o salão selecionado no app. */
-function salaoDaUrl() {
+/** Local da URL (#/tela-mapa/ID); se inválido, o local selecionado no app. */
+function localDaUrl() {
   const id = Number(location.hash.split('/')[2]);
-  return store.salao(id) ? id : store.salaoAtual();
+  return store.local(id) ? id : store.localAtual();
 }
 
-/** Dispositivos do salão atual (ids). */
-const dispositivosDoSalao = () => new Set(store.edificiosDo(salaoId).flatMap((e) => store.dispositivosDo(e.id)).map((d) => d.id));
+/** Dispositivos do local atual (ids). */
+const dispositivosDoLocal = () => new Set(store.edificiosDo(localId).flatMap((e) => store.dispositivosDo(e.id)).map((d) => d.id));
 
 /** Membros monitorados do grupo, na ordem do cadastro. */
 const membrosDoGrupo = (g) => store.estado.pontos
   .filter((p) => p.grupo_id === g.id && p.monitorar).sort((a, b) => a.grupo_ordem - b.grupo_ordem);
 
 /**
- * Cards do salão: pontos avulsos (1 célula) e grupos de gráficos (2 células; sem membro monitorado o card aparece
+ * Cards do local: pontos avulsos (1 célula) e grupos de gráficos (2 células; sem membro monitorado o card aparece
  * esmaecido, para a posição reservada continuar visível e movível), no formato de cards-layout.js ({ chave, posicao, tamanho }) mais o objeto de origem.
  */
-function itensDoSalao() {
-  const disps = dispositivosDoSalao();
+function itensDoLocal() {
+  const disps = dispositivosDoLocal();
   const avulsos = store.estado.pontos
     .filter((p) => p.monitorar && !p.grupo_id && p.card_posicao !== null && p.card_posicao !== undefined && disps.has(p.dispositivo_id))
     .map((p) => ({ chave: `p${p.id}`, posicao: p.card_posicao, tamanho: 1, ponto: p }));
@@ -71,25 +71,25 @@ function itensDoSalao() {
 
 function render(el) {
   raiz = el;
-  salaoId = salaoDaUrl();
-  const salao = store.salao(salaoId);
+  localId = localDaUrl();
+  const local = store.local(localId);
   if (!store.pode('admin')) organizando = false;
-  if (!salao) {
-    el.innerHTML = '<div class="cartao vazio">Cadastre um salão em Configurações para usar a tela do mapa.</div>';
+  if (!local) {
+    el.innerHTML = '<div class="cartao vazio">Cadastre um local em Configurações para usar a tela do mapa.</div>';
     return;
   }
-  document.title = `${salao.nome} — DashMonitor`;
+  document.title = `${local.nome} — DashMonitor`;
   el.innerHTML = `
     <div class="tm ${organizando ? 'organizando' : ''}">
       <header class="tm-topo">
-        <strong class="tm-titulo">${esc(salao.nome)}</strong>
+        <strong class="tm-titulo">${esc(local.nome)}</strong>
         <span class="tm-alarmes" id="tm-alarmes"></span>
         <span class="espaco"></span>
         <span class="conexao ${document.getElementById('conexao').classList.contains('on') ? 'on' : ''}" id="tm-conexao">● tempo real</span>
         <span class="tm-relogio mono" id="tm-relogio"></span>
         ${store.pode('admin') ? `<button class="btn ${organizando ? 'primario' : ''}" data-acao="organizar">${organizando ? 'Concluir' : 'Organizar cards'}</button>` : ''}
         <button class="btn ${legenda ? 'ativo' : ''}" data-acao="legenda" title="Mostrar ou ocultar os nomes sobre o mapa (com a legenda oculta, o nome aparece ao passar o mouse)">Legenda</button>
-        <a class="btn" href="#/tela-cameras/${salaoId}" title="Ver as câmeras deste salão em grade">📷 Câmeras</a>
+        <a class="btn" href="#/tela-cameras/${localId}" title="Ver as câmeras deste local em grade">📷 Câmeras</a>
         <button class="btn" data-acao="tela-cheia" title="Tela cheia (F11)">⛶ Tela cheia</button>
         ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Sair</button>' : ''}
       </header>
@@ -98,11 +98,11 @@ function render(el) {
       <div class="tm-corpo">
         <div class="tm-coluna" id="tm-esq"></div>
         <div class="tm-mapa" id="tm-mapa">
-          ${salao.imagem_mapa
-            ? `<div class="mapa-palco ${legenda ? '' : 'sem-etiquetas'}" id="palco"><img src="${esc(salao.imagem_mapa)}" alt="Mapa do salão ${esc(salao.nome)}">
+          ${local.imagem_mapa
+            ? `<div class="mapa-palco ${legenda ? '' : 'sem-etiquetas'}" id="palco"><img src="${esc(local.imagem_mapa)}" alt="Mapa do local ${esc(local.nome)}">
                  <div class="tm-cameras">${CANTOS.map((c) => `<div class="tm-canto ${c}"></div>`).join('')}</div>
                  <div id="marcadores"></div></div>`
-            : '<div class="mapa-vazio"><div style="font-size:40px">🗺️</div><div><strong>Nenhuma imagem para este salão</strong><br>Carregue a imagem na tela Mapa.</div></div>'}
+            : '<div class="mapa-vazio"><div style="font-size:40px">🗺️</div><div><strong>Nenhuma imagem para este local</strong><br>Carregue a imagem na tela Mapa.</div></div>'}
         </div>
         <div class="tm-coluna" id="tm-dir"></div>
       </div>
@@ -151,7 +151,7 @@ function atualizarTopo() {
   const agora = new Date();
   raiz.querySelector('#tm-relogio').textContent = agora.toLocaleTimeString('pt-BR');
   raiz.querySelector('#tm-conexao')?.classList.toggle('on', document.getElementById('conexao').classList.contains('on'));
-  const disps = store.edificiosDo(salaoId).flatMap((e) => store.dispositivosDo(e.id));
+  const disps = store.edificiosDo(localId).flatMap((e) => store.dispositivosDo(e.id));
   const ativos = disps.flatMap((d) => (d.online ? store.pontosDo(d.id).filter((p) => p.em_alarme) : []));
   const el = raiz.querySelector('#tm-alarmes');
   el.className = `tm-alarmes ${ativos.length ? 'ativo' : ''}`;
@@ -159,8 +159,8 @@ function atualizarTopo() {
 }
 
 // ------------------------------------------------------------------ câmeras por gatilho
-function gatilhosDoSalao() {
-  const cameras = new Map((store.estado.cameras || []).filter((c) => c.salao_id === salaoId && c.ativo).map((c) => [c.id, c]));
+function gatilhosDoLocal() {
+  const cameras = new Map((store.estado.cameras || []).filter((c) => c.local_id === localId && c.ativo).map((c) => [c.id, c]));
   return (store.estado.camera_gatilhos || []).filter((g) => cameras.has(g.camera_id));
 }
 
@@ -170,7 +170,7 @@ function atualizarCameras() {
   timerCameras = null;
   const palco = raiz?.querySelector('#palco');
   if (!palco) return fecharCameras();
-  const gatilhos = gatilhosDoSalao();
+  const gatilhos = gatilhosDoLocal();
   const pontos = new Map(store.estado.pontos.map((p) => [p.id, p]));
   const { janelas: desejadas, proximaRevisaoMs } = calcularJanelas({
     gatilhos,
@@ -219,7 +219,7 @@ function desenharCards() {
   const esq = raiz?.querySelector('#tm-esq');
   const dir = raiz?.querySelector('#tm-dir');
   if (!esq || !dir) return;
-  const itens = itensDoSalao();
+  const itens = itensDoLocal();
   const html = (lado) => colunaDeCelulas(itens, lado).map((c) => {
     if (c.tipo === 'vazio') return card(null, c.posicao);
     const it = itens.find((i) => i.chave === c.chave);
@@ -353,7 +353,7 @@ function preencherMinis() {
 
 /** Busca o histórico (6 h) dos membros dos grupos visíveis; chamado ao montar e a cada minuto. */
 async function carregarHistoricos() {
-  const ids = itensDoSalao().filter((i) => i.grupo).flatMap((i) => membrosDoGrupo(i.grupo).map((p) => p.id));
+  const ids = itensDoLocal().filter((i) => i.grupo).flatMap((i) => membrosDoGrupo(i.grupo).map((p) => p.id));
   await Promise.all(ids.map(async (id) => {
     try {
       historicos.set(id, await api(`/pontos/${id}/historico?periodo=${PERIODO_MINI}`));
@@ -466,6 +466,6 @@ export default {
     fecharCameras();
     organizando = false;
     escolhido = null;
-    document.title = 'DashMonitor · Salões de Assembleia';
+    document.title = 'DashMonitor · Monitoramento com CLPs';
   },
 };

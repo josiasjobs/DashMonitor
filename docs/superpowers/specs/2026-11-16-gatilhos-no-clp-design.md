@@ -13,12 +13,12 @@ formulário da câmera. Motivo: quem configura pensa a partir do sensor ("quando
 - O 📷 abre um popup no estilo do popup de horário, com uma lista de linhas: câmera, canto, tamanho e "manter aberta (s)".
   - Botões para adicionar e remover linhas.
   - Aviso de que o gatilho só funciona com o ponto monitorado.
-  - Só aparecem as câmeras do salão do edifício escolhido no formulário. Sem câmeras, o popup diz onde cadastrar.
+  - Só aparecem as câmeras do local do edifício escolhido no formulário. Sem câmeras, o popup diz onde cadastrar.
 - A gravação acontece junto com o "Salvar" do CLP, como no horário.
 - Um ponto pode ter várias câmeras, mas a mesma câmera só uma vez por ponto.
 - O formulário da câmera perde a seção de gatilhos. No lugar fica uma lista só de leitura ("Acionada por: CLP · I1 — Nome") com a dica de configurar no CLP.
   - Salvar a câmera não mexe nos gatilhos.
-- CLP movido para outro salão com câmera do salão antigo num ponto: o salvamento é recusado com uma mensagem.
+- CLP movido para outro local com câmera do local antigo num ponto: o salvamento é recusado com uma mensagem.
 
 ## Abordagens
 - **Escolhida: gatilhos dentro de `pontos[].gatilhos` no PUT/POST de `/api/dispositivos`.** Segue o padrão do horário, que é gravado na mesma transação dos pontos.
@@ -30,6 +30,6 @@ formulário da câmera. Motivo: quem configura pensa a partir do sensor ("quando
   - Não dá para usar `ON CONFLICT`, porque a restrição UNIQUE é adiável.
 - **Validação** (`validarGatilhosPonto` em `src/cameras/validar.js`): reaproveita canto, tamanho e `manter_s`.
   - Mensagens novas: "<I/O>: escolha a câmera do gatilho" e "<I/O>: câmera repetida no mesmo ponto".
-- **Câmera de outro salão:** "<I/O>: a câmera escolhida é de outro salão".
+- **Câmera de outro local:** "<I/O>: a câmera escolhida é de outro local".
 - **API da câmera:** `validarCamera` só devolve `gatilhos` quando o corpo traz a lista. O PUT/POST de `/api/cameras` só regrava gatilhos nesse caso.
 - **Dados do formulário:** o formulário do CLP lê os gatilhos de `store.estado.camera_gatilhos`, a mesma fonte da Tela do mapa.

@@ -1,6 +1,6 @@
-// Tela "Painel": visão geral por salão → edifício → CLP, com status de cada I/O monitorado.
+// Tela "Painel": visão geral por local → edifício → CLP, com status de cada I/O monitorado.
 import { abrirGrafico } from './grafico.js';
-import { store, seletorSalao } from './app.js';
+import { store, seletorLocal } from './app.js';
 import { api, esc, toast, relativo, dataHora, statusPonto, textoStatus, NOMES_CATEGORIA, confirmar } from './util.js';
 
 let raiz;
@@ -8,29 +8,29 @@ let eventosRecentes = [];
 
 async function carregarEventos() {
   try {
-    const salao = store.salaoAtual();
-    eventosRecentes = await api(`/eventos?limite=25${salao ? `&salao_id=${salao}` : ''}`);
+    const local = store.localAtual();
+    eventosRecentes = await api(`/eventos?limite=25${local ? `&local_id=${local}` : ''}`);
   } catch { eventosRecentes = []; }
 }
 
 function render(el) {
   raiz = el;
-  if (!store.estado.saloes.length) {
-    el.innerHTML = `<div class="cartao vazio"><h2>Nenhum salão cadastrado</h2>
-      <p>Comece cadastrando o salão, os edifícios e os CLPs LOGO! em Configurações.</p>
+  if (!store.estado.locais.length) {
+    el.innerHTML = `<div class="cartao vazio"><h2>Nenhum local cadastrado</h2>
+      <p>Comece cadastrando o local, os edifícios e os CLPs LOGO! em Configurações.</p>
       ${store.pode('admin') ? '<a class="btn primario" href="#/config">Ir para Configurações</a>' : ''}</div>`;
     return;
   }
   el.innerHTML = `
-    <div class="barra"><span id="sel-salao"></span><span class="espaco"></span><span class="mudo pequeno" id="hora"></span></div>
-    <div class="aviso-salao" id="aviso-salao" hidden></div>
+    <div class="barra"><span id="sel-local"></span><span class="espaco"></span><span class="mudo pequeno" id="hora"></span></div>
+    <div class="aviso-local" id="aviso-local" hidden></div>
     <div class="kpis" id="kpis"></div>
     <div class="painel-grade">
       <div class="cartao" id="edificios"></div>
       <div class="cartao"><div class="cartao-topo"><h2>Últimos eventos</h2><a href="#/eventos" class="pequeno">ver todos</a></div>
         <div class="eventos-lista" id="ultimos"></div></div>
     </div>`;
-  el.querySelector('#sel-salao').append(seletorSalao(async () => { desenhar(); await carregarEventos(); desenharEventos(); }));
+  el.querySelector('#sel-local').append(seletorLocal(async () => { desenhar(); await carregarEventos(); desenharEventos(); }));
   el.onclick = aoClicar;
   desenhar();
   carregarEventos().then(desenharEventos);
@@ -38,8 +38,8 @@ function render(el) {
 
 function desenhar() {
   if (!raiz?.isConnected) return;
-  const salaoId = store.salaoAtual();
-  const edificios = store.edificiosDo(salaoId);
+  const localId = store.localAtual();
+  const edificios = store.edificiosDo(localId);
   const disps = edificios.flatMap((e) => store.dispositivosDo(e.id));
   const pontos = disps.flatMap((d) => store.pontosDo(d.id));
   const online = disps.filter((d) => d.monitorando && d.online).length;
@@ -54,14 +54,14 @@ function desenhar() {
     <div class="kpi"><div class="rot">Pontos monitorados</div><div class="valor">${pontos.length}<span class="mudo" style="font-size:16px"> · ${ligados} ligados</span></div></div>`;
 
   raiz.querySelector('#hora').textContent = `Atualizado ${new Date().toLocaleTimeString('pt-BR')}`;
-  const aviso = raiz.querySelector('#aviso-salao');
-  aviso.hidden = store.salao(salaoId)?.ativo !== false;
-  aviso.innerHTML = `<strong>Monitoramento deste salão desativado.</strong> A coleta dos CLPs está parada.
-    ${store.pode('admin') ? '<button class="btn pequeno" data-ativar-salao>Ativar monitoramento</button>' : ''}`;
+  const aviso = raiz.querySelector('#aviso-local');
+  aviso.hidden = store.local(localId)?.ativo !== false;
+  aviso.innerHTML = `<strong>Monitoramento deste local desativado.</strong> A coleta dos CLPs está parada.
+    ${store.pode('admin') ? '<button class="btn pequeno" data-ativar-local>Ativar monitoramento</button>' : ''}`;
 
   const cont = raiz.querySelector('#edificios');
   if (!edificios.length) {
-    cont.innerHTML = '<div class="vazio">Nenhum edifício cadastrado neste salão.</div>';
+    cont.innerHTML = '<div class="vazio">Nenhum edifício cadastrado neste local.</div>';
     return;
   }
   cont.innerHTML = edificios.map((e) => {
@@ -146,9 +146,9 @@ async function aoClicar(e) {
   if (gr) { abrirGrafico(store.estado.pontos.find((x) => x.id === Number(gr.dataset.grafico))); return; }
   const r = e.target.closest('[data-cmd-rede]');
   if (r) { await acionarComando(Number(r.dataset.cmdRede), r.dataset.valor === '1'); return; }
-  if (e.target.closest('[data-ativar-salao]')) {
+  if (e.target.closest('[data-ativar-local]')) {
     try {
-      await api(`/saloes/${store.salaoAtual()}/ativo`, { metodo: 'PUT', corpo: { ativo: true } });
+      await api(`/locais/${store.localAtual()}/ativo`, { metodo: 'PUT', corpo: { ativo: true } });
       toast('Monitoramento ativado', 'ok');
     } catch (err) { toast(err.message, 'erro'); }
     return;

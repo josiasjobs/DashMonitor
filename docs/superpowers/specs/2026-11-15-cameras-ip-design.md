@@ -11,11 +11,11 @@ Ver câmeras IP no DashMonitor, **somente visualização** (sem gravação, sem 
    é acionado, o vídeo da câmera abre por cima do mapa, no canto e no tamanho configurados; quando o
    ponto volta a desligar, o vídeo fecha. Ex.: portão acionado → a TV da portaria mostra a câmera do portão.
 
-Ponto de partida: mini PC, ~4 câmeras por salão. Tudo continua 100% offline na rede local.
+Ponto de partida: mini PC, ~4 câmeras por local. Tudo continua 100% offline na rede local.
 
 ## Objetivos
 
-- Cadastrar câmeras por salão (nome, URL RTSP, usuário, senha).
+- Cadastrar câmeras por local (nome, URL RTSP, usuário, senha).
 - Grade de preview ao vivo com atraso < 1 s.
 - Vínculos câmera ↔ ponto, cada um com canto, tamanho e tempo de permanência.
 - Várias câmeras abertas ao mesmo tempo na Tela do mapa.
@@ -66,7 +66,7 @@ aberta), e não por `multipart/x-mixed-replace` em HTTP. Assim escapamos do limi
 ```sql
 CREATE TABLE IF NOT EXISTS cameras (
   id        SERIAL PRIMARY KEY,
-  salao_id  INTEGER NOT NULL REFERENCES saloes(id) ON DELETE CASCADE,
+  local_id  INTEGER NOT NULL REFERENCES locais(id) ON DELETE CASCADE,
   nome      TEXT NOT NULL,
   url       TEXT NOT NULL,            -- rtsp://host[:porta]/caminho (sem usuário/senha)
   usuario   TEXT,
@@ -74,7 +74,7 @@ CREATE TABLE IF NOT EXISTS cameras (
   ativo     BOOLEAN NOT NULL DEFAULT TRUE,
   ordem     SMALLINT NOT NULL DEFAULT 0
 );
-CREATE INDEX IF NOT EXISTS idx_cameras_salao ON cameras (salao_id);
+CREATE INDEX IF NOT EXISTS idx_cameras_local ON cameras (local_id);
 
 -- vínculo câmera ↔ ponto: abre a câmera na Tela do mapa quando o ponto liga
 CREATE TABLE IF NOT EXISTS camera_gatilhos (
@@ -88,7 +88,7 @@ CREATE TABLE IF NOT EXISTS camera_gatilhos (
 );
 ```
 
-- O ponto do gatilho precisa ser de um CLP do **mesmo salão** da câmera (validado na API).
+- O ponto do gatilho precisa ser de um CLP do **mesmo local** da câmera (validado na API).
 - `cameras` e `camera_gatilhos` entram no backup de configurações (`TABELAS` em `src/backup.js`,
   depois de `pontos`), incluindo a senha, que é configuração como as demais.
 
@@ -100,7 +100,7 @@ CREATE TABLE IF NOT EXISTS camera_gatilhos (
   a lista completa de `gatilhos`, gravada no mesmo padrão de `salvarComandos` (atualiza por id, cria
   novos, remove os que saíram), dentro de `transacao()`. Senha vazia/ausente no PUT = mantém a atual.
 - Validação com `exigir`: URL começa com `rtsp://` ou `rtsps://` e não contém `@` (credenciais vão
-  nos campos próprios); canto/tamanho/manter_s nos domínios acima; ponto do mesmo salão.
+  nos campos próprios); canto/tamanho/manter_s nos domínios acima; ponto do mesmo local.
 - Após alterar: `servicoCameras.recarregar(id)` (encerra o ffmpeg da câmera para reconectar com os
   dados novos) e `notificar('config', {})`.
 
@@ -129,7 +129,7 @@ CREATE TABLE IF NOT EXISTS camera_gatilhos (
 - Novo caminho de upgrade: `/ws/camera/:id`, com a mesma autenticação por cookie do `/ws`. Qualquer
   perfil logado pode assistir (o visualizador precisa, por causa da Tela do mapa).
 - Mensagens binárias = um JPEG cada; mensagens texto = JSON de estado (`conectando`, `erro`).
-- Câmera inativa (`ativo = false`) ou de salão inexistente: fecha com código de erro.
+- Câmera inativa (`ativo = false`) ou de local inexistente: fecha com código de erro.
 
 ### Frontend
 
@@ -139,21 +139,21 @@ WebSocket, troca `img.src` por `URL.createObjectURL(blob)` a cada quadro (revoga
 pela Tela do mapa.
 
 **Tela "Câmeras" (`public/js/cameras.js`, rota `#/cameras`):** item novo no menu com
-`data-papel="operador"`. Grade das câmeras ativas do salão atual (2 colunas; 1 no celular), cada uma
+`data-papel="operador"`. Grade das câmeras ativas do local atual (2 colunas; 1 no celular), cada uma
 com nome e indicador de estado; clicar amplia a câmera (modal grande), clicar de novo volta. Os vídeos
 são fechados ao sair da rota. O visualizador continua redirecionado à Tela do mapa (regra atual de
 `app.js`).
 
-**Cadastro (Configurações › aba "Câmeras", admin):** lista das câmeras do salão; o formulário tem
+**Cadastro (Configurações › aba "Câmeras", admin):** lista das câmeras do local; o formulário tem
 nome, URL RTSP, usuário, senha (placeholder "mantida" quando `tem_senha`), ativo, um botão "Testar"
 que abre o preview ali mesmo e a lista de **gatilhos**: ponto (select com os pontos monitorados dos
-CLPs do salão, "CLP · I3 — Nome"), canto, tamanho e "manter aberta por (s)". Dica no formulário:
+CLPs do local, "CLP · I3 — Nome"), canto, tamanho e "manter aberta por (s)". Dica no formulário:
 use a URL do **substream** da câmera.
 
 **Tela do mapa (`public/js/tela-mapa.js`):**
 - Camada absoluta sobre `#palco` (o mapa em si, não as colunas de cards), com 4 cantos.
 - Lógica **por estado, não por borda**: a cada `pontos`/`config`/`dispositivo`, para cada gatilho do
-  salão, o gatilho está *ativo* quando o ponto tem `valor === true`, o CLP está `online` e o ponto não
+  local, o gatilho está *ativo* quando o ponto tem `valor === true`, o CLP está `online` e o ponto não
   está `fora_horario`. Assim, ao abrir a tela com o portão já aberto, a câmera já aparece.
 - Ativo → abre (ou mantém) a janela. Deixou de estar ativo → fecha depois de `manter_s` segundos
   (se reativar antes, cancela o fechamento).

@@ -1,18 +1,18 @@
 // Arranjo do layout "Destaque (10)" da Tela de câmeras (lógica pura, sem DOM): uma câmera em destaque e 9 lugares
 // (4 na lateral direita + 5 embaixo) preenchidos pelas favoritas, na ordem escolhida. Sem favoritas definidas,
 // o destaque é a primeira câmera e as 9 seguintes ocupam os lugares, na ordem do cadastro.
-// prefs = { layout: 'grade' | 'destaque', destaque: id | null, favoritas: [ids] } (guardado no navegador, por salão)
+// prefs = { layout: 'grade' | 'destaque', destaque: id | null, favoritas: [ids] } (guardado no navegador, por local)
 
 export const LUGARES = 9;
 
-/** Favoritas que ainda existem (câmeras ativas do salão), sem repetição. */
+/** Favoritas que ainda existem (câmeras ativas do local), sem repetição. */
 function favoritasValidas(prefs, ids) {
   const validos = new Set(ids);
   return [...new Set(prefs.favoritas || [])].filter((id) => validos.has(id));
 }
 
 /**
- * @param {number[]} ids  câmeras ativas do salão, na ordem do cadastro
+ * @param {number[]} ids  câmeras ativas do local, na ordem do cadastro
  * @returns {{ destaque: number|null, lugares: Array<number|null> }}  lugares sempre com 9 posições
  */
 export function calcularArranjo(ids, prefs) {

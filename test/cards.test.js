@@ -95,7 +95,7 @@ test('acomodar dá posição a novo avulso e é idempotente', () => {
   assert.deepStrictEqual(de_novo.atribuicoes, []);
 });
 
-test('acomodar: salão cheio gera a mensagem dos 10 cards', () => {
+test('acomodar: local cheio gera a mensagem dos 10 cards', () => {
   const cheio = Array.from({ length: 10 }, (_, i) => av(i, i));
   const r = C.acomodar([...cheio, av(99, null)]);
   assert.match(r.erro, /10 cards/);
