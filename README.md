@@ -285,6 +285,10 @@ Para testar sem CLPs reais: `docker compose --profile demo up -d` sobe também u
 nas portas 5020–5022. No cadastro use o IP do container do simulador
 (`docker compose exec simulador hostname -i`).
 
+### Android / TV Box (Termux)
+
+Há um instalador para aparelhos Android com Termux: veja [docs/INSTALACAO-ANDROID.md](docs/INSTALACAO-ANDROID.md).
+
 ### Manual (desenvolvimento)
 
 Requisitos: Node.js 20+ e PostgreSQL 13+ instalados (e o ffmpeg, para as câmeras IP).
