@@ -10,17 +10,18 @@ Instalação do DashMonitor em Android ARM64 e TV Box Android compatível com Te
 
 ## Primeira instalação
 
-Execute no Termux (o clone sem autenticação exige que o repositório seja público):
+Abra o Termux e execute:
 
 ```bash
-pkg update -y
-pkg install -y git
-git clone https://github.com/josiasjobs/DashMonitor.git
-cd DashMonitor
-bash instalar-android.sh
+pkg update -y && pkg install -y curl
+curl -fsSLO https://raw.githubusercontent.com/josiasjobs/DashMonitor/main/instalar-android.sh && bash instalar-android.sh
 ```
 
-O script instala Node.js LTS, Git, PostgreSQL e OpenSSL; clona/atualiza o código, prepara o banco e instala as dependências com `npm ci`. Não exige autenticação GitHub.
+Não é preciso conta no GitHub, login nem token: o repositório é público.
+
+O script instala Node.js LTS, Git, PostgreSQL e OpenSSL, baixa o código em `~/DashMonitor` (ou o atualiza, se já
+existir), prepara o banco e instala as dependências com `npm ci`. Na primeira instalação ele pergunta o login e a
+senha do administrador (mínimo de 10 caracteres).
 
 ## Banco de dados
 

@@ -287,7 +287,14 @@ nas portas 5020–5022. No cadastro use o IP do container do simulador
 
 ### Android / TV Box (Termux)
 
-Há um instalador para aparelhos Android com Termux: veja [docs/INSTALACAO-ANDROID.md](docs/INSTALACAO-ANDROID.md).
+No Termux, sem login no GitHub:
+
+```bash
+pkg update -y && pkg install -y curl
+curl -fsSLO https://raw.githubusercontent.com/josiasjobs/DashMonitor/main/instalar-android.sh && bash instalar-android.sh
+```
+
+Detalhes, comandos de gerenciamento e backup em [docs/INSTALACAO-ANDROID.md](docs/INSTALACAO-ANDROID.md).
 
 ### Manual (desenvolvimento)
 
