@@ -19,6 +19,7 @@ let raiz;
 let localId = null;
 let relogio = null;
 let prefs = null;
+let chavePrefs = null; // onde as prefs carregadas são gravadas (mesmo que o estado mude antes de a tela se redesenhar)
 let menu = null; // menu lateral dos grupos
 const itens = new Map(); // camera_id -> { el, video: { fechar() } | null }
 
@@ -32,16 +33,16 @@ const camerasDoLocal = () => (store.estado.cameras || []).filter((c) => c.local_
 const camerasVisiveis = () => menu.cameras(); // as do grupo selecionado (ou todas)
 const idsVisiveis = () => camerasVisiveis().map((c) => c.id);
 const colunas = (n) => (n <= 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4);
-const chavePrefs = () => chavePrefsTela(localId, menu.grupoId());
 /** Preferências do grupo exibido; um grupo ainda sem preferências herda só o layout atual. */
 function carregarPrefs() {
   const layout = prefs?.layout ?? armazenado(chavePrefsTela(localId, null), {}).layout ?? 'grade';
-  prefs = { layout, destaque: null, favoritas: [], ...armazenado(chavePrefs(), {}) };
+  chavePrefs = chavePrefsTela(localId, menu.grupoId());
+  prefs = { layout, destaque: null, favoritas: [], ...armazenado(chavePrefs, {}) };
   raiz.querySelector('[data-acao=layout]').value = prefs.layout;
 }
 function salvarPrefs(novas) {
   prefs = novas;
-  armazenar(chavePrefs(), prefs);
+  armazenar(chavePrefs, prefs);
   posicionar();
 }
 
@@ -212,7 +213,7 @@ function aoClicar(e) {
 /** Painel para marcar as favoritas (até 9) e definir a ordem dos lugares (1–4 lateral, 5–9 embaixo). */
 function abrirEscolha() {
   const cameras = camerasVisiveis();
-  const chaveAberta = chavePrefs();
+  const chaveAberta = chavePrefs;
   const ids = cameras.map((c) => c.id);
   const { destaque, lugares } = calcularArranjo(ids, prefs);
   // começa pelo arranjo atual (inclui o padrão quando ainda não há favoritas)
@@ -278,7 +279,7 @@ function abrirEscolha() {
     desenhar();
   });
   ov.querySelector('#esc-salvar').addEventListener('click', () => {
-    if (chaveAberta !== chavePrefs()) return fechar(); // o grupo exibido mudou: não grava por cima de outro
+    if (chaveAberta !== chavePrefs) return fechar(); // o grupo exibido mudou: não grava por cima de outro
     // a câmera em destaque marcada como favorita deixa o destaque (vai para o lugar dela) — o destaque passa a ser outra
     const destaqueNovo = selecionadas.includes(destaque) ? null : destaque;
     salvarPrefs({ ...prefs, favoritas: selecionadas, destaque: destaqueNovo });

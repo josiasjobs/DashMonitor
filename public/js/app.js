@@ -7,6 +7,7 @@ import configuracoes from './config.js';
 import telaMapa from './tela-mapa.js';
 import cameras from './cameras.js';
 import telaCameras from './tela-cameras.js';
+import { combinarMotivos } from './motivos.js';
 
 const ROTAS = { painel, mapa, eventos, cameras, config: configuracoes, 'tela-mapa': telaMapa, 'tela-cameras': telaCameras };
 
@@ -160,11 +161,15 @@ function conectarTempoReal() {
 }
 
 let recarga = null;
+let motivoPendente = null;
 function recarregarDepois(motivo) {
   clearTimeout(recarga);
+  motivoPendente = combinarMotivos(motivoPendente, motivo);
   recarga = setTimeout(async () => {
+    const atual = motivoPendente;
+    motivoPendente = null;
     await recarregarEstado();
-    rotaAtual?.atualizar?.(motivo);
+    rotaAtual?.atualizar?.(atual);
   }, 300);
 }
 
