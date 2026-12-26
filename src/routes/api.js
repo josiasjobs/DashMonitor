@@ -15,6 +15,7 @@ const analogico = require('../analogico');
 const cards = require('../cards');
 const grupos = require('../grupos');
 const { validarCamera, validarGatilhosPonto } = require('../cameras/validar');
+const { validarGrupoCameras } = require('../cameras/grupos');
 
 // extensão derivada do tipo MIME (nunca do nome enviado) para evitar servir HTML/SVG
 const EXTENSOES = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif' };
@@ -60,7 +61,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
 
   // ------------------------------------------------------------------ visão geral
   r.get('/estado', async (_req, res) => {
-    const [locais, edificios, dispositivos, pontos, alarmes, comandos, categorias, listaCameras, gatilhos, listaGrupos] = await Promise.all([
+    const [locais, edificios, dispositivos, pontos, alarmes, comandos, categorias, listaCameras, gatilhos, listaGrupos, gruposCamera] = await Promise.all([
       db.query('SELECT * FROM locais ORDER BY nome'),
       db.query('SELECT * FROM edificios ORDER BY nome'),
       // "monitorando": o CLP está sendo coletado (ele e o local dele estão ativos)
@@ -75,6 +76,10 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
       db.query(`SELECT ${COLUNAS_CAMERA} FROM cameras ORDER BY ordem, nome, id`), // sem usuário/senha
       db.query('SELECT * FROM camera_gatilhos ORDER BY id'),
       db.query('SELECT id, dispositivo_id, nome, tipo, card_posicao FROM grupos_grafico ORDER BY id'),
+      db.query(`SELECT g.id, g.local_id, g.nome,
+                       coalesce(array_agg(i.camera_id ORDER BY i.id) FILTER (WHERE i.id IS NOT NULL), '{}') AS cameras
+                  FROM grupos_camera g LEFT JOIN grupos_camera_itens i ON i.grupo_id = g.id
+                 GROUP BY g.id ORDER BY g.id`),
     ]);
     res.json({
       categorias: categorias.rows,
@@ -86,6 +91,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
       cameras: listaCameras.rows,
       camera_gatilhos: gatilhos.rows,
       grupos: listaGrupos.rows,
+      grupos_camera: gruposCamera.rows,
       alarmes_pendentes: alarmes.rows[0].n,
       servidor_hora: new Date().toISOString(),
     });
@@ -925,6 +931,46 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   r.delete('/cameras/:id', admin, async (req, res) => {
     await db.query('DELETE FROM cameras WHERE id = $1', [req.params.id]);
     cameras.recarregar(Number(req.params.id));
+    res.json({ ok: true });
+    notificar('config', {});
+  });
+
+  // ------------------------------------------------------------------ grupos de câmeras
+  /** Substitui as câmeras do grupo; todas precisam ser do local dele. */
+  async function salvarCamerasDoGrupo(cx, grupoId, localId, lista) {
+    const { rows } = await cx.query('SELECT id FROM cameras WHERE local_id = $1 AND id = ANY($2::int[])', [localId, lista]);
+    exigir(rows.length === lista.length, 'A câmera escolhida é de outro local');
+    await cx.query('DELETE FROM grupos_camera_itens WHERE grupo_id = $1', [grupoId]);
+    await cx.query('INSERT INTO grupos_camera_itens (grupo_id, camera_id) SELECT $1, unnest($2::int[])', [grupoId, lista]);
+  }
+
+  r.post('/grupos-camera', operador, async (req, res) => {
+    const g = validarGrupoCameras(req.body, exigir);
+    const localId = Number(req.body.local_id);
+    exigir(Number.isInteger(localId) && localId > 0, 'Informe o local do grupo');
+    const id = await db.transacao(async (cx) => {
+      const { rows } = await cx.query('INSERT INTO grupos_camera (local_id, nome) VALUES ($1, $2) RETURNING id', [localId, g.nome]);
+      await salvarCamerasDoGrupo(cx, rows[0].id, localId, g.cameras);
+      return rows[0].id;
+    });
+    res.status(201).json({ id, local_id: localId, ...g });
+    notificar('config', {});
+  });
+
+  r.put('/grupos-camera/:id', operador, async (req, res) => {
+    const g = validarGrupoCameras(req.body, exigir);
+    const grupo = await db.transacao(async (cx) => {
+      const { rows } = await cx.query('UPDATE grupos_camera SET nome = $2 WHERE id = $1 RETURNING id, local_id', [req.params.id, g.nome]);
+      exigir(rows[0], 'Grupo não encontrado');
+      await salvarCamerasDoGrupo(cx, rows[0].id, rows[0].local_id, g.cameras);
+      return rows[0];
+    });
+    res.json({ ...grupo, ...g });
+    notificar('config', {});
+  });
+
+  r.delete('/grupos-camera/:id', operador, async (req, res) => {
+    await db.query('DELETE FROM grupos_camera WHERE id = $1', [req.params.id]);
     res.json({ ok: true });
     notificar('config', {});
   });

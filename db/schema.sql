@@ -280,6 +280,21 @@ CREATE TABLE IF NOT EXISTS cameras (
 );
 CREATE INDEX IF NOT EXISTS idx_cameras_local ON cameras (local_id);
 
+-- Grupos de câmeras de um local: escolhidos no menu lateral para exibir só parte delas na grade.
+CREATE TABLE IF NOT EXISTS grupos_camera (
+  id        SERIAL PRIMARY KEY,
+  local_id  INTEGER NOT NULL REFERENCES locais(id) ON DELETE CASCADE,
+  nome      TEXT NOT NULL
+);
+-- uma câmera pode estar em vários grupos ("id" próprio: o backup sincroniza as tabelas por ele)
+CREATE TABLE IF NOT EXISTS grupos_camera_itens (
+  id         SERIAL PRIMARY KEY,
+  grupo_id   INTEGER NOT NULL REFERENCES grupos_camera(id) ON DELETE CASCADE,
+  camera_id  INTEGER NOT NULL REFERENCES cameras(id) ON DELETE CASCADE,
+  -- conferido só no fim da transação: a restauração do backup pode trocar os pares entre os ids
+  CONSTRAINT grupos_camera_itens_par UNIQUE (grupo_id, camera_id) DEFERRABLE INITIALLY DEFERRED
+);
+
 -- Gatilho: abre a câmera na "Tela do mapa" enquanto o ponto está ligado.
 CREATE TABLE IF NOT EXISTS camera_gatilhos (
   id         SERIAL PRIMARY KEY,

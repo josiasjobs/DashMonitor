@@ -47,3 +47,10 @@ test('schema tem os grupos de gráficos e cards de 0 a 9', () => {
     'pontos_card_posicao_check',
   ]) assert.ok(sql.includes(trecho), `faltou: ${trecho}`);
 });
+
+test('schema tem os grupos de câmeras', () => {
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8');
+  for (const trecho of ['CREATE TABLE IF NOT EXISTS grupos_camera (', 'CREATE TABLE IF NOT EXISTS grupos_camera_itens']) {
+    assert.ok(sql.includes(trecho), `faltou: ${trecho}`);
+  }
+});

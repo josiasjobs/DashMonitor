@@ -13,12 +13,12 @@ const VERSAO = 3;
 const TABELA_ANTIGA = 'saloes';
 const COLUNA_ANTIGA = 'salao_id';
 // ordem de inserção (pais antes dos filhos); a remoção usa a ordem inversa
-const TABELAS = ['categorias', 'locais', 'edificios', 'dispositivos', 'grupos_grafico', 'pontos', 'comandos', 'cameras', 'camera_gatilhos'];
+const TABELAS = ['categorias', 'locais', 'edificios', 'dispositivos', 'grupos_grafico', 'pontos', 'comandos', 'cameras', 'camera_gatilhos', 'grupos_camera', 'grupos_camera_itens'];
 // ausentes em backups antigos: nesse caso a tabela atual é mantida como está
-const OPCIONAIS = ['categorias', 'cameras', 'camera_gatilhos', 'grupos_grafico'];
+const OPCIONAIS = ['categorias', 'cameras', 'camera_gatilhos', 'grupos_grafico', 'grupos_camera', 'grupos_camera_itens'];
 // estado de execução: é recalculado pela coleta Modbus, não faz parte da configuração
 const EXECUCAO = {
-  categorias: [], locais: [], edificios: [], comandos: [], cameras: [], camera_gatilhos: [], grupos_grafico: [],
+  categorias: [], locais: [], edificios: [], comandos: [], cameras: [], camera_gatilhos: [], grupos_grafico: [], grupos_camera: [], grupos_camera_itens: [],
   dispositivos: ['online', 'ultimo_contato', 'ultimo_erro'],
   pontos: ['valor', 'em_alarme', 'atualizado_em', 'fora_horario', 'valor_num', 'valor_bruto'],
 };
@@ -31,6 +31,8 @@ const PAIS = {
   comandos: [['dispositivo_id', 'dispositivos']],
   cameras: [['local_id', 'locais']],
   camera_gatilhos: [['camera_id', 'cameras'], ['ponto_id', 'pontos']],
+  grupos_camera: [['local_id', 'locais']],
+  grupos_camera_itens: [['grupo_id', 'grupos_camera'], ['camera_id', 'cameras']],
 };
 const ARQUIVO_IMAGEM = /^mapa-[A-Za-z0-9_-]+\.(png|jpg|webp|gif)$/;
 
@@ -121,7 +123,7 @@ function validar(b) {
       exigir(!ids[t].has(l.id), `Backup inválido: id ${l.id} repetido em "${t}"`);
       ids[t].add(l.id);
       for (const [col, pai] of PAIS[t] || []) {
-        exigir(ids[pai].has(l[col]), `Backup inválido: ${t} #${l.id} aponta para ${pai} inexistente`);
+        exigir(ids[pai]?.has(l[col]), `Backup inválido: ${t} #${l.id} aponta para ${pai} inexistente`);
       }
       // referência opcional: ponto de um grupo de gráficos
       if (t === 'pontos' && l.grupo_id !== null && l.grupo_id !== undefined) {

@@ -335,6 +335,7 @@ Depois, na tela **Mapa**, carregue uma imagem do terreno e posicione os itens.
 | `grupos_grafico` | grupos de gráficos de um CLP (nome, tipo, posição do card duplo); os pontos apontam para o grupo por `pontos.grupo_id`/`grupo_ordem` |
 | `comandos` | comandos de rede de cada CLP (nome, NI, endereço VM/M, pulso) |
 | `cameras` | câmeras IP de cada local (URL RTSP, usuário, senha, ativa, ordem) |
+| `grupos_camera` / `grupos_camera_itens` | grupos de câmeras de cada local e as câmeras de cada um |
 | `camera_gatilhos` | ponto que abre a câmera na Tela do mapa, com canto, tamanho e tempo para manter aberta |
 | `eventos` | histórico de mudanças, alarmes, comandos e comunicação, com reconhecimento |
 | `usuarios` | usuários e perfis |
@@ -390,6 +391,7 @@ tools/seed-demo.js       dados de demonstração
 | POST | `/api/backup/restaurar` | restaura o cadastro a partir de um backup — campo `arquivo` multipart (admin) |
 | POST/PUT/DELETE | `/api/categorias` | cria/edita/exclui categorias de sensores — nome, ícone, comportamento, textos sugeridos (admin) |
 | GET/POST/PUT/DELETE | `/api/cameras` | câmeras IP — a senha nunca é devolvida; vazia no PUT mantém a atual (admin) |
+| POST/PUT/DELETE | `/api/grupos-camera` | grupos de câmeras: `{ local_id, nome, cameras: [ids] }` (admin e operador) |
 | POST | `/api/testar-conexao` | lê um CLP sem salvar (admin) |
 | PUT | `/api/mapa/posicao` | posição de CLP/ponto no mapa (admin) |
 | POST | `/api/comandos/:id/acionar` | aciona um comando de rede (NI/VM/M): pulso, ou `{ "valor": true\|false }` (operador) |
