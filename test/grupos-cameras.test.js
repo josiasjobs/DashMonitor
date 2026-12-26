@@ -32,3 +32,9 @@ test('alternarGrupo: clicar no grupo selecionado desmarca', async () => {
   assert.strictEqual(alternarGrupo(10, 11), 11);
   assert.strictEqual(alternarGrupo(null, 10), 10);
 });
+
+test('chavePrefsTela: sem grupo usa a chave já existente; cada grupo tem a sua', async () => {
+  const { chavePrefsTela } = await modulo;
+  assert.strictEqual(chavePrefsTela(1, null), 'cameras-tela:1');
+  assert.strictEqual(chavePrefsTela(1, 10), 'cameras-tela:1:g10');
+});

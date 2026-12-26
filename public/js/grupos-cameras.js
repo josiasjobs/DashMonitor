@@ -16,3 +16,6 @@ export function filtrarPorGrupo(cameras, grupos, grupoId) {
 
 /** Clicar no grupo já selecionado desmarca (volta a mostrar todas). */
 export const alternarGrupo = (atual, clicado) => (atual === clicado ? null : clicado);
+
+/** Onde a Tela de câmeras guarda layout, destaque e favoritas; sem grupo vale a chave anterior aos grupos. */
+export const chavePrefsTela = (localId, grupoId) => `cameras-tela:${localId}${grupoId === null ? '' : `:g${grupoId}`}`;

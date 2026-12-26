@@ -544,6 +544,9 @@ body.modo-tela main { padding: 0; }
 
 /* Tela de câmeras (janela dedicada): grade que ocupa toda a área abaixo do topo, sem rolagem */
 .tc-local { width: auto; min-width: 150px; }
+.tc-corpo { flex: 1; min-height: 0; display: flex; }
+.tc-corpo > .grupos-menu { margin: 8px 0 8px 8px; }
+.tc-corpo > .tc-grade { min-width: 0; }
 .tc-grade { --colunas: 1; --linhas: 1; position: relative; flex: 1; min-height: 0; padding: 8px; display: grid; gap: 8px;
   grid-template-columns: repeat(var(--colunas), minmax(0, 1fr)); grid-template-rows: repeat(var(--linhas), minmax(0, 1fr)); }
 .tc-item { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--painel); border: 1px solid var(--borda);
@@ -574,6 +577,8 @@ body.modo-tela main { padding: 0; }
 .tc-modal .camera-titulo { padding: 6px 10px; font-size: 15px; }
 .tc-vazio { grid-column: 1 / -1; align-self: center; }
 @media (max-width: 760px) {
+  .tc-corpo { flex-direction: column; }
+  .tc-corpo > .grupos-menu { margin: 8px 8px 0; }
   .tc-grade, .tc-grade.layout-destaque { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: auto; }
   .tc-grade > * { grid-area: auto !important; }
   .tc-item.destaque { order: -1; }
