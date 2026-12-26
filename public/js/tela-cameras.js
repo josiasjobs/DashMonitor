@@ -9,13 +9,13 @@
 import { store } from './app.js';
 import { esc, toast, armazenado, armazenar } from './util.js';
 import { ligarQuadro, htmlQuadro } from './camera-video.js';
+import { abrirModalCamera, fecharModalCamera, cameraNoModal } from './modal-camera.js';
 import { calcularArranjo, destacar, alternarFavorita, ehFavorita, LUGARES } from './arranjo-cameras.js';
 
 let raiz;
 let localId = null;
 let relogio = null;
 let prefs = null;
-let modalCamera = null; // { ov, video } da câmera aberta em tela maior
 const itens = new Map(); // camera_id -> { el, video: { fechar() } | null }
 
 /** Local da URL (#/tela-cameras/ID); se inválido, o local selecionado no app. */
@@ -182,37 +182,7 @@ function aoClicar(e) {
     return salvarPrefs(r.prefs);
   }
   if (e.target.closest('[data-destacar]')) return salvarPrefs(destacar(prefs, idsDoLocal(), id));
-  abrirModalCamera(id);
-}
-
-/** Câmera em tela maior por cima da grade. O servidor reaproveita o ffmpeg dela: a imagem aparece na hora. */
-function abrirModalCamera(id) {
-  fecharModalCamera();
-  const camera = camerasDoLocal().find((c) => c.id === id);
-  if (!camera) return;
-  const ov = document.createElement('div');
-  ov.className = 'modal tc-modal-fundo';
-  ov.innerHTML = `<div class="tc-modal" role="dialog" aria-label="${esc(camera.nome)}">
-    <div class="camera-titulo"><span class="camera-ponto"></span><span class="tc-nome">${esc(camera.nome)}</span>
-      <button class="tc-botao" data-fechar-camera title="Fechar (Esc)">✕</button></div>
-    ${htmlQuadro()}</div>`;
-  (document.fullscreenElement || document.body).append(ov);
-  ov.addEventListener('mousedown', (ev) => { if (ev.target === ov) fecharModalCamera(); }); // clique fora fecha
-  ov.querySelector('[data-fechar-camera]').addEventListener('click', fecharModalCamera);
-  modalCamera = { id, ov, video: ligarQuadro(ov.querySelector('.camera-quadro'), id) };
-  document.addEventListener('keydown', teclaModal, true);
-}
-
-function teclaModal(ev) {
-  if (ev.key === 'Escape') { ev.stopImmediatePropagation(); fecharModalCamera(); }
-}
-
-function fecharModalCamera() {
-  if (!modalCamera) return;
-  document.removeEventListener('keydown', teclaModal, true);
-  modalCamera.video.fechar();
-  modalCamera.ov.remove();
-  modalCamera = null;
+  abrirModalCamera(camerasDoLocal().find((c) => c.id === id));
 }
 
 /** Painel para marcar as favoritas (até 9) e definir a ordem dos lugares (1–4 lateral, 5–9 embaixo). */
@@ -297,7 +267,7 @@ export default {
     if (!raiz?.isConnected) return;
     if (motivo === 'config' || motivo === 'tudo') {
       // câmera do modal desativada/excluída: fecha o modal
-      if (modalCamera && !camerasDoLocal().some((c) => c.id === modalCamera.id)) fecharModalCamera();
+      if (cameraNoModal() !== null && !camerasDoLocal().some((c) => c.id === cameraNoModal())) fecharModalCamera();
       // local renomeado/excluído muda o topo; câmeras alteradas só sincronizam a grade
       const local = store.local(localId);
       if (!local || raiz.querySelector('.tm-titulo')?.textContent !== local.nome) return render(raiz);

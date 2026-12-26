@@ -502,6 +502,27 @@ body.modo-tela main { padding: 0; }
 .camera-item.ampliada .camera-quadro { flex: 1; aspect-ratio: auto; min-height: 0; }
 @media (max-width: 760px) { .cameras-grade { grid-template-columns: 1fr; } }
 
+/* ---------- menu lateral dos grupos de câmeras ---------- */
+.grupos-layout { display: flex; align-items: flex-start; gap: 12px; margin-top: 12px; }
+.grupos-layout > #cameras-grade { flex: 1; min-width: 0; margin-top: 0; }
+.grupos-menu { flex: 0 0 250px; min-width: 0; background: var(--painel); border: 1px solid var(--borda); border-radius: var(--raio); padding: 8px; overflow-y: auto; }
+.grupos-menu[hidden] { display: none; }
+.grupos-cab { display: flex; justify-content: space-between; align-items: center; padding: 0 4px 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--texto-2); }
+.grupos-arvore, .grupos-arvore ul { list-style: none; margin: 0; padding: 0; }
+.grupos-arvore ul { margin-left: 12px; padding-left: 12px; border-left: 1px solid var(--borda); }
+.grupos-linha { display: flex; align-items: center; border-radius: 6px; }
+.grupos-linha:hover { background: var(--painel-2); }
+.grupos-linha.sel { background: #1e3a5f; }
+.grupos-nome { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 5px 4px; border: 0; background: transparent; color: var(--texto); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.grupos-texto { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grupos-icone { flex: none; color: var(--texto-2); }
+.grupos-vazio { padding: 4px; margin: 0; }
+.grupos-opcao { display: flex; align-items: center; gap: 8px; }
+@media (max-width: 760px) {
+  .grupos-layout { flex-direction: column; align-items: stretch; }
+  .grupos-menu { flex: none; }
+}
+
 /* Tela do mapa: câmeras abertas por gatilho, nos cantos do mapa (acima dos marcadores, abaixo do balão do CLP) */
 .tm-cameras { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .tm-canto { position: absolute; width: calc(100% - 16px); display: flex; gap: 8px; max-height: calc(100% - 16px); overflow: hidden; }

@@ -91,6 +91,9 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
   - Zoom, etiquetas e balão com detalhes e comandos ao clicar no marcador.
   - Na **Tela do mapa** os detalhes (e comandos) do CLP/ponto clicado aparecem num **rodapé** de largura total, em vez do balão; clicar fora do rodapé (ou escolher outro item no mapa) o esvazia. O botão **Legenda** do topo liga/desliga os nomes sobre o mapa; desligada, o nome aparece ao passar o mouse no item.
 - **Câmeras**: grade com o vídeo ao vivo das câmeras IP do local (admin e operador); clique para ampliar.
+  - **▦ Grupos** abre um menu lateral em árvore para organizar as câmeras por área: criar, editar e excluir grupos
+    (uma câmera pode estar em vários; excluir o grupo não apaga câmeras). Clicar num grupo mostra só as câmeras dele;
+    clicar de novo volta a mostrar todas. A seta expande o grupo e clicar numa câmera da lista abre ela em tela maior.
 - **Tela de câmeras** (botão **Câmeras ↗** no topo): janela dedicada, sem menus, para deixar numa TV — grade das câmeras
   ativas do local que se ajusta à tela (1 câmera ocupa tudo; até 4 → 2×2; até 9 → 3×3; mais → 4 colunas); clicar numa
   câmera abre ela em tela maior (fecha clicando fora, no ✕ ou com Esc); relógio, troca de local e **⛶ Tela cheia**. Os botões **🗺 Mapa** / **📷 Câmeras** alternam entre ela e a
