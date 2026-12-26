@@ -91,10 +91,15 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
   - Zoom, etiquetas e balão com detalhes e comandos ao clicar no marcador.
   - Na **Tela do mapa** os detalhes (e comandos) do CLP/ponto clicado aparecem num **rodapé** de largura total, em vez do balão; clicar fora do rodapé (ou escolher outro item no mapa) o esvazia. O botão **Legenda** do topo liga/desliga os nomes sobre o mapa; desligada, o nome aparece ao passar o mouse no item.
 - **Câmeras**: grade com o vídeo ao vivo das câmeras IP do local (admin e operador); clique para ampliar.
+  - **▦ Grupos** abre um menu lateral em árvore para organizar as câmeras por área: criar, editar e excluir grupos
+    (uma câmera pode estar em vários; excluir o grupo não apaga câmeras). Clicar num grupo mostra só as câmeras dele;
+    clicar de novo volta a mostrar todas. A seta expande o grupo e clicar numa câmera da lista abre ela em tela maior.
 - **Tela de câmeras** (botão **Câmeras ↗** no topo): janela dedicada, sem menus, para deixar numa TV — grade das câmeras
   ativas do local que se ajusta à tela (1 câmera ocupa tudo; até 4 → 2×2; até 9 → 3×3; mais → 4 colunas); clicar numa
   câmera abre ela em tela maior (fecha clicando fora, no ✕ ou com Esc); relógio, troca de local e **⛶ Tela cheia**. Os botões **🗺 Mapa** / **📷 Câmeras** alternam entre ela e a
   Tela do mapa do mesmo local.
+  - **▦ Grupos** abre o menu lateral para escolher o grupo exibido na grade (os grupos são criados na tela Câmeras;
+    aqui o menu só escolhe). Cada grupo guarda o próprio layout, destaque e favoritas neste navegador.
   - Layout **Destaque (10)** (seletor no topo): uma câmera grande e 9 menores — 4 na lateral direita e 5 embaixo.
     **☆** marca as favoritas que ocupam esses lugares (até 9); **⤢** coloca a câmera em destaque (ela troca de lugar com a
     que estava em destaque); **☆ Escolher câmeras** define quais e em que ordem (1–4 lateral, 5–9 embaixo). Sem favoritas,
@@ -335,6 +340,7 @@ Depois, na tela **Mapa**, carregue uma imagem do terreno e posicione os itens.
 | `grupos_grafico` | grupos de gráficos de um CLP (nome, tipo, posição do card duplo); os pontos apontam para o grupo por `pontos.grupo_id`/`grupo_ordem` |
 | `comandos` | comandos de rede de cada CLP (nome, NI, endereço VM/M, pulso) |
 | `cameras` | câmeras IP de cada local (URL RTSP, usuário, senha, ativa, ordem) |
+| `grupos_camera` / `grupos_camera_itens` | grupos de câmeras de cada local e as câmeras de cada um |
 | `camera_gatilhos` | ponto que abre a câmera na Tela do mapa, com canto, tamanho e tempo para manter aberta |
 | `eventos` | histórico de mudanças, alarmes, comandos e comunicação, com reconhecimento |
 | `usuarios` | usuários e perfis |
@@ -390,6 +396,7 @@ tools/seed-demo.js       dados de demonstração
 | POST | `/api/backup/restaurar` | restaura o cadastro a partir de um backup — campo `arquivo` multipart (admin) |
 | POST/PUT/DELETE | `/api/categorias` | cria/edita/exclui categorias de sensores — nome, ícone, comportamento, textos sugeridos (admin) |
 | GET/POST/PUT/DELETE | `/api/cameras` | câmeras IP — a senha nunca é devolvida; vazia no PUT mantém a atual (admin) |
+| POST/PUT/DELETE | `/api/grupos-camera` | grupos de câmeras: `{ local_id, nome, cameras: [ids] }` (admin e operador) |
 | POST | `/api/testar-conexao` | lê um CLP sem salvar (admin) |
 | PUT | `/api/mapa/posicao` | posição de CLP/ponto no mapa (admin) |
 | POST | `/api/comandos/:id/acionar` | aciona um comando de rede (NI/VM/M): pulso, ou `{ "valor": true\|false }` (operador) |

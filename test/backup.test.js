@@ -66,3 +66,19 @@ test('adaptar: backup com os nomes antigos de tabela e coluna passa a usar "loca
   assert.strictEqual('saloes' in novo.tabelas, false);
   assert.doesNotThrow(() => B.validar(novo));
 });
+
+const comGrupoCameras = (itens) => base(3, {
+  cameras: [{ id: 7, local_id: 1 }],
+  grupos_camera: [{ id: 4, local_id: 1, nome: 'Portaria' }],
+  grupos_camera_itens: itens,
+});
+
+test('backup com grupos de câmeras é válido; sem eles (antigo) continua válido', () => {
+  assert.doesNotThrow(() => B.validar(comGrupoCameras([{ id: 1, grupo_id: 4, camera_id: 7 }])));
+  assert.doesNotThrow(() => B.validar(base(3)));
+});
+
+test('item de grupo que aponta para câmera ou grupo inexistente invalida o backup', () => {
+  assert.throws(() => B.validar(comGrupoCameras([{ id: 1, grupo_id: 4, camera_id: 99 }])), /cameras inexistente/);
+  assert.throws(() => B.validar(comGrupoCameras([{ id: 1, grupo_id: 99, camera_id: 7 }])), /grupos_camera inexistente/);
+});
