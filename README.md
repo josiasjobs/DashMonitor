@@ -73,7 +73,7 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
   - Usuários com perfis **admin** (tudo, inclusive comandar saídas e reconhecer alarmes) e **Monitor**
     (acessa **somente as telas de monitoramento marcadas no cadastro — Mapa e/ou Câmeras** —, sem menus: qualquer outra
     tela o devolve à sua tela inicial e a API recusa o resto). Com as duas marcadas, o login abre **`/mon`**, com os
-    atalhos para elas; com uma só, abre direto nela. Mudanças de perfil ou de telas valem a partir do próximo login.
+    atalhos para elas (cada um abre em uma nova aba); com uma só, abre direto nela. Mudanças de perfil ou de telas valem a partir do próximo login.
   - **Câmeras IP** (aba Câmeras): ver a seção [Câmeras IP (RTSP)](#câmeras-ip-rtsp).
   - **Backup das configurações** (aba Backup): baixa um arquivo `.json` com locais, edifícios, CLPs, pontos,
     comandos de rede, câmeras (com usuário e senha) e imagens dos mapas (usuários e eventos não entram). **Restaurar** substitui todo o cadastro

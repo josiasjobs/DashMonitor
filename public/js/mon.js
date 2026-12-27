@@ -18,7 +18,7 @@ function render(el) {
         <strong class="tm-titulo">${esc(local?.nome || 'DashMonitor')}</strong>
         <span class="tc-direita"><button class="btn fantasma" data-acao="sair">Logout</button></span>
       </header>
-      <nav class="mon-atalhos">${ATALHOS.map((a) => `<a class="mon-atalho" href="${store.rotaMon(a.tela)}">
+      <nav class="mon-atalhos">${ATALHOS.map((a) => `<a class="mon-atalho" href="${store.rotaMon(a.tela)}" target="_blank" rel="noopener">
         <svg viewBox="0 0 24 24">${a.icone}</svg>${a.nome}</a>`).join('')}</nav>
     </div>`;
   el.onclick = (e) => {
