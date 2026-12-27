@@ -503,7 +503,7 @@ body.modo-tela main { padding: 0; }
   background: var(--alarme); color: #fff; font-size: 15px; animation: piscar-fundo 1s infinite; }
 .banner-critico[hidden] { display: none; }
 .banner-critico strong { font-size: 16px; letter-spacing: .03em; }
-.tm .banner-critico { border-radius: 0; justify-content: center; font-size: 17px; }
+.tm .banner-critico { border-radius: 0; justify-content: center; }
 .alarme-critico { border-color: var(--alarme) !important; animation: moldura-critica 1s infinite; }
 @keyframes moldura-critica {
   0%, 100% { box-shadow: 0 0 0 4px var(--alarme), 0 0 26px 6px rgba(239, 68, 68, .65); }
