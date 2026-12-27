@@ -76,9 +76,9 @@ function render(el) {
         ${store.estado.locais.length > 1 ? `<select class="tc-local" data-acao="local" title="Local">${store.estado.locais
           .map((s) => `<option value="${s.id}" ${s.id === localId ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>` : ''}
         <span class="tc-direita">
-          ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Logout</button>' : ''}
           ${botaoSom()}
           ${botaoTelaCheia()}
+          ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Logout</button>' : ''}
         </span>
       </header>
       <div class="tc-corpo">

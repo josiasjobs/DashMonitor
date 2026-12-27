@@ -87,9 +87,9 @@ function render(el) {
         <button class="btn ${legenda ? 'ativo' : ''}" data-acao="legenda" title="Mostrar ou ocultar os nomes sobre o mapa (com a legenda oculta, o nome aparece ao passar o mouse)">Legenda</button>
         <span class="tc-direita">
           <span class="conexao" id="tm-conexao" title="Conexão em tempo real"></span>
-          ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Logout</button>' : ''}
           ${botaoSom()}
           ${botaoTelaCheia()}
+          ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Logout</button>' : ''}
         </span>
       </header>
       <div class="banner-critico" id="banner-critico" role="alert" hidden></div>
