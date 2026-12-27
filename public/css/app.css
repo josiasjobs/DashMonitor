@@ -238,6 +238,8 @@ tr.pendente td { background: rgba(239, 68, 68, .08); }
 @media (min-width: 1101px) {
   main:has(> .mapa-layout.editando) { height: calc(100vh - var(--topo-altura, 61px)); overflow: hidden;
     display: flex; flex-direction: column; padding-bottom: 8px; }
+  /* sem rolagem da página, o cabeçalho fixo não pode deslocar: desceria por cima do mapa */
+  main:has(> .mapa-layout.editando) > .sub-topo { position: static; }
   main > .mapa-layout.editando { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
   .mapa-layout.editando .mapa-quadro { max-height: none; min-height: 0; container-type: size; }
   .mapa-layout.editando > aside { display: flex; flex-direction: column; min-height: 0; }
