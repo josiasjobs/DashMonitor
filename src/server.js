@@ -9,6 +9,7 @@ const auth = require('./auth');
 const criarApi = require('./routes/api');
 const { ServicoModbus } = require('./modbus/poller');
 const { ServicoCameras } = require('./cameras/servico');
+const spa = require('./spa');
 
 const pgEmbutido = config.dbEmbutido ? require('./pg-embutido') : null;
 
@@ -38,7 +39,9 @@ async function main() {
   app.use(express.json({ limit: '1mb' }));
   app.use('/api', criarApi({ modbus, notificar, cameras }));
   app.use('/uploads', express.static(config.diretorioUploads, { maxAge: '7d' }));
-  app.use(express.static(path.join(__dirname, '..', 'public')));
+  const publico = path.join(__dirname, '..', 'public');
+  app.use(express.static(publico));
+  app.use(spa(publico));
 
   // vídeo das câmeras: um WebSocket por câmera aberta no navegador (/ws/camera/<id>), separado do /ws
   // para não receber as mensagens de notificar(); cada mensagem binária é um quadro JPEG

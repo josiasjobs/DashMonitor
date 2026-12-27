@@ -170,7 +170,7 @@ export function criarVista({ obterPalco, localId, editando = () => false, obterB
           <button class="btn pequeno" data-cmd="${p.id}" data-valor="0">${esc(p.texto_desligado)}</button>`}</div>` : ''}`;
     }
     el.innerHTML = `<div class="popup" style="left:${x}%;top:${y}%">${corpo}
-      <div class="acoes" style="margin-top:8px">${store.usuario.papel === 'visualizador' ? '' : '<a class="btn pequeno" href="#/eventos">Histórico</a>'}
+      <div class="acoes" style="margin-top:8px">${store.usuario.papel === 'visualizador' ? '' : '<a class="btn pequeno" href="/eventos">Histórico</a>'}
       ${popup.tipo === 'ponto' && store.estado.pontos.find((i) => i.id === popup.id)?.tipo_io === 'AI' && store.pode('operador') ? `<button class="btn pequeno" data-grafico="${popup.id}">Gráfico</button>` : ''}
       <button class="btn pequeno fantasma" data-acao="fechar-popup">Fechar</button></div></div>`;
     if (popup.tipo === 'dispositivo') afastarDoGrupo(palco, el.firstElementChild, popup.id);

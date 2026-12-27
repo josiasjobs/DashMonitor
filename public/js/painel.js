@@ -18,7 +18,7 @@ function render(el) {
   if (!store.estado.locais.length) {
     el.innerHTML = `<div class="cartao vazio"><h2>Nenhum local cadastrado</h2>
       <p>Comece cadastrando o local, os edifícios e os CLPs LOGO! em Configurações.</p>
-      ${store.pode('admin') ? '<a class="btn primario" href="#/config">Ir para Configurações</a>' : ''}</div>`;
+      ${store.pode('admin') ? '<a class="btn primario" href="/config">Ir para Configurações</a>' : ''}</div>`;
     return;
   }
   el.innerHTML = `
@@ -27,7 +27,7 @@ function render(el) {
     <div class="kpis" id="kpis"></div>
     <div class="painel-grade">
       <div class="cartao" id="edificios"></div>
-      <div class="cartao"><div class="cartao-topo"><h2>Últimos eventos</h2><a href="#/eventos" class="pequeno">ver todos</a></div>
+      <div class="cartao"><div class="cartao-topo"><h2>Últimos eventos</h2><a href="/eventos" class="pequeno">ver todos</a></div>
         <div class="eventos-lista" id="ultimos"></div></div>
     </div>`;
   el.querySelector('#sel-local').append(seletorLocal(async () => { desenhar(); await carregarEventos(); desenharEventos(); }));

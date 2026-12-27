@@ -10,8 +10,6 @@ import telaCameras from './tela-cameras.js';
 import { combinarMotivos } from './motivos.js';
 
 const ROTAS = { painel, mapa, eventos, cameras, config: configuracoes, 'mon/mapa': telaMapa, 'mon/cameras': telaCameras };
-// endereços antigos das telas de monitoramento (favoritos e TVs já configuradas) levam aos novos
-const ROTAS_ANTIGAS = { 'tela-mapa': 'mon/mapa', 'tela-cameras': 'mon/cameras' };
 
 export const store = {
   usuario: null,
@@ -134,7 +132,7 @@ document.addEventListener('keydown', (e) => {
 for (const tela of ['cameras', 'mapa']) {
   document.getElementById(`btn-tela-${tela}`).addEventListener('click', () => {
     mostrarMenuMonitoramento(false);
-    window.open(`${location.pathname}#/mon/${tela}/${store.localAtual() ?? ''}`, '_blank');
+    window.open(`/mon/${tela}/${store.localAtual() ?? ''}`, '_blank');
   });
 }
 
@@ -243,8 +241,8 @@ export function atualizarAlarmes() {
   if (ativos.length) {
     const nomes = ativos.slice(0, 3).map((p) => `${store.dispositivo(p.dispositivo_id)?.nome} · ${p.nome || p.tipo_io + p.numero}`);
     faixa.innerHTML = `<strong>⚠ ${ativos.length} alarme(s) ativo(s)</strong><span>${esc(nomes.join(' | '))}${ativos.length > 3 ? ' …' : ''}</span>
-      ${location.hash.startsWith('#/mon/mapa') ? ''
-        : `<a class="btn pequeno" href="#/mon/mapa/${store.localDoDispositivo(store.dispositivo(ativos[0].dispositivo_id)) ?? ''}">Ver no mapa</a>`}`;
+      ${location.pathname.startsWith('/mon/mapa') ? ''
+        : `<a class="btn pequeno" href="/mon/mapa/${store.localDoDispositivo(store.dispositivo(ativos[0].dispositivo_id)) ?? ''}">Ver no mapa</a>`}`;
   }
 }
 
@@ -253,16 +251,11 @@ const TELAS_DEDICADAS = ['mon/mapa', 'mon/cameras']; // monitoramento: janelas s
 const emMonitoramento = () => document.body.classList.contains('modo-tela');
 function navegar() {
   if (!store.usuario) return;
-  const partes = location.hash.replace(/^#\//, '').split('/');
-  if (ROTAS_ANTIGAS[partes[0]]) {
-    location.replace(`#/${ROTAS_ANTIGAS[partes[0]]}/${partes[1] ?? ''}`);
-    return;
-  }
+  const partes = location.pathname.replace(/^\//, '').split('/');
   let nome = (partes[0] === 'mon' ? `mon/${partes[1]}` : partes[0]) || 'painel';
   // visualizador: só as telas dedicadas (mapa e câmeras); qualquer outro endereço o devolve para a Tela do mapa
   if (store.usuario.papel === 'visualizador' && !TELAS_DEDICADAS.includes(nome)) {
-    location.replace(`#/mon/mapa/${store.localAtual() ?? ''}`);
-    return;
+    return ir(`/mon/mapa/${store.localAtual() ?? ''}`, { substituir: true });
   }
   if (!ROTAS[nome] || (nome === 'config' && !store.pode('admin')) || (nome === 'cameras' && !store.pode('operador'))) nome = 'painel';
   rotaAtual?.sair?.();
@@ -275,7 +268,21 @@ function navegar() {
   rotaAtual.render(el);
   atualizarAlarmes(); // o link da faixa depende da tela
 }
-window.addEventListener('hashchange', navegar);
+/** Troca de tela sem recarregar a página. */
+export function ir(caminho, { substituir = false } = {}) {
+  if (caminho === location.pathname) return;
+  history[substituir ? 'replaceState' : 'pushState'](null, '', caminho);
+  navegar();
+}
+window.addEventListener('popstate', navegar); // voltar/avançar do navegador
+// cliques em links internos trocam de tela no próprio app (downloads, API e nova aba seguem o navegador)
+document.addEventListener('click', (e) => {
+  const link = e.target.closest('a[href^="/"]');
+  if (!link || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  if (link.target || link.hasAttribute('download') || link.getAttribute('href').startsWith('/api')) return;
+  e.preventDefault();
+  ir(link.getAttribute('href'));
+});
 
 /** Seletor de local reutilizado pelas telas. */
 export function seletorLocal(onChange, { todos = false } = {}) {

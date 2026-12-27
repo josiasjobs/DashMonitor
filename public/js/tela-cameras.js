@@ -7,7 +7,7 @@
 // Câmeras fora do layout (sem lugar) ficam ocultas e com o vídeo fechado. Clicar numa câmera abre ela grande num modal
 // (fecha clicando fora, no ✕ ou com Esc). O menu de grupos (menu-grupos.js) limita a grade às câmeras de um grupo;
 // cada grupo tem o próprio layout, destaque e favoritas.
-import { store } from './app.js';
+import { store, ir } from './app.js';
 import { esc, toast, armazenado, armazenar } from './util.js';
 import { ligarQuadro, htmlQuadro } from './camera-video.js';
 import { abrirModalCamera, fecharModalCamera, cameraNoModal } from './modal-camera.js';
@@ -23,9 +23,9 @@ let chavePrefs = null; // onde as prefs carregadas são gravadas (mesmo que o es
 let menu = null; // menu lateral dos grupos
 const itens = new Map(); // camera_id -> { el, video: { fechar() } | null }
 
-/** Local da URL (#/mon/cameras/ID); se inválido, o local selecionado no app. */
+/** Local da URL (/mon/cameras/ID); se inválido, o local selecionado no app. */
 function localDaUrl() {
-  const id = Number(location.hash.split('/')[3]);
+  const id = Number(location.pathname.split('/')[3]);
   return store.local(id) ? id : store.localAtual();
 }
 
@@ -76,7 +76,7 @@ function render(el) {
         ${store.estado.locais.length > 1 ? `<select class="tc-local" data-acao="local" title="Local">${store.estado.locais
           .map((s) => `<option value="${s.id}" ${s.id === localId ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>` : ''}
         <span class="tm-relogio mono" id="tc-relogio"></span>
-        <a class="btn" href="#/mon/mapa/${localId}" title="Ver o mapa deste local">🗺 Mapa</a>
+        <a class="btn" href="/mon/mapa/${localId}" title="Ver o mapa deste local">🗺 Mapa</a>
         <button class="btn" data-acao="tela-cheia" title="Tela cheia (F11)">⛶ Tela cheia</button>
         ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Sair</button>' : ''}
       </header>
@@ -95,7 +95,7 @@ function render(el) {
   el.onclick = aoClicar;
   el.onchange = (e) => {
     const acao = e.target.dataset.acao;
-    if (acao === 'local') location.hash = `#/mon/cameras/${e.target.value}`;
+    if (acao === 'local') ir(`/mon/cameras/${e.target.value}`);
     if (acao === 'layout') salvarPrefs({ ...prefs, layout: e.target.value });
   };
   clearInterval(relogio);
