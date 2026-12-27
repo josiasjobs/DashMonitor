@@ -83,8 +83,7 @@ function cartaoDispositivo(d) {
 
   return `<article class="disp ${!d.online || !d.monitorando ? 'offline' : ''} ${alarme ? 'em-alarme' : ''}">
     <div class="disp-topo">
-      <div><div class="disp-nome">${esc(d.nome)}</div>
-        <div class="disp-ip mono">${esc(d.ip)}:${d.porta} · ${esc(d.modelo)}</div></div>
+      <div class="disp-nome">${esc(d.nome)}</div>
       ${badge}
     </div>
     <div class="ios">${pontos.length ? pontos.map((p) => linhaPonto(p, d)).join('') : '<div class="mudo pequeno">Nenhuma entrada/saída monitorada.</div>'}</div>
