@@ -88,12 +88,12 @@ label { display: grid; gap: 4px; color: var(--texto-2); font-size: 12px; }
   .app.recolhido .lateral { padding: 16px 8px; }
   .app.recolhido .marca { flex-direction: column; padding: 4px 0 12px; }
   .app.recolhido :is(.lateral .rotulo, .usuario-nome, .lateral-rodape .btn span, #conexao-texto) { display: none; }
-  .app.recolhido .btn-recolher { margin: 0; }
-  .app.recolhido .btn-recolher svg { transform: rotate(180deg); }
+  .app.recolhido .btn-recolher { display: none; }
   .app.recolhido .lateral nav a { justify-content: center; }
   .app.recolhido .contador { position: absolute; top: -3px; right: -3px; font-size: 9px; padding: 0 4px; }
   .app.recolhido .lateral-rodape { padding: 12px 0 0; justify-items: center; }
 }
+button.marca-icone { padding: 0; border: 0; cursor: pointer; }
 .lateral nav { display: grid; gap: 2px; align-content: start; flex: 1; min-height: 0; overflow-y: auto; }
 .lateral nav a { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px;
   color: var(--texto-2); text-decoration: none; position: relative; }

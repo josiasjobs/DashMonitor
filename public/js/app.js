@@ -88,19 +88,24 @@ document.getElementById('btn-sair').addEventListener('click', async () => {
 
 // Recolher o menu lateral (só ícones); no celular o menu é a barra inferior e o botão não aparece
 const btnMenu = document.getElementById('btn-menu');
+const btnMarca = document.getElementById('btn-marca'); // o ícone também alterna; recolhido, é o único jeito (a seta some)
 function recolherMenu(recolhido) {
   document.getElementById('app').classList.toggle('recolhido', recolhido);
-  btnMenu.setAttribute('aria-expanded', String(!recolhido));
-  btnMenu.title = recolhido ? 'Expandir menu' : 'Recolher menu';
-  btnMenu.setAttribute('aria-label', btnMenu.title);
+  for (const b of [btnMenu, btnMarca]) {
+    b.setAttribute('aria-expanded', String(!recolhido));
+    b.title = recolhido ? 'Expandir menu' : 'Recolher menu';
+    b.setAttribute('aria-label', b.title);
+  }
   // recolhido, o nome de cada item aparece ao passar o mouse
   for (const link of document.querySelectorAll('.lateral nav a')) link.title = recolhido ? link.querySelector('.rotulo').textContent : '';
 }
-btnMenu.addEventListener('click', () => {
+function alternarMenu() {
   const recolhido = !document.getElementById('app').classList.contains('recolhido');
   armazenar('menuRecolhido', recolhido);
   recolherMenu(recolhido);
-});
+}
+btnMenu.addEventListener('click', alternarMenu);
+btnMarca.addEventListener('click', alternarMenu);
 recolherMenu(armazenado('menuRecolhido', false));
 
 const btnSom = document.getElementById('btn-som');
