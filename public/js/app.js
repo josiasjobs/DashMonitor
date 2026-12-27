@@ -270,7 +270,7 @@ export function atualizarAlarmes() {
   faixa.hidden = !ativos.length;
   if (ativos.length) {
     const nomes = ativos.slice(0, 3).map((p) => `${store.dispositivo(p.dispositivo_id)?.nome} · ${p.nome || p.tipo_io + p.numero}`);
-    faixa.innerHTML = `<strong>⚠ ${ativos.length} alarme(s) ativo(s)</strong><span>${esc(nomes.join(' | '))}${ativos.length > 3 ? ' …' : ''}</span>`;
+    faixa.innerHTML = `<strong>Alarme:</strong><span>${esc(nomes.join(' | '))}${ativos.length > 3 ? ' …' : ''}</span>`;
   }
 }
 

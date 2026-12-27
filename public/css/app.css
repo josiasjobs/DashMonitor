@@ -394,8 +394,6 @@ body.modo-tela main { padding: 0; }
 .tm { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
 .tm-topo { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--painel); border-bottom: 1px solid var(--borda); }
 .tm-titulo { font-size: 17px; }
-.tm-alarmes { font-size: 13px; }
-.tm-alarmes.ativo { color: #fff; background: var(--alarme); padding: 3px 10px; border-radius: 999px; font-weight: 600; animation: piscar-fundo 1.6s infinite; }
 .tm-dica { padding: 6px 16px; font-size: 13px; background: #1e2a3b; color: var(--texto-2); }
 .tm-corpo { flex: 1; display: grid; grid-template-columns: clamp(170px, 17vw, 300px) minmax(0, 1fr) clamp(170px, 17vw, 300px); gap: 12px; padding: 12px; min-height: 0; }
 .tm-coluna { display: grid; grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 12px; min-height: 0; }

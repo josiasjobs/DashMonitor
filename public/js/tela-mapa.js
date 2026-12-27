@@ -82,7 +82,6 @@ function render(el) {
     <div class="tm ${organizando ? 'organizando' : ''}">
       <header class="tm-topo">
         <strong class="tm-titulo">${esc(local.nome)}</strong>
-        <span class="tm-alarmes" id="tm-alarmes"></span>
         ${store.pode('admin') ? `<button class="btn ${organizando ? 'primario' : ''}" data-acao="organizar">${organizando ? 'Concluir' : 'Organizar cards'}</button>` : ''}
         <button class="btn ${legenda ? 'ativo' : ''}" data-acao="legenda" title="Mostrar ou ocultar os nomes sobre o mapa (com a legenda oculta, o nome aparece ao passar o mouse)">Legenda</button>
         <span class="tc-direita">
@@ -158,12 +157,6 @@ function atualizarTopo() {
   const conexao = raiz.querySelector('#tm-conexao');
   conexao.classList.toggle('on', conectado);
   conexao.textContent = conectado ? '● On-line' : '● Off-line';
-  const disps = store.edificiosDo(localId).flatMap((e) => store.dispositivosDo(e.id));
-  const ativos = disps.flatMap((d) => (d.online ? store.pontosDo(d.id).filter((p) => p.em_alarme) : []));
-  const el = raiz.querySelector('#tm-alarmes');
-  el.className = `tm-alarmes ${ativos.length ? 'ativo' : ''}`;
-  el.hidden = !ativos.length;
-  el.textContent = ativos.length ? `⚠ ${ativos.length} alarme(s) ativo(s)` : '';
 }
 
 // ------------------------------------------------------------------ câmeras por gatilho
