@@ -521,9 +521,6 @@ body.modo-tela main { padding: 0; }
 .camera-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .camera-acoes { display: flex; gap: 2px; margin: -4px -6px -4px auto; }
 .camera-item.desativada { cursor: default; opacity: .65; }
-.modo-visualizacao { display: flex; }
-.modo-visualizacao .btn:first-child { border-radius: 8px 0 0 8px; }
-.modo-visualizacao .btn:last-child { border-radius: 0 8px 8px 0; margin-left: -1px; }
 .camera-link { background: none; border: 0; padding: 0; color: var(--info); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
 .camera-lista-acoes { text-align: right; white-space: nowrap; }
 .camera-lista-acoes .camera-acoes { margin: 0; justify-content: flex-end; }

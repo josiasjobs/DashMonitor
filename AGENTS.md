@@ -49,7 +49,7 @@ src/analogico.js       regras puras dos pontos AI: escala ganho/offset, alarme c
 src/cards.js           regras puras de posição dos cards da Tela do mapa (10 células; grupo de gráficos = 2 células na mesma coluna)
 src/grupos.js          validação pura dos grupos de gráficos (1–3 pontos AI do mesmo CLP)
 src/modbus/poller.js   ServicoModbus: um coletor por CLP, detecção de mudanças/alarmes, comandos
-src/cameras/           câmeras IP: ServicoCameras (ffmpeg sob demanda), util.js (URL, args, separador JPEG), validar.js
+src/cameras/           câmeras IP: ServicoCameras (ffmpeg sob demanda), util.js (URL, args, separador JPEG), validar.js, conexao.js (porta RTSP responde?)
 src/pg-embutido.js     initdb/start/stop do PostgreSQL embutido
 db/schema.sql          esquema completo, idempotente, executado a cada inicialização
 public/js/app.js       store global, sessão, WebSocket, roteamento por hash (#/painel, #/mapa...)

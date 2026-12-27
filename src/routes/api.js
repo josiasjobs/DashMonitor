@@ -16,6 +16,7 @@ const cards = require('../cards');
 const grupos = require('../grupos');
 const { validarCamera, validarGatilhosPonto } = require('../cameras/validar');
 const { validarGrupoCameras } = require('../cameras/grupos');
+const { cameraResponde } = require('../cameras/conexao');
 
 // extensão derivada do tipo MIME (nunca do nome enviado) para evitar servir HTML/SVG
 const EXTENSOES = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif' };
@@ -887,6 +888,12 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     }
     await cx.query('DELETE FROM camera_gatilhos WHERE camera_id = $1 AND NOT (id = ANY($2::int[]))', [cameraId, manter]);
   }
+
+  // antes de /cameras/:id. { id: responde? } das câmeras ativas do local (modo lista da tela Câmeras)
+  r.get('/cameras/situacao', operador, async (req, res) => {
+    const { rows } = await db.query('SELECT id, url FROM cameras WHERE ativo AND local_id = $1', [Number(req.query.local_id) || 0]);
+    res.json(Object.fromEntries(await Promise.all(rows.map(async (c) => [c.id, await cameraResponde(c.url)]))));
+  });
 
   r.get('/cameras/:id', admin, async (req, res) => {
     const { rows } = await db.query(`SELECT ${COLUNAS_CAMERA}, usuario FROM cameras WHERE id = $1`, [req.params.id]);

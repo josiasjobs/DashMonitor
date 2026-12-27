@@ -169,7 +169,8 @@ com câmeras em H.264 ou H.265 e com atraso abaixo de 1 segundo.
   câmera (a resolução menor), que pesa bem menos no computador — ex.: `rtsp://192.168.1.20:554/Streaming/Channels/102`.
   Não coloque usuário e senha na URL. O botão **Testar** mostra o vídeo ali mesmo (com os dados já salvos).
 - **Tela Câmeras**: câmeras do local atual (o escolhido no Painel ou no Mapa), em **Grade** (vídeo ao vivo) ou em **Lista**
-  (sem preview; clicar no nome abre o vídeo). Mostra as ativas; para o admin, as desativadas aparecem no final (sem vídeo).
+  (sem preview; clicar no nome abre o vídeo; a coluna **Conexão** mostra On-line/Off-line conforme a porta RTSP responde,
+  verificada a cada 15 s — não detecta senha ou caminho errado). Mostra as ativas; para o admin, as desativadas aparecem no final (sem vídeo).
 - **Gatilhos na Tela do mapa**: no cadastro do CLP (Configurações › Dispositivos › Editar), o botão 📷 ao lado do nome de
   cada entrada/saída abre a lista de câmeras que aquele ponto aciona (câmeras do mesmo local; gravado ao salvar o CLP).
   Para cada câmera escolha **quando abre** (ponto ligado ou desligado), o **canto** do mapa, o **tamanho** (pequeno, médio, grande = 25%, 35% ou 50% da largura do mapa) e por quantos
@@ -389,6 +390,7 @@ tools/seed-demo.js       dados de demonstração
 | POST | `/api/login` · `/api/logout` | sessão |
 | GET | `/api/estado` | locais, edifícios, dispositivos e pontos com status atual |
 | POST/PUT/DELETE | `/api/grupos-grafico` | grupos de gráficos — `{ dispositivo_id, nome, tipo, ponto_ids }` (admin) |
+| GET | `/api/cameras/situacao?local_id=` | quais câmeras ativas do local respondem na porta RTSP (operador/admin) |
 | PUT | `/api/cards/posicao` | move um card da Tela do mapa — `{ ponto_id \| grupo_id, posicao }`, posições 0–4 (esquerda) e 5–9 (direita); grupo ocupa a posição e a seguinte (admin) |
 | POST/PUT/DELETE | `/api/locais`, `/api/edificios`, `/api/dispositivos` | cadastro (admin); em `/api/dispositivos`, `pontos[].gatilhos` = câmeras que o ponto abre na Tela do mapa |
 | PUT | `/api/locais/:id/ativo` | ativa/desativa o monitoramento do local — corpo `{ "ativo": true\|false }` (admin) |

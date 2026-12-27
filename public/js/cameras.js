@@ -2,7 +2,7 @@
 // (sem preview, nenhum vídeo é aberto; clicar no nome abre a câmera em tela maior). O modo fica guardado no navegador.
 // O menu lateral (menu-grupos.js) filtra a grade por grupo.
 import { store } from './app.js';
-import { esc, armazenado, armazenar } from './util.js';
+import { api, esc, armazenado, armazenar } from './util.js';
 import { ligarQuadro, htmlQuadro } from './camera-video.js';
 import { criarMenuGrupos } from './menu-grupos.js';
 import { abrirModalCamera, fecharModalCamera, cameraNoModal } from './modal-camera.js';
@@ -14,6 +14,26 @@ let assinatura = '';   // câmeras desenhadas (para não reconectar à toa quand
 let menu = null;       // menu lateral dos grupos do local exibido
 let menuLocal = null;
 let modo = armazenado('camerasModo', 'grade'); // 'grade' | 'lista'
+let conexoes = {};     // { id da câmera: responde? } (modo lista)
+
+const textoModo = () => (modo === 'grade' ? 'Ver em lista' : 'Ver em grade');
+const seloConexao = (c) => {
+  if (!c.ativo) return '<span class="mudo">—</span>';
+  if (!(c.id in conexoes)) return '<span class="mudo">Verificando…</span>';
+  return conexoes[c.id] ? '<span class="badge on">On-line</span>' : '<span class="badge al">Off-line</span>';
+};
+
+/** Pergunta ao servidor quais câmeras respondem e atualiza só a coluna, sem redesenhar a lista. */
+async function verificarConexoes() {
+  if (modo !== 'lista' || !raiz?.isConnected) return;
+  try {
+    conexoes = await api(`/cameras/situacao?local_id=${store.localAtual() ?? ''}`);
+  } catch { return; } // sem servidor: mantém o que havia; o cabeçalho já mostra Off-line
+  for (const el of raiz.querySelectorAll('[data-conexao]')) {
+    const camera = camerasDoLocal().find((c) => c.id === Number(el.dataset.conexao));
+    if (camera) el.innerHTML = seloConexao(camera);
+  }
+}
 
 function camerasDoLocal() {
   const local = store.localAtual();
@@ -38,16 +58,13 @@ function render(el) {
   menu = null;
   el.innerHTML = `<div class="barra sub-topo">
       <button class="btn" data-grupos title="Abrir ou fechar o menu de grupos">▦ Grupos</button>
-      <span class="modo-visualizacao" role="group" aria-label="Modo de visualização">
-        ${[['grade', 'Grade'], ['lista', 'Lista']].map(([v, t]) => `<button class="btn ${modo === v ? 'ativo' : ''}" data-modo="${v}" aria-pressed="${modo === v}">${t}</button>`).join('')}
-      </span>
+      <button class="btn" data-modo>${textoModo()}</button>
       <span class="espaco"></span>
       ${store.pode('admin') ? '<button class="btn primario" data-nova>+ Nova câmera</button>' : ''}</div>
     <div class="grupos-layout"><aside class="grupos-menu"></aside><div id="cameras-grade"></div></div>`;
   el.onclick = (e) => {
     if (e.target.closest('[data-grupos]')) return menu?.alternarMenu();
-    const alternar = e.target.closest('[data-modo]');
-    if (alternar) return mudarModo(alternar.dataset.modo);
+    if (e.target.closest('[data-modo]')) return alternarModo();
     const ver = e.target.closest('[data-ver-camera]');
     if (ver) return abrirModalCamera(camerasDoLocal().find((c) => c.id === Number(ver.dataset.verCamera)));
     if (e.target.closest('[data-nova]')) return formCamera(null, desenhar);
@@ -60,13 +77,10 @@ function render(el) {
   desenhar();
 }
 
-function mudarModo(novo) {
-  modo = novo;
+function alternarModo() {
+  modo = modo === 'grade' ? 'lista' : 'grade';
   armazenar('camerasModo', modo);
-  for (const b of raiz.querySelectorAll('[data-modo]')) {
-    b.classList.toggle('ativo', b.dataset.modo === modo);
-    b.setAttribute('aria-pressed', b.dataset.modo === modo);
-  }
+  raiz.querySelector('[data-modo]').textContent = textoModo();
   desenharGrade();
 }
 
@@ -112,12 +126,14 @@ function desenharGrade() {
     const linha = (c) => `<tr>
       <td>${c.ativo ? `<button class="camera-link" data-ver-camera="${c.id}" title="Ver a câmera">${esc(c.nome)}</button>` : esc(c.nome)}</td>
       ${admin ? `<td class="mono pequeno">${esc(c.url)}</td>` : ''}
+      <td data-conexao="${c.id}">${seloConexao(c)}</td>
       <td>${c.ativo ? '<span class="badge on">Ativa</span>' : '<span class="badge ina">Desativada</span>'}</td>
       <td class="camera-lista-acoes">${acoes(c)}</td></tr>`;
     grade.className = '';
     grade.innerHTML = `<div class="cartao tabela-wrap"><table>
-      <thead><tr><th>Câmera</th>${admin ? '<th>URL RTSP</th>' : ''}<th>Situação</th><th></th></tr></thead>
+      <thead><tr><th>Câmera</th>${admin ? '<th>URL RTSP</th>' : ''}<th>Conexão</th><th>Situação</th><th></th></tr></thead>
       <tbody>${[...cameras, ...desativadas].map(linha).join('')}</tbody></table></div>`;
+    verificarConexoes();
     return;
   }
   grade.className = 'cameras-grade';
@@ -139,6 +155,7 @@ export default {
   atualizar(motivo) {
     if (!raiz?.isConnected) return;
     if (motivo === 'config' || motivo === 'tudo') desenhar();
+    if (motivo === 'relogio') verificarConexoes(); // a cada 15 s
   },
   sair() {
     fecharModalCamera();
