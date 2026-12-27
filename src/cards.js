@@ -62,7 +62,7 @@ function mover(itens, id, destino) {
 function acomodar(itens) {
   const mantidos = [];
   const usadas = new Set();
-  const ordenados = [...itens].sort((a, b) => (a.posicao ?? 99) - (b.posicao ?? 99) || String(a.id).localeCompare(String(b.id)));
+  const ordenados = [...itens].sort((a, b) => (a.posicao ?? 99) - (b.posicao ?? 99) || String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
   const pendentes = [];
   for (const i of ordenados) {
     const cs = i.posicao === null || i.posicao === undefined || !posicaoValida(i.posicao, i.tamanho) ? null : celulas(i.posicao, i.tamanho);

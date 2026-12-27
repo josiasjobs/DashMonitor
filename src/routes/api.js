@@ -13,12 +13,14 @@ const backup = require('../backup');
 const horarios = require('../horario');
 const analogico = require('../analogico');
 const cards = require('../cards');
+const layout = require('../layout');
+const { telaDoUsuario } = require('../tela-usuario');
 const grupos = require('../grupos');
 const { validarCamera, validarGatilhosPonto } = require('../cameras/validar');
 const { validarGrupoCameras } = require('../cameras/grupos');
 const { cameraResponde } = require('../cameras/conexao');
 const instalacao = require('../instalacao');
-const { podeTela, telasDoCadastro } = require('../telas');
+const { podeTela, podeAcionar, telasDoCadastro } = require('../telas');
 
 // extensão derivada do tipo MIME (nunca do nome enviado) para evitar servir HTML/SVG
 const EXTENSOES = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif' };
@@ -26,6 +28,9 @@ const COMPORTAMENTOS = ['nenhum', 'girar', 'tremer', 'acender', 'pulsar'];
 
 class ErroValidacao extends Error {
   constructor(msg) { super(msg); this.status = 400; }
+}
+class ErroPermissao extends Error {
+  constructor() { super('Permissão insuficiente'); this.status = 403; }
 }
 const exigir = (cond, msg) => { if (!cond) throw new ErroValidacao(msg); };
 const texto = (v) => (v === undefined || v === null ? null : String(v).trim() || null);
@@ -39,6 +44,30 @@ function pulsoMs(v, rotulo) {
 // colunas da câmera que podem ir ao navegador (usuário e senha ficam só no servidor)
 const COLUNAS_CAMERA = "id, local_id, nome, url, ativo, ordem, senha IS NOT NULL AND senha <> '' AS tem_senha";
 const posicao = (v) => (v === null || v === undefined || v === '' ? null : Math.min(100, Math.max(0, Number(v))));
+/** Posição de card vinda da API: inteiro (número ou texto só com dígitos); qualquer outra coisa é recusada. */
+function posicaoCard(v) {
+  const n = typeof v === 'number' || (typeof v === 'string' && /^\d+$/.test(v)) ? Number(v) : NaN;
+  exigir(Number.isInteger(n), 'Posição inválida para este card');
+  return n;
+}
+/**
+ * Perfil e telas como estão no banco agora (o cookie de sessão pode estar desatualizado); null se o usuário foi excluído.
+ * `travar` (só em transação) serializa as mudanças na arrumação do usuário.
+ */
+async function usuarioAtual(cx, id, travar = false) {
+  const { rows } = await cx.query(`SELECT id, papel, telas FROM usuarios WHERE id = $1${travar ? ' FOR UPDATE' : ''}`, [id]);
+  return rows[0] || null;
+}
+/** Comandos liberados ao usuário (só o Monitor tem lista); o que não for id de comando existente é ignorado. */
+async function salvarComandosDoUsuario(cx, usuarioId, papel, comandos) {
+  await cx.query('DELETE FROM usuario_comandos WHERE usuario_id = $1', [usuarioId]);
+  const ids = papel === 'visualizador' && Array.isArray(comandos)
+    ? comandos.filter((c) => Number.isInteger(c) && c > 0 && c <= 2147483647) : [];
+  const { rows } = await cx.query(
+    'INSERT INTO usuario_comandos (usuario_id, comando_id) SELECT $1, id FROM comandos WHERE id = ANY($2::int[]) RETURNING comando_id',
+    [usuarioId, ids]);
+  return rows.map((x) => x.comando_id);
+}
 
 module.exports = function criarApi({ modbus, notificar, cameras }) {
   const r = express.Router();
@@ -51,13 +80,14 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   r.post('/login', auth.login);
   r.post('/logout', auth.logout);
   r.use(auth.exigirLogin);
-  // Monitor (papel 'visualizador'): só o que as telas de monitoramento usam (estado, sessão). Todo o resto — eventos, detalhes de CLP,
-  // troca de senha etc. — responde 403, mesmo chamando a API direto.
+  // Monitor (papel 'visualizador'): só o que as telas de monitoramento usam (estado, sessão, arrumação dos próprios cards e
+  // comandos liberados). Todo o resto — eventos, detalhes de CLP, troca de senha etc. — responde 403, mesmo chamando a API direto.
   const ROTAS_VISUALIZADOR = new Set(['GET /me', 'GET /estado']);
+  // rotas com id: cada uma confere a permissão (o ponto está num grupo, a tela Painel, o comando liberado)
+  const ROTAS_VISUALIZADOR_COM_ID = [/^GET \/pontos\/\d+\/historico$/, /^PUT \/layout\/\d+$/, /^POST \/comandos\/\d+\/acionar$/];
   r.use((req, res, next) => {
-    // o histórico dos pontos de grupo (mini-gráficos da Tela do mapa) é liberado; a rota confere se o ponto está num grupo
-    const historico = req.method === 'GET' && /^\/pontos\/\d+\/historico$/.test(req.path);
-    if (req.usuario.papel === 'visualizador' && !historico && !ROTAS_VISUALIZADOR.has(`${req.method} ${req.path}`)) {
+    const rota = `${req.method} ${req.path}`;
+    if (req.usuario.papel === 'visualizador' && !ROTAS_VISUALIZADOR.has(rota) && !ROTAS_VISUALIZADOR_COM_ID.some((re) => re.test(rota))) {
       return res.status(403).json({ erro: 'Permissão insuficiente' });
     }
     next();
@@ -65,7 +95,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   r.get('/me', (req, res) => res.json(req.usuario));
 
   // ------------------------------------------------------------------ visão geral
-  r.get('/estado', async (_req, res) => {
+  r.get('/estado', async (req, res) => {
     const [locais, edificios, dispositivos, pontos, alarmes, comandos, categorias, listaCameras, gatilhos, listaGrupos, gruposCamera] = await Promise.all([
       db.query('SELECT * FROM locais ORDER BY nome'),
       db.query('SELECT * FROM edificios ORDER BY nome'),
@@ -86,7 +116,11 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
                   FROM grupos_camera g LEFT JOIN grupos_camera_itens i ON i.grupo_id = g.id
                  GROUP BY g.id ORDER BY g.id`),
     ]);
+    const usuario = await usuarioAtual(db, req.usuario.id);
+    // usuário excluído com a sessão ainda válida: nenhum comando nem arrumação própria
+    const tela = await telaDoUsuario(db, usuario || { id: req.usuario.id, papel: 'visualizador' });
     res.json({
+      ...tela,
       categorias: categorias.rows,
       locais: locais.rows,
       edificios: edificios.rows,
@@ -258,13 +292,12 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     ];
   }
 
-  /** Grava posições `{ id: 'p12' | 'g3', posicao }` e devolve no formato do contrato `{ tipo, id, card_posicao }`. */
+  /** Grava posições `{ id: 'p12' | 'g3', posicao }` da arrumação padrão. */
   async function gravarPosicoes(cx, lista) {
     for (const { id, posicao } of lista) {
       const tabela = id[0] === 'g' ? 'grupos_grafico' : 'pontos';
       await cx.query(`UPDATE ${tabela} SET card_posicao = $2 WHERE id = $1`, [Number(id.slice(1)), posicao]);
     }
-    return lista.map(({ id, posicao }) => ({ tipo: id[0] === 'g' ? 'grupo' : 'ponto', id: Number(id.slice(1)), card_posicao: posicao }));
   }
 
   /**
@@ -533,31 +566,28 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   });
 
   // ------------------------------------------------------------------ cards laterais da Tela do mapa
-  // Move um card (ponto avulso ou grupo de gráficos) para outra posição do local; regras em src/cards.js.
-  r.put('/cards/posicao', admin, async (req, res) => {
-    const destino = Number(req.body.posicao);
-    const ehGrupo = req.body.grupo_id !== undefined && req.body.grupo_id !== null;
-    const idItem = Number(ehGrupo ? req.body.grupo_id : req.body.ponto_id);
-    exigir(Number.isInteger(idItem) && Number.isInteger(destino) && destino >= 0 && destino < cards.TOTAL, 'Requisição inválida');
-    const alterados = await db.transacao(async (cx) => {
-      const { rows: [dono] } = await cx.query(
-        ehGrupo
-          ? `SELECT e.local_id FROM grupos_grafico g JOIN dispositivos d ON d.id = g.dispositivo_id
-             JOIN edificios e ON e.id = d.edificio_id WHERE g.id = $1`
-          : `SELECT e.local_id FROM pontos p JOIN dispositivos d ON d.id = p.dispositivo_id
-             JOIN edificios e ON e.id = d.edificio_id WHERE p.id = $1`, [idItem]);
-      exigir(dono, ehGrupo ? 'Grupo não encontrado' : 'Este ponto não está nos cards');
-      await cx.query('SELECT id FROM locais WHERE id = $1 FOR UPDATE', [dono.local_id]);
-      const itens = await itensDoLocal(cx, dono.local_id);
-      const chave = `${ehGrupo ? 'g' : 'p'}${idItem}`;
-      const item = itens.find((i) => i.id === chave);
-      exigir(item && item.posicao !== null, ehGrupo ? 'Este grupo não está nos cards' : 'Este ponto não está nos cards');
-      const m = cards.mover(itens, chave, destino);
-      exigir(m.ok, m.erro);
-      return gravarPosicoes(cx, m.mudancas);
+  // Cada usuário arruma os próprios cards: 'mover', 'colocar' ou 'remover'; regras em src/layout.js. A arrumação padrão
+  // (card_posicao) não muda por aqui.
+  r.put('/layout/:localId', async (req, res) => {
+    const localId = Number(req.params.localId);
+    const cardsDoLocal = await db.transacao(async (cx) => {
+      const usuario = await usuarioAtual(cx, req.usuario.id, true);
+      if (!usuario || !podeTela(usuario, 'mapa')) throw new ErroPermissao();
+      const { acao, chave, posicao: destino } = req.body || {};
+      exigir(layout.chaveValida(chave), 'Item inválido');
+      const operacao = { acao, chave, posicao: acao === 'remover' ? undefined : posicaoCard(destino) };
+      const tela = await telaDoUsuario(cx, usuario);
+      exigir(Object.hasOwn(tela.tela_itens, localId), 'Local não encontrado');
+      const r2 = layout.aplicar(tela.tela_cards[localId], operacao, new Set(tela.tela_itens[localId]));
+      exigir(r2.ok, r2.erro);
+      await cx.query(
+        `INSERT INTO usuario_layouts (usuario_id, local_id, cards) VALUES ($1, $2, $3::jsonb)
+         ON CONFLICT (usuario_id, local_id) DO UPDATE SET cards = EXCLUDED.cards`,
+        [usuario.id, localId, JSON.stringify(r2.cards)]);
+      return r2.cards;
     });
-    res.json({ ok: true, alterados });
-    notificar('cards', alterados);
+    res.json({ ok: true, cards: cardsDoLocal });
+    notificar('layout', { usuario_id: req.usuario.id });
   });
 
   // ------------------------------------------------------------------ grupos de gráficos (card duplo da Tela do mapa)
@@ -696,7 +726,16 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   });
 
   // ------------------------------------------------------------------ comandos de rede (NI / VM / M)
-  r.post('/comandos/:id/acionar', admin, async (req, res) => {
+  // o Monitor só aciona os comandos liberados a ele; conferido no banco a cada pedido, antes de olhar o comando
+  const podeAcionarComando = async (req, res, next) => {
+    const usuario = await usuarioAtual(db, req.usuario.id);
+    if (!usuario) throw new ErroPermissao();
+    const { rows } = await db.query(
+      'SELECT 1 FROM usuario_comandos WHERE usuario_id = $1 AND comando_id = $2', [usuario.id, req.params.id]);
+    if (!podeAcionar(usuario, rows.length)) throw new ErroPermissao();
+    next();
+  };
+  r.post('/comandos/:id/acionar', podeAcionarComando, async (req, res) => {
     const { rows } = await db.query(
       `SELECT c.*, d.nome AS dispositivo, d.ativo AS disp_ativo, s.ativo AS local_ativo
          FROM comandos c JOIN dispositivos d ON d.id = c.dispositivo_id
@@ -782,7 +821,10 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
 
   // ------------------------------------------------------------------ usuários
   r.get('/usuarios', admin, async (_req, res) => {
-    const { rows } = await db.query('SELECT id, nome, login, papel, telas, criado_em FROM usuarios ORDER BY nome');
+    const { rows } = await db.query(
+      `SELECT id, nome, login, papel, telas, criado_em,
+              ARRAY(SELECT comando_id FROM usuario_comandos WHERE usuario_id = usuarios.id ORDER BY comando_id) AS comandos
+         FROM usuarios ORDER BY nome`);
     res.json(rows);
   });
 
@@ -793,25 +835,36 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     exigir(!papel || ['admin', 'visualizador'].includes(papel), 'Perfil inválido');
     const telas = telasDoCadastro(papel || 'visualizador', req.body.telas);
     exigir(telas, 'Marque ao menos uma tela para o Monitor');
-    const { rows } = await db.query(
-      'INSERT INTO usuarios (nome, login, senha_hash, papel, telas) VALUES ($1,$2,$3,$4,$5) RETURNING id, nome, login, papel, telas',
-      [texto(nome), texto(login), auth.hashSenha(senha), papel || 'visualizador', telas]
-    );
-    res.status(201).json(rows[0]);
+    const novo = await db.transacao(async (cx) => {
+      const { rows: [u] } = await cx.query(
+        'INSERT INTO usuarios (nome, login, senha_hash, papel, telas) VALUES ($1,$2,$3,$4,$5) RETURNING id, nome, login, papel, telas',
+        [texto(nome), texto(login), auth.hashSenha(senha), papel || 'visualizador', telas]
+      );
+      return { ...u, comandos: await salvarComandosDoUsuario(cx, u.id, u.papel, req.body.comandos) };
+    });
+    res.status(201).json(novo);
   });
 
   r.put('/usuarios/:id', admin, async (req, res) => {
-    const { nome, login, senha, papel } = req.body;
+    const { nome, login, senha, papel, comandos } = req.body;
     exigir(texto(nome) && texto(login), 'Informe nome e login');
     if (senha) exigir(senha.length >= 6, 'A senha deve ter pelo menos 6 caracteres');
     exigir(!papel || ['admin', 'visualizador'].includes(papel), 'Perfil inválido');
     const telas = telasDoCadastro(papel || 'visualizador', req.body.telas);
     exigir(telas, 'Marque ao menos uma tela para o Monitor');
-    await db.query(
-      `UPDATE usuarios SET nome = $2, login = $3, papel = $4, senha_hash = COALESCE($5, senha_hash), telas = $6 WHERE id = $1`,
-      [req.params.id, texto(nome), texto(login), papel || 'visualizador', senha ? auth.hashSenha(senha) : null, telas]
-    );
+    await db.transacao(async (cx) => {
+      const { rowCount } = await cx.query(
+        `UPDATE usuarios SET nome = $2, login = $3, papel = $4, senha_hash = COALESCE($5, senha_hash), telas = $6 WHERE id = $1`,
+        [req.params.id, texto(nome), texto(login), papel || 'visualizador', senha ? auth.hashSenha(senha) : null, telas]
+      );
+      exigir(rowCount, 'Usuário não encontrado');
+      // sem `comandos` no pedido a liberação não muda; o admin não tem lista (usa todos)
+      if (comandos !== undefined || papel === 'admin') {
+        await salvarComandosDoUsuario(cx, req.params.id, papel || 'visualizador', comandos);
+      }
+    });
     res.json({ ok: true });
+    notificar('layout', { usuario_id: Number(req.params.id) });
   });
 
   r.delete('/usuarios/:id', admin, async (req, res) => {

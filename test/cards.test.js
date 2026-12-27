@@ -118,3 +118,9 @@ test('mover grupo uma posição: o avulso deslocado vai para a célula que o gru
   const r2 = C.mover([gr(1, 0), av(1, 2)], 'g1', 1);
   assert.deepStrictEqual(r2.mudancas, [{ id: 'g1', posicao: 1 }, { id: 'p1', posicao: 0 }]);
 });
+
+test('acomodar desempata pelo número do id: p1..p10 ganham as posições, não p1, p10, p11…', () => {
+  const itens = Array.from({ length: 14 }, (_, i) => av(i + 1, null));
+  const r = C.acomodar(itens);
+  assert.deepStrictEqual(r.atribuicoes, Array.from({ length: 10 }, (_, i) => ({ id: `p${i + 1}`, posicao: i })));
+});
