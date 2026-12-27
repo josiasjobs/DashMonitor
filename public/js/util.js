@@ -122,7 +122,7 @@ export function armazenar(chave, valor) {
 
 // ------------------------------------------------------------------ tela cheia (telas de monitoramento)
 const textoTelaCheia = () => (document.fullscreenElement
-  ? { texto: '⛶ Sair', dica: 'Sair da tela cheia (Esc)' } : { texto: '⛶ Tela cheia', dica: 'Tela cheia' });
+  ? { texto: '⛶ Voltar', dica: 'Sair da tela cheia (Esc)' } : { texto: '⛶ Tela cheia', dica: 'Tela cheia' });
 
 export function botaoTelaCheia() {
   const { texto, dica } = textoTelaCheia();

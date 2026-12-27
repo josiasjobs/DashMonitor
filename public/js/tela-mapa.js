@@ -4,7 +4,7 @@
 // gráficos (card duplo, ocupa 2 posições, com até 3 mini-gráficos de histórico empilhados).
 // Admin pode reorganizar os cards: arrastar (ou clicar em um e depois na posição) troca de lugar.
 import { abrirGrafico } from './grafico.js';
-import { store } from './app.js';
+import { store, botaoSom, alternarSom } from './app.js';
 import { api, esc, toast, icone, statusPonto, textoStatus, relativo, comportamento, armazenado, armazenar, botaoTelaCheia, alternarTelaCheia } from './util.js';
 import { colunaDeCelulas, POR_LADO } from './cards-layout.js';
 import { montarSvg } from './grafico.js';
@@ -87,7 +87,8 @@ function render(el) {
         <button class="btn ${legenda ? 'ativo' : ''}" data-acao="legenda" title="Mostrar ou ocultar os nomes sobre o mapa (com a legenda oculta, o nome aparece ao passar o mouse)">Legenda</button>
         <span class="tc-direita">
           <span class="conexao" id="tm-conexao" title="Conexão em tempo real"></span>
-          ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Sair</button>' : ''}
+          ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Logout</button>' : ''}
+          ${botaoSom()}
           ${botaoTelaCheia()}
         </span>
       </header>
@@ -427,6 +428,7 @@ async function aoClicar(e) {
   }
   if (acao === 'organizar') { organizando = !organizando; escolhido = null; return render(raiz); }
   if (acao === 'tela-cheia') return alternarTelaCheia();
+  if (acao === 'som') return alternarSom();
   // modo organizar: clique em um card e depois na posição de destino (útil em telas de toque)
   const slot = organizando && e.target.closest('.tm-coluna [data-slot]');
   if (slot) {
