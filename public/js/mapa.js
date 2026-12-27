@@ -11,6 +11,7 @@ let editando = false;
 let selecionado = null; // item da paleta aguardando posicionamento: { tipo, id }
 let arrasto = null;
 let zoom = armazenado('mapaZoom', 1);
+let zoomEdicao = 1; // na edição, 100% = o maior tamanho em que a imagem cabe inteira no espaço livre
 let etiquetas = armazenado('mapaEtiquetas', true);
 
 const chave = (tipo, id) => `${tipo}:${id}`;
@@ -37,7 +38,7 @@ function render(el) {
     <div class="barra sub-topo">
       <span id="sel-local"></span>
       <button class="btn icone" data-acao="zoom-" title="Diminuir zoom">−</button>
-      <span class="mudo pequeno" id="zoom-valor">${Math.round(zoom * 100)}%</span>
+      <span class="mudo pequeno" id="zoom-valor"></span>
       <button class="btn icone" data-acao="zoom+" title="Aumentar zoom">+</button>
       <button class="btn ${etiquetas ? 'ativo' : ''}" data-acao="etiquetas">Etiquetas</button>
       <span class="espaco"></span>
@@ -52,7 +53,7 @@ function render(el) {
     <div class="mapa-layout ${editando ? '' : 'sem-lateral'}">
       <div class="mapa-quadro" id="quadro">
         ${local?.imagem_mapa
-          ? `<div class="mapa-palco ${editando ? 'editando' : ''} ${etiquetas ? '' : 'sem-etiquetas'}" id="palco" style="width:${zoom * 100}%">
+          ? `<div class="mapa-palco ${editando ? 'editando' : ''} ${etiquetas ? '' : 'sem-etiquetas'}" id="palco">
                <img src="${esc(local.imagem_mapa)}" alt="Mapa do local ${esc(local.nome)}"><div id="marcadores"></div><div id="popup"></div></div>`
           : `<div class="mapa-vazio"><div style="font-size:40px">🗺️</div>
                <div><strong>Nenhuma imagem para este local</strong><br>Carregue uma imagem de satélite ou a planta do terreno
@@ -67,12 +68,27 @@ function render(el) {
   el.onclick = aoClicar;
   el.querySelector('#arquivo-mapa')?.addEventListener('change', enviarImagem);
   const palco = el.querySelector('#palco');
+  aplicarZoom();
   if (palco) {
+    palco.querySelector('img').addEventListener('load', aplicarZoom);
     palco.addEventListener('pointerdown', iniciarArrasto);
     palco.addEventListener('click', clicarNoPalco);
   }
   desenharMarcadores();
   desenharPaleta();
+}
+
+/** Largura do mapa: na visualização, o zoom guardado sobre a largura do quadro; na edição, sobre o tamanho que cabe. */
+function aplicarZoom() {
+  const atual = editando ? zoomEdicao : zoom;
+  raiz.querySelector('#zoom-valor').textContent = `${Math.round(atual * 100)}%`;
+  const palco = raiz.querySelector('#palco');
+  const img = palco?.querySelector('img');
+  if (!img) return;
+  // 192px = topo, segundo cabeçalho e margens da tela (mesma folga do .mapa-quadro)
+  palco.style.width = editando && img.naturalWidth
+    ? `calc(min(100%, (100vh - 192px) * ${img.naturalWidth / img.naturalHeight}) * ${atual})`
+    : `${atual * 100}%`;
 }
 
 // ------------------------------------------------------------------ marcadores (mapa-vista.js)
@@ -118,13 +134,12 @@ function itemPaleta(tipo, id, nome, sub, svg, posicionado, ehDisp) {
 async function aoClicar(e) {
   const acao = e.target.closest('[data-acao]')?.dataset.acao;
   if (acao === 'imagem') return editarImagem();
-  if (acao === 'editar') { editando = !editando; selecionado = null; vista.limpar(); return render(raiz); }
+  if (acao === 'editar') { editando = !editando; zoomEdicao = 1; selecionado = null; vista.limpar(); return render(raiz); }
   if (acao === 'zoom+' || acao === 'zoom-') {
-    zoom = Math.min(4, Math.max(0.5, +(zoom + (acao === 'zoom+' ? 0.25 : -0.25)).toFixed(2)));
-    armazenar('mapaZoom', zoom);
-    const palco = raiz.querySelector('#palco');
-    if (palco) palco.style.width = `${zoom * 100}%`;
-    raiz.querySelector('#zoom-valor').textContent = `${Math.round(zoom * 100)}%`;
+    const novo = Math.min(4, Math.max(0.5, +((editando ? zoomEdicao : zoom) + (acao === 'zoom+' ? 0.25 : -0.25)).toFixed(2)));
+    if (editando) zoomEdicao = novo;
+    else { zoom = novo; armazenar('mapaZoom', zoom); }
+    aplicarZoom();
     vista.desenharPopup();
     return;
   }

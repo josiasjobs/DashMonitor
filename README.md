@@ -90,6 +90,7 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
   - motor/bomba ligados giram, sirene tocando vibra, iluminação acesa brilha.
   - O botão **Imagem** abre a imagem em uso para girar (ângulo livre), recortar ou **Alterar imagem**; os marcadores
     acompanham o giro e o recorte (ao trocar de imagem, ficam onde estavam).
+  - Em **Editar posições**, o mapa começa do maior tamanho que cabe inteiro na tela (o zoom da edição é à parte).
   - Zoom, etiquetas e balão com detalhes e comandos ao clicar no marcador.
   - No **Painel de monitoramento** os detalhes (e comandos) do CLP/ponto clicado aparecem num **rodapé** de largura total, em vez do balão; clicar fora do rodapé (ou escolher outro item no mapa) o esvazia. O botão **Legenda** do topo liga/desliga os nomes sobre o mapa; desligada, o nome aparece ao passar o mouse no item.
 - **Câmeras**: grade com o vídeo ao vivo das câmeras IP do local (admin); clique para ampliar.
