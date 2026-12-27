@@ -134,6 +134,10 @@ main { padding: 20px; display: grid; gap: 16px; align-content: start; }
 .tm-base { position: relative; flex: none; }
 .tm-avisos { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; pointer-events: none; }
 .tm-avisos > * { flex: 1; min-height: 0; overflow: auto; justify-content: center; align-content: center; pointer-events: auto; }
+/* letra grande para ler de longe: maior com um aviso só, menor quando os dois dividem o rodapé */
+.tm .tm-avisos > * { font-size: clamp(22px, 3.6vh, 38px); line-height: 1.25; }
+.tm .tm-avisos:has(> :not([hidden]) ~ :not([hidden])) > * { font-size: clamp(18px, 2.7vh, 28px); line-height: 1.15; padding-block: 2px; }
+.tm .tm-avisos strong { font-size: 1.1em; }
 
 .barra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .barra .espaco { flex: 1; }
