@@ -6,6 +6,14 @@ import { CANTOS_CAMERA, TAMANHOS_CAMERA } from './camera-form.js';
 
 let raiz;
 let aba = 'dados';
+// Ordenação da tabela de CLPs (null = ordem do cadastro); sentido 1 = crescente, -1 = decrescente
+let ordemClp = null;
+
+const COLUNAS_ORDENAVEIS = {
+  nome: ['Dispositivo', (d) => d.nome],
+  edificio: ['Edifício', (d) => store.edificio(d.edificio_id)?.nome],
+  conexao: ['Conexão', (d) => d.ip],
+};
 
 const TIPOS_EDIFICIO = {
   guarita: 'Guarita', auditorio: 'Auditório', escritorio: 'Escritórios', galpao: 'Galpão', caixa_agua: "Caixa d'água",
@@ -87,17 +95,33 @@ function abaEdificios() {
     </tbody></table></div>` : '<div class="vazio">Nenhum edifício cadastrado.</div>');
 }
 
+/** Cabeçalho clicável: ordena pela coluna; um novo clique inverte o sentido. */
+function cabecalhoOrdenavel(chave) {
+  const ativo = ordemClp?.coluna === chave;
+  const seta = !ativo ? '' : ordemClp.sentido > 0 ? ' ▲' : ' ▼';
+  const aria = !ativo ? 'none' : ordemClp.sentido > 0 ? 'ascending' : 'descending';
+  return `<th aria-sort="${aria}"><button type="button" class="th-ordenar" data-ordenar="${chave}">${COLUNAS_ORDENAVEIS[chave][0]}${seta}</button></th>`;
+}
+
+function dispositivosOrdenados() {
+  const lista = store.estado.dispositivos;
+  if (!ordemClp) return lista;
+  const valor = COLUNAS_ORDENAVEIS[ordemClp.coluna][1];
+  // numeric: compara os números do texto pelo valor (192.168.0.9 antes de 192.168.0.10; CLP 2 antes de CLP 10)
+  return [...lista].sort((a, b) => ordemClp.sentido * String(valor(a) ?? '').localeCompare(String(valor(b) ?? ''), 'pt-BR', { numeric: true }));
+}
+
 function abaDispositivos() {
-  const d = store.estado.dispositivos;
+  const d = dispositivosOrdenados();
   const botao = store.estado.edificios.length ? '<button class="btn primario" data-novo="dispositivo">+ Adicionar dispositivo</button>' : '<span class="mudo pequeno">Cadastre um edifício primeiro</span>';
   return cartao('Dispositivos (CLP Siemens LOGO!)', botao, d.length ? `
-    <div class="tabela-wrap"><table><thead><tr><th>Dispositivo</th><th>Edifício</th><th>Conexão</th><th>Monitorados</th><th>Status</th><th></th></tr></thead><tbody>
+    <div class="tabela-wrap"><table><thead><tr>${Object.keys(COLUNAS_ORDENAVEIS).map(cabecalhoOrdenavel).join('')}<th>Monitorados</th><th>Status</th><th></th></tr></thead><tbody>
     ${d.map((x) => {
       const ed = store.edificio(x.edificio_id);
       const mon = store.pontosDo(x.id).map((p) => `${p.tipo_io}${p.numero}`).join(' ');
       return `<tr><td><strong>${esc(x.nome)}</strong></td>
         <td>${esc(ed?.nome)}</td>
-        <td class="mono pequeno">${esc(x.ip)}:${x.porta}</td>
+        <td class="mono pequeno">${esc(x.ip)}</td>
         <td class="mono pequeno">${mon || '<span class="mudo">nenhum</span>'}</td>
         <td>${!x.ativo ? '<span class="badge ina">Desativado</span>'
           : !x.monitorando ? '<span class="badge ina" title="O monitoramento do local está desativado">Local desativado</span>' : x.online ? '<span class="badge on">Online</span>' : `<span class="badge off" title="${esc(x.ultimo_erro || '')}">Offline</span>`}</td>
@@ -196,8 +220,14 @@ async function abaUsuarios() {
 
 // ------------------------------------------------------------------ ações
 async function aoClicar(e) {
-  const b = e.target.closest('[data-aba],[data-novo],[data-editar],[data-excluir],[data-ativo-local],[data-backup],[data-grupos]');
+  const b = e.target.closest('[data-aba],[data-novo],[data-editar],[data-excluir],[data-ativo-local],[data-backup],[data-grupos],[data-ordenar]');
   if (!b) return;
+  if (b.dataset.ordenar) {
+    const coluna = b.dataset.ordenar;
+    ordemClp = { coluna, sentido: ordemClp?.coluna === coluna ? -ordemClp.sentido : 1 };
+    desenharAba();
+    return raiz.querySelector(`[data-ordenar="${coluna}"]`).focus();
+  }
   if (b.dataset.grupos) return abrirGrupos(Number(b.dataset.grupos));
   if (b.dataset.backup) return raiz.querySelector('#arquivo-backup').click();
   if (b.dataset.ativoLocal) {

@@ -199,6 +199,8 @@ main { padding: 20px; display: grid; gap: 16px; align-content: start; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--borda); vertical-align: middle; }
 th { color: var(--texto-2); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; background: var(--painel); position: sticky; top: 0; }
+.th-ordenar { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; white-space: nowrap; cursor: pointer; }
+.th-ordenar:hover { color: var(--texto); }
 tr.pendente td { background: rgba(239, 68, 68, .08); }
 .tag { font-size: 11px; padding: 2px 7px; border-radius: 5px; background: var(--painel-2); border: 1px solid var(--borda); }
 .tag.alarme { color: #fca5a5; border-color: #7f1d1d; }
