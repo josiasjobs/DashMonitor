@@ -87,9 +87,8 @@ function abaEdificios() {
   const e = store.estado.edificios;
   const botao = store.estado.locais.length ? '<button class="btn primario" data-novo="edificio">+ Novo edifício</button>' : '<span class="mudo pequeno">Informe o nome do local na aba Dados</span>';
   return cartao('Edifícios', botao, e.length ? `
-    <div class="tabela-wrap"><table><thead><tr><th>Nome</th><th>Tipo</th><th>Local</th><th>CLPs</th><th></th></tr></thead><tbody>
-    ${e.map((x) => `<tr><td>${esc(x.nome)}</td><td>${TIPOS_EDIFICIO[x.tipo] || esc(x.tipo)}</td><td>${esc(store.local(x.local_id)?.nome)}</td>
-      <td>${store.dispositivosDo(x.id).length}</td>
+    <div class="tabela-wrap"><table><thead><tr><th>Nome</th><th>Tipo</th><th></th></tr></thead><tbody>
+    ${e.map((x) => `<tr><td>${esc(x.nome)}</td><td>${TIPOS_EDIFICIO[x.tipo] || esc(x.tipo)}</td>
       <td style="text-align:right;white-space:nowrap"><button class="btn pequeno" data-editar="edificio:${x.id}">Editar</button>
       <button class="btn pequeno perigo" data-excluir="edificio:${x.id}">Excluir</button></td></tr>`).join('')}
     </tbody></table></div>` : '<div class="vazio">Nenhum edifício cadastrado.</div>');
