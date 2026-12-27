@@ -5,7 +5,7 @@
 // Admin pode reorganizar os cards: arrastar (ou clicar em um e depois na posição) troca de lugar.
 import { abrirGrafico } from './grafico.js';
 import { store } from './app.js';
-import { api, esc, toast, icone, statusPonto, textoStatus, relativo, comportamento, armazenado, armazenar } from './util.js';
+import { api, esc, toast, icone, statusPonto, textoStatus, relativo, comportamento, armazenado, armazenar, botaoTelaCheia, alternarTelaCheia } from './util.js';
 import { colunaDeCelulas, POR_LADO } from './cards-layout.js';
 import { montarSvg } from './grafico.js';
 import { criarVista } from './mapa-vista.js';
@@ -78,7 +78,6 @@ function render(el) {
     el.innerHTML = '<div class="cartao vazio">Cadastre um local em Configurações para usar a tela do mapa.</div>';
     return;
   }
-  document.title = `${local.nome} — DashMonitor`;
   el.innerHTML = `
     <div class="tm ${organizando ? 'organizando' : ''}">
       <header class="tm-topo">
@@ -89,7 +88,7 @@ function render(el) {
         <span class="tc-direita">
           <span class="conexao" id="tm-conexao" title="Conexão em tempo real"></span>
           ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Sair</button>' : ''}
-          <button class="btn" data-acao="tela-cheia" title="Tela cheia (F11)">⛶ Tela cheia</button>
+          ${botaoTelaCheia()}
         </span>
       </header>
       <div class="banner-critico" id="banner-critico" role="alert" hidden></div>
@@ -427,11 +426,7 @@ async function aoClicar(e) {
     return;
   }
   if (acao === 'organizar') { organizando = !organizando; escolhido = null; return render(raiz); }
-  if (acao === 'tela-cheia') {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else document.documentElement.requestFullscreen?.().catch(() => toast('O navegador não permitiu a tela cheia (use F11)', 'erro'));
-    return;
-  }
+  if (acao === 'tela-cheia') return alternarTelaCheia();
   // modo organizar: clique em um card e depois na posição de destino (útil em telas de toque)
   const slot = organizando && e.target.closest('.tm-coluna [data-slot]');
   if (slot) {
@@ -467,6 +462,5 @@ export default {
     fecharCameras();
     organizando = false;
     escolhido = null;
-    document.title = 'DashMonitor · Monitoramento com CLPs';
   },
 };

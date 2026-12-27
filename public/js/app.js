@@ -267,6 +267,7 @@ export function atualizarAlarmes() {
 
 // ------------------------------------------------------------------ rotas
 const TELAS_DEDICADAS = ['mon/mapa', 'mon/cameras']; // monitoramento: janelas sem menus (TV); as únicas do visualizador
+const TITULOS_ABA = { 'mon/mapa': 'MAPA', 'mon/cameras': 'CÂMERAS' }; // nas demais telas: DASHMONITOR
 const emMonitoramento = () => document.body.classList.contains('modo-tela');
 const semAvisos = () => document.body.classList.contains('sem-avisos'); // Tela de câmeras: só vídeo, sem alarmes
 const comAvisos = () => emMonitoramento() && !semAvisos();
@@ -281,6 +282,7 @@ function navegar() {
   if (!ROTAS[nome] || (nome === 'config' && !store.pode('admin')) || (nome === 'cameras' && !store.pode('operador'))) nome = 'painel';
   rotaAtual?.sair?.();
   rotaAtual = ROTAS[nome];
+  document.title = TITULOS_ABA[nome] || 'DASHMONITOR';
   document.body.classList.toggle('modo-tela', TELAS_DEDICADAS.includes(nome)); // esconde menu lateral e cabeçalho
   document.body.classList.toggle('sem-avisos', nome === 'mon/cameras');
   document.querySelectorAll('.lateral nav a').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === nome));

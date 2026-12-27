@@ -8,7 +8,7 @@
 // (fecha clicando fora, no ✕ ou com Esc). O menu de grupos (menu-grupos.js) limita a grade às câmeras de um grupo;
 // cada grupo tem o próprio layout, destaque e favoritas.
 import { store, ir } from './app.js';
-import { esc, toast, armazenado, armazenar } from './util.js';
+import { esc, toast, armazenado, armazenar, botaoTelaCheia, alternarTelaCheia } from './util.js';
 import { ligarQuadro, htmlQuadro } from './camera-video.js';
 import { abrirModalCamera, fecharModalCamera, cameraNoModal } from './modal-camera.js';
 import { calcularArranjo, destacar, alternarFavorita, ehFavorita, LUGARES } from './arranjo-cameras.js';
@@ -66,7 +66,6 @@ function render(el) {
     el.innerHTML = '<div class="cartao vazio">Cadastre um local em Configurações para usar a tela de câmeras.</div>';
     return;
   }
-  document.title = `Câmeras · ${local.nome} — DashMonitor`;
   el.innerHTML = `
     <div class="tm tc">
       <header class="tm-topo">
@@ -78,7 +77,7 @@ function render(el) {
           .map((s) => `<option value="${s.id}" ${s.id === localId ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>` : ''}
         <span class="tc-direita">
           ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Sair</button>' : ''}
-          <button class="btn" data-acao="tela-cheia" title="Tela cheia (F11)">⛶ Tela cheia</button>
+          ${botaoTelaCheia()}
         </span>
       </header>
       <div class="tc-corpo">
@@ -183,11 +182,7 @@ function posicionar() {
 function aoClicar(e) {
   const acao = e.target.closest('[data-acao]')?.dataset.acao;
   if (acao === 'sair') return document.getElementById('btn-sair').click(); // reaproveita o encerramento de sessão do app
-  if (acao === 'tela-cheia') {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else document.documentElement.requestFullscreen?.().catch(() => toast('O navegador não permitiu a tela cheia (use F11)', 'erro'));
-    return;
-  }
+  if (acao === 'tela-cheia') return alternarTelaCheia();
   if (acao === 'layout') return salvarPrefs({ ...prefs, layout: prefs.layout === 'destaque' ? 'grade' : 'destaque' });
   if (acao === 'escolher') return abrirEscolha();
   if (acao === 'grupos') return menu?.alternarMenu();
@@ -298,6 +293,5 @@ export default {
     fecharModalCamera();
     fecharTudo();
     menu = null;
-    document.title = 'DashMonitor · Monitoramento com CLPs';
   },
 };

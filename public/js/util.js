@@ -119,3 +119,23 @@ export function armazenado(chave, padrao) {
 export function armazenar(chave, valor) {
   try { localStorage.setItem(chave, JSON.stringify(valor)); } catch { /* ignora */ }
 }
+
+// ------------------------------------------------------------------ tela cheia (telas de monitoramento)
+const textoTelaCheia = () => (document.fullscreenElement
+  ? { texto: '⛶ Sair', dica: 'Sair da tela cheia (Esc)' } : { texto: '⛶ Tela cheia', dica: 'Tela cheia' });
+
+export function botaoTelaCheia() {
+  const { texto, dica } = textoTelaCheia();
+  return `<button class="btn" data-acao="tela-cheia" title="${dica}">${texto}</button>`;
+}
+
+export function alternarTelaCheia() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen?.().catch(() => toast('O navegador não permitiu a tela cheia (use F11)', 'erro'));
+}
+
+// o botão acompanha também a saída pelo Esc
+document.addEventListener('fullscreenchange', () => {
+  const { texto, dica } = textoTelaCheia();
+  document.querySelectorAll('[data-acao="tela-cheia"]').forEach((b) => { b.textContent = texto; b.title = dica; });
+});
