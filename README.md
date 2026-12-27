@@ -81,7 +81,7 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
     mantido; os eventos de CLPs que não estão no arquivo são apagados junto com eles. Serve para voltar atrás ou
     migrar para outro computador. Arquivo inválido é rejeitado sem alterar nada.
 - **Geral** (`/geral`): indicadores (CLPs online, alarmes ativos, alarmes não reconhecidos, pontos monitorados),
-  cartões por edifício/CLP com LED de cada ponto, botões ligar/desligar e últimos eventos.
+  no segundo cabeçalho, e uma grade de cartões por edifício/CLP com LED de cada ponto e botões ligar/desligar.
 - **Painel** (`/painel`): carregue uma **imagem de satélite ou planta** do local e posicione manualmente cada CLP
   e cada sensor (clique no item e depois no mapa; arraste para ajustar). Os marcadores são
   **animados** conforme o status:

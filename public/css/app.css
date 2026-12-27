@@ -147,17 +147,18 @@ main > .sub-topo { min-height: 66px; }
 .cartao-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 
 /* ---------- KPIs ---------- */
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-.kpi { background: var(--painel); border: 1px solid var(--borda); border-radius: var(--raio); padding: 14px 16px; }
-.kpi .valor { font-size: 28px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
-.kpi .rot { color: var(--texto-2); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.kpis { display: flex; flex-wrap: wrap; gap: 8px; }
+.kpi { display: flex; align-items: baseline; gap: 8px; background: var(--painel); border: 1px solid var(--borda); border-radius: 8px; padding: 5px 12px; }
+.kpi .valor { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi .valor span { font-size: 13px !important; }
+.kpi .rot { color: var(--texto-2); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
 .kpi.alarme { border-color: #7f1d1d; background: #2a1215; }
 .kpi.alarme .valor { color: #fca5a5; }
 
 /* ---------- painel ---------- */
-.painel-grade { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
-.edificio { display: grid; gap: 10px; }
-.edificio + .edificio { margin-top: 18px; }
+.edificios { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px 12px; }
+.edificio { display: grid; align-content: start; gap: 10px; min-width: 0; max-width: 100%;
+  flex: 0 1 calc(var(--cards, 1) * 312px - 12px); }
 .edificio-titulo { display: flex; align-items: center; gap: 8px; color: var(--texto-2); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
 .edificio-titulo::after { content: ""; flex: 1; height: 1px; background: var(--borda); }
 .dispositivos { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
@@ -186,17 +187,6 @@ main > .sub-topo { min-height: 66px; }
 .led.al { background: var(--alarme); box-shadow: 0 0 10px var(--alarme); animation: piscar 1s infinite; }
 .led.nd { background: transparent; border: 1px dashed var(--texto-3); }
 .vazio { color: var(--texto-3); text-align: center; padding: 28px 12px; }
-
-/* lista de eventos */
-.eventos-lista { display: grid; gap: 2px; max-height: 70vh; overflow: auto; }
-.ev { display: grid; grid-template-columns: 10px 1fr; gap: 10px; padding: 8px 6px; border-radius: 6px; font-size: 13px; }
-.ev .ponto { width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; }
-.ev .quando { color: var(--texto-3); font-size: 11px; }
-.ev.alarme .ponto { background: var(--alarme); }
-.ev.normalizado .ponto, .ev.online .ponto { background: var(--ok); }
-.ev.offline .ponto { background: var(--offline); }
-.ev.comando .ponto { background: var(--aviso); }
-.ev.mudanca .ponto { background: var(--info); }
 
 /* tabela */
 .tabela-wrap { overflow: auto; }
@@ -343,7 +333,7 @@ tr.pendente td { background: rgba(239, 68, 68, .08); }
 
 /* ---------- responsivo ---------- */
 @media (max-width: 1100px) {
-  .painel-grade, .mapa-layout { grid-template-columns: minmax(0, 1fr); }
+  .mapa-layout { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
   .app { grid-template-columns: 1fr; }

@@ -4,15 +4,6 @@ import { store, seletorLocal } from './app.js';
 import { api, esc, toast, relativo, dataHora, statusPonto, textoStatus, NOMES_CATEGORIA, confirmar } from './util.js';
 
 let raiz;
-let eventosRecentes = [];
-
-async function carregarEventos() {
-  try {
-    const local = store.localAtual();
-    eventosRecentes = await api(`/eventos?limite=25${local ? `&local_id=${local}` : ''}`);
-  } catch { eventosRecentes = []; }
-}
-
 function render(el) {
   raiz = el;
   if (!store.estado.locais.length) {
@@ -22,18 +13,12 @@ function render(el) {
     return;
   }
   el.innerHTML = `
-    <div class="barra sub-topo"><span id="sel-local"></span><span class="espaco"></span><span class="mudo pequeno" id="hora"></span></div>
+    <div class="barra sub-topo"><span id="sel-local"></span><div class="kpis" id="kpis"></div><span class="espaco"></span><span class="mudo pequeno" id="hora"></span></div>
     <div class="aviso-local" id="aviso-local" hidden></div>
-    <div class="kpis" id="kpis"></div>
-    <div class="painel-grade">
-      <div class="cartao" id="edificios"></div>
-      <div class="cartao"><div class="cartao-topo"><h2>Últimos eventos</h2><a href="/eventos" class="pequeno">ver todos</a></div>
-        <div class="eventos-lista" id="ultimos"></div></div>
-    </div>`;
-  el.querySelector('#sel-local').append(seletorLocal(async () => { desenhar(); await carregarEventos(); desenharEventos(); }));
+    <div class="cartao edificios" id="edificios"></div>`;
+  el.querySelector('#sel-local').append(seletorLocal(desenhar));
   el.onclick = aoClicar;
   desenhar();
-  carregarEventos().then(desenharEventos);
 }
 
 function desenhar() {
@@ -66,7 +51,8 @@ function desenhar() {
   }
   cont.innerHTML = edificios.map((e) => {
     const lista = store.dispositivosDo(e.id);
-    return `<section class="edificio"><div class="edificio-titulo">${esc(e.nome)}</div>
+    // --cards: o bloco do edifício ocupa na grade a largura dos seus CLPs
+    return `<section class="edificio" style="--cards:${Math.max(1, lista.length)}"><div class="edificio-titulo">${esc(e.nome)}</div>
       ${lista.length ? `<div class="dispositivos">${lista.map(cartaoDispositivo).join('')}</div>`
         : '<div class="mudo pequeno">Nenhum CLP instalado neste edifício.</div>'}</section>`;
   }).join('');
@@ -105,15 +91,6 @@ function linhaPonto(p, d) {
         ? `<button class="btn pequeno" data-cmd="${p.id}" data-valor="1" title="Pulso de ${segundos(p.pulso_ms)} s">Acionar</button>`
         : `<button class="btn pequeno" data-cmd="${p.id}" data-valor="${p.valor ? 0 : 1}">${p.valor ? 'Desligar' : 'Ligar'}</button>`}</span>
   </div>`;
-}
-
-function desenharEventos() {
-  const el = raiz?.querySelector('#ultimos');
-  if (!el) return;
-  el.innerHTML = eventosRecentes.length
-    ? eventosRecentes.map((e) => `<div class="ev ${e.tipo}"><span class="ponto"></span><div>
-        <div>${esc(e.mensagem)}</div><div class="quando">${dataHora(e.criado_em)}${e.tipo === 'alarme' && !e.reconhecido ? ' · <b style="color:#fca5a5">não reconhecido</b>' : ''}</div></div></div>`).join('')
-    : '<div class="vazio">Sem eventos registrados.</div>';
 }
 
 /** Botões dos comandos de rede (NI) do CLP — só para o admin com o CLP em coleta e online. */
@@ -180,6 +157,5 @@ export default {
     if (!raiz?.isConnected) return;
     if (motivo === 'config' || motivo === 'tudo') { render(raiz); return; }
     desenhar();
-    if (motivo === 'eventos') carregarEventos().then(desenharEventos);
   },
 };
