@@ -352,7 +352,13 @@ tr.pendente td { background: rgba(239, 68, 68, .08); }
 
 /* ---------- Tela do mapa (janela dedicada, sem menus) ---------- */
 body.modo-tela .app { grid-template-columns: 1fr; }
-body.modo-tela .lateral, body.modo-tela .topo, body.modo-tela .faixa-alarme { display: none !important; }
+body.modo-tela .lateral, body.modo-tela .topo, body:not(.modo-tela) .faixa-alarme { display: none !important; }
+/* a faixa de alarme divide a altura com a tela de monitoramento, sem criar rolagem */
+@media (min-width: 761px) {
+  body.modo-tela .principal { height: 100vh; }
+  body.modo-tela main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; }
+  body.modo-tela .tm { height: auto; flex: 1; min-height: 0; }
+}
 body.modo-tela main { padding: 0; }
 .tm { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
 .tm-topo { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--painel); border-bottom: 1px solid var(--borda); }

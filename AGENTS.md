@@ -52,7 +52,7 @@ src/modbus/poller.js   ServicoModbus: um coletor por CLP, detecção de mudança
 src/cameras/           câmeras IP: ServicoCameras (ffmpeg sob demanda), util.js (URL, args, separador JPEG), validar.js, conexao.js (porta RTSP responde?)
 src/pg-embutido.js     initdb/start/stop do PostgreSQL embutido
 db/schema.sql          esquema completo, idempotente, executado a cada inicialização
-public/js/app.js       store global, sessão, WebSocket, roteamento por hash (#/painel, #/mapa...)
+public/js/app.js       store global, sessão, WebSocket, roteamento por hash (#/painel, #/mapa, #/mon/mapa...)
 public/js/*.js         uma tela por arquivo (painel, mapa, tela-mapa, tela-cameras, cameras, eventos, config) + util.js
 public/js/camera-form.js   cadastro de câmera (admin) aberto na tela Câmeras
 public/js/camera-video.js  vídeo de câmera por WebSocket num <img>; gatilhos.js: regra (pura) de abrir câmeras na Tela do mapa;
@@ -81,8 +81,8 @@ Cada local tem `cameras` (RTSP) e cada câmera tem `camera_gatilhos` (ponto que 
   arquivo roda inteiro em toda inicialização e precisa funcionar em bancos já existentes.
 - **API**: validação com `exigir(cond, msg)` (gera HTTP 400 com `{ erro }`); erros não tratados viram
   500 "Erro interno". Proteja rotas com `admin` / `operador` (`auth.exigirPapel`). Perfis:
-  `admin` > `operador` > `visualizador`. O visualizador só usa as telas dedicadas (`TELAS_DEDICADAS` em `app.js`: tela-mapa e
-  tela-cameras); na API, só `GET /me`, `GET /estado`, o vídeo em `/ws/camera/:id` e o histórico (`/pontos/:id/historico`)
+  `admin` > `operador` > `visualizador`. O visualizador só usa as telas dedicadas (`TELAS_DEDICADAS` em `app.js`: `#/mon/mapa` e
+  `#/mon/cameras`); na API, só `GET /me`, `GET /estado`, o vídeo em `/ws/camera/:id` e o histórico (`/pontos/:id/historico`)
   dos pontos que pertencem a um grupo de gráficos.
 - **Cards da Tela do mapa**: 10 posições (0–4 esquerda, 5–9 direita). Ponto avulso ocupa 1; **grupo de gráficos**
   (`grupos_grafico`, `pontos.grupo_id`) ocupa 2 seguidas na mesma coluna. Toda regra de posição/troca fica em

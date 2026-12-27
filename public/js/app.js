@@ -9,7 +9,9 @@ import cameras from './cameras.js';
 import telaCameras from './tela-cameras.js';
 import { combinarMotivos } from './motivos.js';
 
-const ROTAS = { painel, mapa, eventos, cameras, config: configuracoes, 'tela-mapa': telaMapa, 'tela-cameras': telaCameras };
+const ROTAS = { painel, mapa, eventos, cameras, config: configuracoes, 'mon/mapa': telaMapa, 'mon/cameras': telaCameras };
+// endereços antigos das telas de monitoramento (favoritos e TVs já configuradas) levam aos novos
+const ROTAS_ANTIGAS = { 'tela-mapa': 'mon/mapa', 'tela-cameras': 'mon/cameras' };
 
 export const store = {
   usuario: null,
@@ -129,10 +131,10 @@ document.addEventListener('keydown', (e) => {
   mostrarMenuMonitoramento(false);
   btnMonitoramento.focus();
 });
-for (const tela of ['tela-cameras', 'tela-mapa']) {
-  document.getElementById(`btn-${tela}`).addEventListener('click', () => {
+for (const tela of ['cameras', 'mapa']) {
+  document.getElementById(`btn-tela-${tela}`).addEventListener('click', () => {
     mostrarMenuMonitoramento(false);
-    window.open(`${location.pathname}#/${tela}/${store.localAtual() ?? ''}`, '_blank');
+    window.open(`${location.pathname}#/mon/${tela}/${store.localAtual() ?? ''}`, '_blank');
   });
 }
 
@@ -199,7 +201,7 @@ function tratarMensagem(tipo, dados) {
       if (m.em_alarme && !p.em_alarme) {
         novosAlarmes++;
         const d = store.dispositivo(p.dispositivo_id);
-        toast(`ALARME: ${d?.nome ?? ''} · ${p.nome || p.tipo_io + p.numero}`, 'alarme', 8000);
+        if (emMonitoramento()) toast(`ALARME: ${d?.nome ?? ''} · ${p.nome || p.tipo_io + p.numero}`, 'alarme', 8000);
       }
       Object.assign(p, { valor: m.valor, em_alarme: m.em_alarme, fora_horario: !!m.fora_horario, atualizado_em: new Date().toISOString() });
       if ('valor_num' in m) Object.assign(p, { valor_num: m.valor_num, valor_bruto: m.valor_bruto }); // ponto analógico (AI)
@@ -210,7 +212,7 @@ function tratarMensagem(tipo, dados) {
   } else if (tipo === 'dispositivo') {
     const d = store.dispositivo(dados.id);
     if (d) {
-      if (d.online && !dados.online) toast(`${d.nome}: sem comunicação`, 'erro');
+      if (d.online && !dados.online && emMonitoramento()) toast(`${d.nome}: sem comunicação`, 'erro');
       Object.assign(d, dados, dados.online ? { ultimo_contato: new Date().toISOString() } : {});
     }
     rotaAtual?.atualizar?.('pontos');
@@ -229,7 +231,7 @@ function tratarMensagem(tipo, dados) {
   }
 }
 
-/** Faixa de alarmes no topo + contador do menu. */
+/** Faixa de alarmes no topo (só nas telas de monitoramento) + contador do menu. */
 export function atualizarAlarmes() {
   const ativos = store.estado.pontos.filter((p) => p.monitorar && p.em_alarme && store.dispositivo(p.dispositivo_id)?.online);
   const pend = store.estado.alarmes_pendentes;
@@ -241,18 +243,25 @@ export function atualizarAlarmes() {
   if (ativos.length) {
     const nomes = ativos.slice(0, 3).map((p) => `${store.dispositivo(p.dispositivo_id)?.nome} · ${p.nome || p.tipo_io + p.numero}`);
     faixa.innerHTML = `<strong>⚠ ${ativos.length} alarme(s) ativo(s)</strong><span>${esc(nomes.join(' | '))}${ativos.length > 3 ? ' …' : ''}</span>
-      <a class="btn pequeno" href="#/mapa">Ver no mapa</a>`;
+      ${location.hash.startsWith('#/mon/mapa') ? ''
+        : `<a class="btn pequeno" href="#/mon/mapa/${store.localDoDispositivo(store.dispositivo(ativos[0].dispositivo_id)) ?? ''}">Ver no mapa</a>`}`;
   }
 }
 
 // ------------------------------------------------------------------ rotas
-const TELAS_DEDICADAS = ['tela-mapa', 'tela-cameras']; // janelas sem menus (TV); as únicas do visualizador
+const TELAS_DEDICADAS = ['mon/mapa', 'mon/cameras']; // monitoramento: janelas sem menus (TV); as únicas do visualizador
+const emMonitoramento = () => document.body.classList.contains('modo-tela');
 function navegar() {
   if (!store.usuario) return;
-  let nome = location.hash.replace(/^#\//, '').split('/')[0] || 'painel';
+  const partes = location.hash.replace(/^#\//, '').split('/');
+  if (ROTAS_ANTIGAS[partes[0]]) {
+    location.replace(`#/${ROTAS_ANTIGAS[partes[0]]}/${partes[1] ?? ''}`);
+    return;
+  }
+  let nome = (partes[0] === 'mon' ? `mon/${partes[1]}` : partes[0]) || 'painel';
   // visualizador: só as telas dedicadas (mapa e câmeras); qualquer outro endereço o devolve para a Tela do mapa
   if (store.usuario.papel === 'visualizador' && !TELAS_DEDICADAS.includes(nome)) {
-    location.replace(`#/tela-mapa/${store.localAtual() ?? ''}`);
+    location.replace(`#/mon/mapa/${store.localAtual() ?? ''}`);
     return;
   }
   if (!ROTAS[nome] || (nome === 'config' && !store.pode('admin')) || (nome === 'cameras' && !store.pode('operador'))) nome = 'painel';
@@ -264,6 +273,7 @@ function navegar() {
   const el = document.getElementById('conteudo');
   el.innerHTML = '';
   rotaAtual.render(el);
+  atualizarAlarmes(); // o link da faixa depende da tela
 }
 window.addEventListener('hashchange', navegar);
 

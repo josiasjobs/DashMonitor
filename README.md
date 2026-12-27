@@ -94,6 +94,8 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
   - **▦ Grupos** abre um menu lateral em árvore para organizar as câmeras por área: criar, editar e excluir grupos
     (uma câmera pode estar em vários; excluir o grupo não apaga câmeras). Clicar num grupo mostra só as câmeras dele;
     clicar de novo volta a mostrar todas. A seta expande o grupo e clicar numa câmera da lista abre ela em tela maior.
+- **Telas de monitoramento** (menu **Monitoramento**): endereços `#/mon/mapa` e `#/mon/cameras` (os antigos
+  `#/tela-mapa` e `#/tela-cameras` redirecionam). A faixa e os avisos de alarme aparecem somente nelas.
 - **Tela de câmeras** (botão **Monitoramento › Câmeras ↗** no topo): janela dedicada, sem menus, para deixar numa TV — grade das câmeras
   ativas do local que se ajusta à tela (1 câmera ocupa tudo; até 4 → 2×2; até 9 → 3×3; mais → 4 colunas); clicar numa
   câmera abre ela em tela maior (fecha clicando fora, no ✕ ou com Esc); relógio, troca de local e **⛶ Tela cheia**. Os botões **🗺 Mapa** / **📷 Câmeras** alternam entre ela e a
