@@ -120,7 +120,6 @@ async function entrarNoApp() {
   document.getElementById('login').hidden = true;
   document.getElementById('app').hidden = false;
   document.getElementById('usuario-nome').textContent = store.usuario.nome;
-  document.getElementById('usuario-papel').textContent = store.usuario.papel;
   document.querySelectorAll('[data-papel]').forEach((el) => { el.hidden = !store.pode(el.dataset.papel); });
   atualizarBotaoSom();
   await recarregarEstado();

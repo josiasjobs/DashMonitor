@@ -95,7 +95,6 @@ label { display: grid; gap: 4px; color: var(--texto-2); font-size: 12px; }
 .lateral-rodape { display: grid; gap: 8px; border-top: 1px solid var(--borda); padding: 12px 8px 0; }
 .usuario { display: grid; min-width: 0; }
 .usuario-nome { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.usuario-papel { color: var(--texto-2); font-size: 12px; }
 .lateral-rodape-acoes { display: flex; gap: 6px; }
 .lateral-rodape-acoes .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: 1; }
 .lateral-rodape svg, .menu-opcoes svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
@@ -312,7 +311,8 @@ tr.pendente td { background: rgba(239, 68, 68, .08); }
   .lateral nav .contador { position: absolute; top: 2px; right: 10%; }
   .principal { padding-bottom: 64px; }
   .topo { padding: 10px 16px; }
-  .topo .rotulo, .usuario, .lateral-rodape span { display: none; }
+  .topo .rotulo, .usuario-nome, .lateral-rodape .btn span, #conexao-texto { display: none; }
+  .usuario { justify-items: center; }
   .lateral-rodape { border-top: 0; border-left: 1px solid var(--borda); padding: 0 4px; align-content: center; }
   main { padding: 16px; }
   .dispositivos { grid-template-columns: 1fr; }
