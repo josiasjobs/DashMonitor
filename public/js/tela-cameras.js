@@ -85,7 +85,7 @@ function render(el) {
         <div class="tc-grade" id="tc-grade">
           ${Array.from({ length: LUGARES }, (_, i) => `<div class="tc-vazio-lugar" data-lugar="${i}" hidden>Vazio</div>`).join('')}
           <div class="cartao vazio tc-vazio" hidden>Nenhuma câmera ativa neste local.
-            ${store.pode('admin') ? 'Cadastre em Configurações › Câmeras.' : ''}</div>
+            ${store.pode('admin') ? 'Cadastre na tela Câmeras.' : ''}</div>
         </div>
       </div>
     </div>`;
@@ -148,7 +148,7 @@ function posicionar() {
   const vazio = raiz.querySelector('.tc-vazio');
   vazio.hidden = ids.length > 0;
   vazio.textContent = menu.grupoId() !== null ? 'Este grupo não tem câmeras.'
-    : `Nenhuma câmera ativa neste local.${store.pode('admin') ? ' Cadastre em Configurações › Câmeras.' : ''}`;
+    : `Nenhuma câmera ativa neste local.${store.pode('admin') ? ' Cadastre na tela Câmeras.' : ''}`;
 
   const posicao = new Map(); // id -> [linha, coluna, vão]
   if (destaqueLayout) {

@@ -54,6 +54,7 @@ src/pg-embutido.js     initdb/start/stop do PostgreSQL embutido
 db/schema.sql          esquema completo, idempotente, executado a cada inicialização
 public/js/app.js       store global, sessão, WebSocket, roteamento por hash (#/painel, #/mapa...)
 public/js/*.js         uma tela por arquivo (painel, mapa, tela-mapa, tela-cameras, cameras, eventos, config) + util.js
+public/js/camera-form.js   cadastro de câmera (admin) aberto na tela Câmeras
 public/js/camera-video.js  vídeo de câmera por WebSocket num <img>; gatilhos.js: regra (pura) de abrir câmeras na Tela do mapa;
                        arranjo-cameras.js: regra (pura) do layout "Destaque (10)" da Tela de câmeras
 public/js/menu-grupos.js  menu lateral dos grupos de câmeras (Câmeras e Tela de câmeras); grupos-cameras.js: regras puras;
