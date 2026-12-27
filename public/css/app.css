@@ -130,13 +130,13 @@ main { padding: 20px; display: grid; gap: 16px; align-content: start; }
 .faixa-alarme { background: linear-gradient(90deg, #7f1d1d, #991b1b); color: #fff; padding: 8px 20px;
   display: flex; gap: 12px; align-items: center; animation: piscar-fundo 1.6s infinite; }
 .faixa-alarme[hidden] { display: none; }
-/* Painel de monitoramento: os alarmes cobrem o rodapé, dividindo a altura dele quando há os dois */
+/* Painel de monitoramento: o alarme cobre o rodapé; havendo alarme crítico, só o banner dele aparece */
 .tm-base { position: relative; flex: none; }
 .tm-avisos { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; pointer-events: none; }
 .tm-avisos > * { flex: 1; min-height: 0; overflow: auto; justify-content: center; align-content: center; pointer-events: auto; }
-/* letra grande para ler de longe: maior com um aviso só, menor quando os dois dividem o rodapé */
+/* letra grande para ler de longe */
 .tm .tm-avisos > * { font-size: clamp(22px, 3.6vh, 38px); line-height: 1.25; }
-.tm .tm-avisos:has(> :not([hidden]) ~ :not([hidden])) > * { font-size: clamp(18px, 2.7vh, 28px); line-height: 1.15; padding-block: 2px; }
+.tm-avisos > .banner-critico:not([hidden]) ~ .faixa-alarme { display: none; }
 .tm .tm-avisos strong { font-size: 1.1em; }
 
 .barra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
