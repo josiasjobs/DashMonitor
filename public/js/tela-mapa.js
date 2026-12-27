@@ -84,10 +84,10 @@ function render(el) {
       <header class="tm-topo">
         <strong class="tm-titulo">${esc(local.nome)}</strong>
         <span class="tm-alarmes" id="tm-alarmes"></span>
-        <span class="conexao ${document.getElementById('conexao').classList.contains('on') ? 'on' : ''}" id="tm-conexao">● tempo real</span>
         ${store.pode('admin') ? `<button class="btn ${organizando ? 'primario' : ''}" data-acao="organizar">${organizando ? 'Concluir' : 'Organizar cards'}</button>` : ''}
         <button class="btn ${legenda ? 'ativo' : ''}" data-acao="legenda" title="Mostrar ou ocultar os nomes sobre o mapa (com a legenda oculta, o nome aparece ao passar o mouse)">Legenda</button>
         <span class="tc-direita">
+          <span class="conexao" id="tm-conexao" title="Conexão em tempo real"></span>
           ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Sair</button>' : ''}
           <button class="btn" data-acao="tela-cheia" title="Tela cheia (F11)">⛶ Tela cheia</button>
         </span>
@@ -147,12 +147,16 @@ function ajustarMapa() {
 
 function atualizarTopo() {
   if (!raiz?.isConnected) return;
-  raiz.querySelector('#tm-conexao')?.classList.toggle('on', document.getElementById('conexao').classList.contains('on'));
+  const conectado = document.getElementById('conexao').classList.contains('on');
+  const conexao = raiz.querySelector('#tm-conexao');
+  conexao.classList.toggle('on', conectado);
+  conexao.textContent = conectado ? '● On-line' : '● Off-line';
   const disps = store.edificiosDo(localId).flatMap((e) => store.dispositivosDo(e.id));
   const ativos = disps.flatMap((d) => (d.online ? store.pontosDo(d.id).filter((p) => p.em_alarme) : []));
   const el = raiz.querySelector('#tm-alarmes');
   el.className = `tm-alarmes ${ativos.length ? 'ativo' : ''}`;
-  el.textContent = ativos.length ? `⚠ ${ativos.length} alarme(s) ativo(s)` : '✔ Sem alarmes';
+  el.hidden = !ativos.length;
+  el.textContent = ativos.length ? `⚠ ${ativos.length} alarme(s) ativo(s)` : '';
 }
 
 // ------------------------------------------------------------------ câmeras por gatilho
