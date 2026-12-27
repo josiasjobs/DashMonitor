@@ -95,9 +95,9 @@ function abaDispositivos() {
     ${d.map((x) => {
       const ed = store.edificio(x.edificio_id);
       const mon = store.pontosDo(x.id).map((p) => `${p.tipo_io}${p.numero}`).join(' ');
-      return `<tr><td><strong>${esc(x.nome)}</strong><div class="mudo pequeno">${esc(x.modelo)}</div></td>
-        <td>${esc(ed?.nome)}<div class="mudo pequeno">${esc(store.local(ed?.local_id)?.nome)}</div></td>
-        <td class="mono pequeno">${esc(x.ip)}:${x.porta}<div class="mudo">unit ${x.unit_id} · ${x.intervalo_ms} ms</div></td>
+      return `<tr><td><strong>${esc(x.nome)}</strong></td>
+        <td>${esc(ed?.nome)}</td>
+        <td class="mono pequeno">${esc(x.ip)}:${x.porta}</td>
         <td class="mono pequeno">${mon || '<span class="mudo">nenhum</span>'}</td>
         <td>${!x.ativo ? '<span class="badge ina">Desativado</span>'
           : !x.monitorando ? '<span class="badge ina" title="O monitoramento do local está desativado">Local desativado</span>' : x.online ? '<span class="badge on">Online</span>' : `<span class="badge off" title="${esc(x.ultimo_erro || '')}">Offline</span>`}</td>
