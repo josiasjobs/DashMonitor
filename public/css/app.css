@@ -367,7 +367,8 @@ tr.pendente td { background: rgba(239, 68, 68, .08); }
 
 /* ---------- Tela do mapa (janela dedicada, sem menus) ---------- */
 body.modo-tela .app { grid-template-columns: 1fr; }
-body.modo-tela .lateral, body.modo-tela .topo, body:not(.modo-tela) .faixa-alarme { display: none !important; }
+body.modo-tela .lateral, body.modo-tela .topo, body:not(.modo-tela) .faixa-alarme,
+body.sem-avisos .faixa-alarme { display: none !important; }
 /* a faixa de alarme divide a altura com a tela de monitoramento, sem criar rolagem */
 @media (min-width: 761px) {
   body.modo-tela .principal { height: 100vh; }

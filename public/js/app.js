@@ -218,18 +218,18 @@ function tratarMensagem(tipo, dados) {
       if (m.em_alarme && !p.em_alarme) {
         novosAlarmes++;
         const d = store.dispositivo(p.dispositivo_id);
-        if (emMonitoramento()) toast(`ALARME: ${d?.nome ?? ''} · ${p.nome || p.tipo_io + p.numero}`, 'alarme', 8000);
+        if (comAvisos()) toast(`ALARME: ${d?.nome ?? ''} · ${p.nome || p.tipo_io + p.numero}`, 'alarme', 8000);
       }
       Object.assign(p, { valor: m.valor, em_alarme: m.em_alarme, fora_horario: !!m.fora_horario, atualizado_em: new Date().toISOString() });
       if ('valor_num' in m) Object.assign(p, { valor_num: m.valor_num, valor_bruto: m.valor_bruto }); // ponto analógico (AI)
     }
-    if (novosAlarmes && store.som) bip();
+    if (novosAlarmes && store.som && !semAvisos()) bip();
     atualizarAlarmes();
     rotaAtual?.atualizar?.('pontos');
   } else if (tipo === 'dispositivo') {
     const d = store.dispositivo(dados.id);
     if (d) {
-      if (d.online && !dados.online && emMonitoramento()) toast(`${d.nome}: sem comunicação`, 'erro');
+      if (d.online && !dados.online && comAvisos()) toast(`${d.nome}: sem comunicação`, 'erro');
       Object.assign(d, dados, dados.online ? { ultimo_contato: new Date().toISOString() } : {});
     }
     rotaAtual?.atualizar?.('pontos');
@@ -248,7 +248,7 @@ function tratarMensagem(tipo, dados) {
   }
 }
 
-/** Faixa de alarmes no topo (só nas telas de monitoramento) + contador do menu. */
+/** Faixa de alarmes no topo (só na Tela do mapa) + contador do menu. */
 export function atualizarAlarmes() {
   const ativos = store.estado.pontos.filter((p) => p.monitorar && p.em_alarme && store.dispositivo(p.dispositivo_id)?.online);
   const pend = store.estado.alarmes_pendentes;
@@ -268,6 +268,8 @@ export function atualizarAlarmes() {
 // ------------------------------------------------------------------ rotas
 const TELAS_DEDICADAS = ['mon/mapa', 'mon/cameras']; // monitoramento: janelas sem menus (TV); as únicas do visualizador
 const emMonitoramento = () => document.body.classList.contains('modo-tela');
+const semAvisos = () => document.body.classList.contains('sem-avisos'); // Tela de câmeras: só vídeo, sem alarmes
+const comAvisos = () => emMonitoramento() && !semAvisos();
 function navegar() {
   if (!store.usuario) return;
   const partes = location.pathname.replace(/^\//, '').split('/');
@@ -280,6 +282,7 @@ function navegar() {
   rotaAtual?.sair?.();
   rotaAtual = ROTAS[nome];
   document.body.classList.toggle('modo-tela', TELAS_DEDICADAS.includes(nome)); // esconde menu lateral e cabeçalho
+  document.body.classList.toggle('sem-avisos', nome === 'mon/cameras');
   document.querySelectorAll('.lateral nav a').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === nome));
   document.getElementById('titulo').textContent = rotaAtual.titulo;
   const el = document.getElementById('conteudo');
