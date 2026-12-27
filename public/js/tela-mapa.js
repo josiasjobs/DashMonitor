@@ -4,7 +4,7 @@
 // gráficos (card duplo, ocupa 2 posições, com até 3 mini-gráficos de histórico empilhados).
 // Admin pode reorganizar os cards: arrastar (ou clicar em um e depois na posição) troca de lugar.
 import { abrirGrafico } from './grafico.js';
-import { store, botaoSom, alternarSom } from './app.js';
+import { store, botaoSom, alternarSom, atualizarAlarmes } from './app.js';
 import { api, esc, toast, icone, statusPonto, textoStatus, relativo, comportamento, armazenado, armazenar, botaoTelaCheia, alternarTelaCheia } from './util.js';
 import { colunaDeCelulas, POR_LADO } from './cards-layout.js';
 import { montarSvg } from './grafico.js';
@@ -92,7 +92,6 @@ function render(el) {
           ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Logout</button>' : ''}
         </span>
       </header>
-      <div class="banner-critico" id="banner-critico" role="alert" hidden></div>
       ${organizando ? '<div class="tm-dica">Arraste um card para outra posição (ou clique nele e depois na posição desejada). Se a posição estiver ocupada, os dois trocam de lugar. Grupos de gráficos ocupam 2 posições seguidas na mesma coluna.</div>' : ''}
       <div class="tm-corpo">
         <div class="tm-coluna" id="tm-esq"></div>
@@ -105,7 +104,14 @@ function render(el) {
         </div>
         <div class="tm-coluna" id="tm-dir"></div>
       </div>
-      <footer class="tm-rodape" id="tm-rodape" aria-live="polite"></footer>
+      <div class="tm-base">
+        <footer class="tm-rodape" id="tm-rodape" aria-live="polite"></footer>
+        <!-- alarmes aparecem por cima dos detalhes do item selecionado, que continuam ali embaixo -->
+        <div class="tm-avisos">
+          <div class="banner-critico" id="banner-critico" role="alert" hidden></div>
+          <div class="faixa-alarme" id="faixa-alarme" hidden></div>
+        </div>
+      </div>
     </div>`;
 
   el.onclick = aoClicar;
@@ -125,6 +131,7 @@ function render(el) {
   clearInterval(timerMinis);
   timerMinis = setInterval(carregarHistoricos, ATUALIZAR_MINI_MS);
   atualizarTopo();
+  atualizarAlarmes();
   desenharCards();
   carregarHistoricos();
   vista.desenhar();

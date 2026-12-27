@@ -258,20 +258,19 @@ function tratarMensagem(tipo, dados) {
   }
 }
 
-/** Faixa de alarmes no topo (só no Painel de monitoramento) + contador do menu. */
+/** Faixa de alarmes (sobre o rodapé do Painel de monitoramento) + contador do menu. */
 export function atualizarAlarmes() {
   const ativos = store.estado.pontos.filter((p) => p.monitorar && p.em_alarme && store.dispositivo(p.dispositivo_id)?.online);
   const pend = store.estado.alarmes_pendentes;
   const cont = document.getElementById('nav-alarmes');
   cont.hidden = !pend;
   cont.textContent = pend;
-  const faixa = document.getElementById('faixa-alarme');
+  const faixa = document.getElementById('faixa-alarme'); // só existe no Painel de monitoramento (tela-mapa.js)
+  if (!faixa) return;
   faixa.hidden = !ativos.length;
   if (ativos.length) {
     const nomes = ativos.slice(0, 3).map((p) => `${store.dispositivo(p.dispositivo_id)?.nome} · ${p.nome || p.tipo_io + p.numero}`);
-    faixa.innerHTML = `<strong>⚠ ${ativos.length} alarme(s) ativo(s)</strong><span>${esc(nomes.join(' | '))}${ativos.length > 3 ? ' …' : ''}</span>
-      ${location.pathname.startsWith('/mon/painel') ? ''
-        : `<a class="btn pequeno" href="${store.rotaMon('painel', store.localDoDispositivo(store.dispositivo(ativos[0].dispositivo_id)))}">Ver no painel</a>`}`;
+    faixa.innerHTML = `<strong>⚠ ${ativos.length} alarme(s) ativo(s)</strong><span>${esc(nomes.join(' | '))}${ativos.length > 3 ? ' …' : ''}</span>`;
   }
 }
 
@@ -306,13 +305,12 @@ function navegar() {
   rotaAtual = ROTAS[nome];
   document.title = TITULOS_ABA[nome] || 'DASHMONITOR';
   document.body.classList.toggle('modo-tela', TELAS_DEDICADAS.includes(nome)); // esconde menu lateral e cabeçalho
-  document.body.classList.toggle('sem-avisos', nome === 'mon/cameras' || nome === 'mon');
   document.querySelectorAll('.lateral nav a').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === nome));
   document.getElementById('titulo').textContent = rotaAtual.titulo;
   const el = document.getElementById('conteudo');
   el.innerHTML = '';
   rotaAtual.render(el);
-  atualizarAlarmes(); // o link da faixa depende da tela
+  atualizarAlarmes();
 }
 /** Troca de tela sem recarregar a página. */
 export function ir(caminho, { substituir = false } = {}) {

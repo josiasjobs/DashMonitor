@@ -97,7 +97,7 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
   - **▦ Grupos** abre um menu lateral em árvore para organizar as câmeras por área: criar, editar e excluir grupos
     (uma câmera pode estar em vários; excluir o grupo não apaga câmeras). Clicar num grupo mostra só as câmeras dele;
     clicar de novo volta a mostrar todas. A seta expande o grupo e clicar numa câmera da lista abre ela em tela maior.
-- **Telas de monitoramento** (menu **Monitoramento**): endereços `/mon/painel` e `/mon/cameras`. A faixa de alarmes aparece somente no Painel de monitoramento (sem avisos flutuantes no canto da tela); a Tela de câmeras não mostra avisos de alarme, mas toca o alerta sonoro, que o botão 🔔 do topo dela desliga.
+- **Telas de monitoramento** (menu **Monitoramento**): endereços `/mon/painel` e `/mon/cameras`. A faixa de alarmes e o banner de alarme crítico aparecem somente no Painel de monitoramento, por cima do rodapé (sem avisos flutuantes no canto da tela); a Tela de câmeras não mostra avisos de alarme, mas toca o alerta sonoro, que o botão 🔔 do topo dela desliga.
 - **Tela de câmeras** (botão **Monitoramento › Câmeras ↗** no topo): janela dedicada, sem menus, para deixar numa TV — grade das câmeras
   ativas do local que se ajusta à tela (1 câmera ocupa tudo; até 4 → 2×2; até 9 → 3×3; mais → 4 colunas); clicar numa
   câmera abre ela em tela maior (fecha clicando fora, no ✕ ou com Esc); troca de local e **⛶ Tela cheia**.
@@ -111,7 +111,7 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
     do navegador volta ao padrão).
 - **Eventos**: histórico gravado no PostgreSQL (mudanças, alarmes, normalização, comandos, CLP
   online/offline), filtros, **reconhecimento de alarmes** e exportação **CSV**.
-- Faixa de alarme no topo do Painel de monitoramento e **alerta sonoro** (pode ser desligado).
+- Faixa de alarme no rodapé do Painel de monitoramento e **alerta sonoro** (pode ser desligado).
 - Interface responsiva (funciona no celular).
 
 ## Hardware de referência

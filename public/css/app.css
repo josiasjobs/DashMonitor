@@ -129,7 +129,11 @@ main { padding: 20px; display: grid; gap: 16px; align-content: start; }
 
 .faixa-alarme { background: linear-gradient(90deg, #7f1d1d, #991b1b); color: #fff; padding: 8px 20px;
   display: flex; gap: 12px; align-items: center; animation: piscar-fundo 1.6s infinite; }
-.faixa-alarme .btn { margin-left: auto; background: rgba(0,0,0,.25); border-color: rgba(255,255,255,.3); color: #fff; }
+.faixa-alarme[hidden] { display: none; }
+/* Painel de monitoramento: os alarmes cobrem o rodapé, dividindo a altura dele quando há os dois */
+.tm-base { position: relative; flex: none; }
+.tm-avisos { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; pointer-events: none; }
+.tm-avisos > * { flex: 1; min-height: 0; overflow: auto; justify-content: center; align-content: center; pointer-events: auto; }
 
 .barra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .barra .espaco { flex: 1; }
@@ -375,9 +379,8 @@ tr.pendente td { background: rgba(239, 68, 68, .08); }
 
 /* ---------- Tela do mapa (janela dedicada, sem menus) ---------- */
 body.modo-tela .app { grid-template-columns: 1fr; }
-body.modo-tela .lateral, body.modo-tela .topo, body:not(.modo-tela) .faixa-alarme,
-body.sem-avisos .faixa-alarme { display: none !important; }
-/* a faixa de alarme divide a altura com a tela de monitoramento, sem criar rolagem */
+body.modo-tela .lateral, body.modo-tela .topo { display: none !important; }
+/* a tela de monitoramento ocupa a altura toda, sem criar rolagem */
 @media (min-width: 761px) {
   body.modo-tela .principal { height: 100vh; }
   body.modo-tela main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; }
