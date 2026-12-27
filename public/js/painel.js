@@ -22,7 +22,7 @@ function render(el) {
     return;
   }
   el.innerHTML = `
-    <div class="barra"><span id="sel-local"></span><span class="espaco"></span><span class="mudo pequeno" id="hora"></span></div>
+    <div class="barra sub-topo"><span id="sel-local"></span><span class="espaco"></span><span class="mudo pequeno" id="hora"></span></div>
     <div class="aviso-local" id="aviso-local" hidden></div>
     <div class="kpis" id="kpis"></div>
     <div class="painel-grade">

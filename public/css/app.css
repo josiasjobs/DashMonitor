@@ -115,7 +115,11 @@ main { padding: 20px; display: grid; gap: 16px; align-content: start; }
 
 .barra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .barra .espaco { flex: 1; }
+.barra-acoes { display: flex; gap: 10px; margin-left: auto; }
 .barra select, .barra input { width: auto; min-width: 160px; }
+.barra input[type=checkbox] { width: 16px; min-width: 0; flex: none; }
+/* segundo cabeçalho das telas: mesma faixa com linha divisória das abas de Configurações */
+.sub-topo { min-height: 46px; padding-bottom: 6px; border-bottom: 1px solid var(--borda); }
 
 .cartao { background: var(--painel); border: 1px solid var(--borda); border-radius: var(--raio); padding: 16px; min-width: 0; }
 .cartao-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }

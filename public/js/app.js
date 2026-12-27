@@ -140,9 +140,13 @@ function conectarTempoReal() {
   if (ws) return;
   const indicador = document.getElementById('conexao');
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => { indicador.classList.add('on'); recarregarEstado().then(() => rotaAtual?.atualizar?.('tudo')); };
+  const mostrarConexao = (conectado) => {
+    indicador.classList.toggle('on', conectado);
+    document.getElementById('conexao-texto').textContent = conectado ? ' On-line' : ' Off-line';
+  };
+  ws.onopen = () => { mostrarConexao(true); recarregarEstado().then(() => rotaAtual?.atualizar?.('tudo')); };
   ws.onclose = () => {
-    indicador.classList.remove('on');
+    mostrarConexao(false);
     ws = null;
     if (store.usuario) setTimeout(conectarTempoReal, 3000);
   };

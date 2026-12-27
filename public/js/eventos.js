@@ -11,17 +11,16 @@ const TIPOS = { alarme: 'Alarme', normalizado: 'Normalizado', mudanca: 'Mudança
 function render(el) {
   raiz = el;
   el.innerHTML = `
-    <div class="cartao">
-      <div class="barra">
-        <select id="f-local"><option value="">Todos os locais</option>${store.estado.locais.map((s) => `<option value="${s.id}">${esc(s.nome)}</option>`).join('')}</select>
-        <select id="f-tipo"><option value="">Todos os tipos</option>${Object.entries(TIPOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
-        <input type="datetime-local" id="f-desde" title="Desde">
-        <input type="datetime-local" id="f-ate" title="Até">
-        <label style="display:flex;flex-direction:row;align-items:center;gap:6px;font-size:13px"><input type="checkbox" id="f-pend"> Só alarmes pendentes</label>
-        <span class="espaco"></span>
+    <div class="barra sub-topo">
+      <select id="f-local"><option value="">Todos os locais</option>${store.estado.locais.map((s) => `<option value="${s.id}">${esc(s.nome)}</option>`).join('')}</select>
+      <select id="f-tipo"><option value="">Todos os tipos</option>${Object.entries(TIPOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+      <input type="datetime-local" id="f-desde" title="Desde">
+      <input type="datetime-local" id="f-ate" title="Até">
+      <label style="display:flex;flex-direction:row;align-items:center;gap:6px;font-size:13px"><input type="checkbox" id="f-pend"> Só alarmes pendentes</label>
+      <span class="barra-acoes">
         <button class="btn" data-acao="csv">Exportar CSV</button>
         ${store.pode('operador') ? '<button class="btn primario" data-acao="todos">Reconhecer todos</button>' : ''}
-      </div>
+      </span>
     </div>
     <div class="cartao tabela-wrap" id="tabela"></div>`;
   const $ = (s) => el.querySelector(s);

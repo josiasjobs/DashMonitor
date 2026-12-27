@@ -34,7 +34,7 @@ function render(el) {
     : '';
 
   el.innerHTML = `
-    <div class="barra">
+    <div class="barra sub-topo">
       <span id="sel-local"></span>
       <button class="btn icone" data-acao="zoom-" title="Diminuir zoom">−</button>
       <span class="mudo pequeno" id="zoom-valor">${Math.round(zoom * 100)}%</span>

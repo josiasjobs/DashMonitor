@@ -26,7 +26,7 @@ function fecharVideos() {
 function render(el) {
   raiz = el;
   menu = null;
-  el.innerHTML = `<div class="barra"><span id="sel-local"></span>
+  el.innerHTML = `<div class="barra sub-topo"><span id="sel-local"></span>
       <button class="btn" data-grupos title="Abrir ou fechar o menu de grupos">▦ Grupos</button></div>
     <div class="grupos-layout"><aside class="grupos-menu"></aside><div id="cameras-grade"></div></div>`;
   el.querySelector('#sel-local').append(seletorLocal(desenhar));
