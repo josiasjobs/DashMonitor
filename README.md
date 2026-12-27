@@ -23,9 +23,8 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
 ## Funcionalidades
 
 - **Cadastro (Configurações)**
-  - Locais → Edifícios → Dispositivos (CLP LOGO!).
-  - **Ativar/desativar o monitoramento de um local** (aba Locais): desativado, a coleta Modbus de
-    todos os CLPs dele para (sem leituras, alarmes ou comandos); cadastro, mapa e histórico são mantidos.
+  - **Dados**: nome do local. Depois: Edifícios → Dispositivos (CLP LOGO!).
+  - Por enquanto não há tela para criar, excluir ou desativar locais (a API `/api/locais` continua disponível).
   - Novo dispositivo: **nome**, **edifício**, **IP de conexão**, porta Modbus, Unit ID,
     intervalo de leitura, modelo e quantidade de **módulos de expansão DM8**.
   - Tabela de **entradas I1…I8** e **saídas Q1…Q4** (mais I9…/Q5… com expansão), onde se define
@@ -228,7 +227,7 @@ Leve o arquivo para o local (pendrive). Cada pacote tem um `LEIA-ME.txt` com o p
 
 1. Extraia o `.zip` em `C:\` → fica `C:\DashMonitor`.
 2. Dois cliques em **`Iniciar DashMonitor.bat`** e abra `http://localhost:3000`
-   (usuário `admin`, senha `admin123` — troque em **Configurações › Usuários**).
+   (no primeiro acesso, informe o nome do local e crie o usuário e a senha).
 3. Para iniciar junto com o computador (mesmo sem ninguém logado): **`Instalar inicio automatico.bat`**
    (pede permissão de administrador; cria a tarefa no Agendador e libera a porta no Firewall).
    Desfazer: `Remover inicio automatico.bat`. Registro: `dados\dashmonitor.log`.
@@ -282,7 +281,7 @@ inicialização o banco é reaberto automaticamente.
 ### Com Docker
 
 ```bash
-cp .env.example .env          # ajuste SESSION_SECRET e ADMIN_PASSWORD
+cp .env.example .env          # ajuste SESSION_SECRET
 docker compose up -d --build  # sobe PostgreSQL + dashboard em http://localhost:3000
 ```
 
@@ -317,8 +316,9 @@ npm start                     # http://localhost:3000
 
 Testes automatizados (Node 22.12+): `npm test` (executor `node:test` embutido, sem dependências).
 
-O esquema do banco (`db/schema.sql`) é aplicado automaticamente ao iniciar. No primeiro acesso é
-criado o usuário `ADMIN_LOGIN` / `ADMIN_PASSWORD` (padrão `admin` / `admin123`) — **troque a senha**.
+O esquema do banco (`db/schema.sql`) é aplicado automaticamente ao iniciar. Com o banco vazio, o **primeiro acesso**
+pede o nome do local e cria o usuário administrador (nome de usuário e senha). Faça isso logo após instalar: até lá,
+qualquer pessoa na rede que abrir o endereço pode criar essa conta.
 
 ### Demonstração com simulador
 

@@ -89,7 +89,7 @@ function render(el) {
         <span class="tm-relogio mono" id="tm-relogio"></span>
         ${store.pode('admin') ? `<button class="btn ${organizando ? 'primario' : ''}" data-acao="organizar">${organizando ? 'Concluir' : 'Organizar cards'}</button>` : ''}
         <button class="btn ${legenda ? 'ativo' : ''}" data-acao="legenda" title="Mostrar ou ocultar os nomes sobre o mapa (com a legenda oculta, o nome aparece ao passar o mouse)">Legenda</button>
-        <a class="btn" href="/mon/cameras/${localId}" title="Ver as câmeras deste local em grade">📷 Câmeras</a>
+        <a class="btn" href="${store.rotaMon('cameras', localId)}" title="Ver as câmeras deste local em grade">📷 Câmeras</a>
         <button class="btn" data-acao="tela-cheia" title="Tela cheia (F11)">⛶ Tela cheia</button>
         ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Sair</button>' : ''}
       </header>

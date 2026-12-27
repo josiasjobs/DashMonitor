@@ -76,7 +76,7 @@ function render(el) {
         ${store.estado.locais.length > 1 ? `<select class="tc-local" data-acao="local" title="Local">${store.estado.locais
           .map((s) => `<option value="${s.id}" ${s.id === localId ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>` : ''}
         <span class="tm-relogio mono" id="tc-relogio"></span>
-        <a class="btn" href="/mon/mapa/${localId}" title="Ver o mapa deste local">🗺 Mapa</a>
+        <a class="btn" href="${store.rotaMon('mapa', localId)}" title="Ver o mapa deste local">🗺 Mapa</a>
         <button class="btn" data-acao="tela-cheia" title="Tela cheia (F11)">⛶ Tela cheia</button>
         ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Sair</button>' : ''}
       </header>
@@ -95,7 +95,7 @@ function render(el) {
   el.onclick = aoClicar;
   el.onchange = (e) => {
     const acao = e.target.dataset.acao;
-    if (acao === 'local') ir(`/mon/cameras/${e.target.value}`);
+    if (acao === 'local') ir(store.rotaMon('cameras', e.target.value));
     if (acao === 'layout') salvarPrefs({ ...prefs, layout: e.target.value });
   };
   clearInterval(relogio);

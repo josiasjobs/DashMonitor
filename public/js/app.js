@@ -27,6 +27,10 @@ export const store = {
   },
   comandosDo(dispId) { return (this.estado.comandos || []).filter((c) => c.dispositivo_id === dispId); },
   localDoDispositivo(d) { return this.edificio(d.edificio_id)?.local_id; },
+  /** Endereço de uma tela de monitoramento; o número do local só entra quando há mais de um. */
+  rotaMon(tela, localId = this.localAtual()) {
+    return `/mon/${tela}${this.estado.locais.length > 1 && localId ? `/${localId}` : ''}`;
+  },
   pode(papel) {
     const n = { visualizador: 0, operador: 1, admin: 2 };
     return this.usuario && n[this.usuario.papel] >= n[papel];
@@ -56,9 +60,24 @@ async function iniciar() {
     store.usuario = await api('/me');
     await entrarNoApp();
   } catch {
-    mostrarLogin();
+    const { pendente } = await api('/instalacao').catch(() => ({}));
+    if (pendente) document.getElementById('instalacao').hidden = false;
+    else mostrarLogin();
   }
 }
+
+document.getElementById('form-instalacao').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const erro = document.getElementById('instalacao-erro');
+  if (f.get('senha') !== f.get('senha2')) { erro.textContent = 'As senhas não conferem'; return; }
+  try {
+    store.usuario = await api('/instalacao', { metodo: 'POST', corpo: { local: f.get('local'), login: f.get('login'), senha: f.get('senha') } });
+    e.target.reset();
+    document.getElementById('instalacao').hidden = true;
+    await entrarNoApp();
+  } catch (err) { erro.textContent = err.message; }
+});
 
 function mostrarLogin() {
   mostrarMenuMonitoramento(false);
@@ -132,7 +151,7 @@ document.addEventListener('keydown', (e) => {
 for (const tela of ['cameras', 'mapa']) {
   document.getElementById(`btn-tela-${tela}`).addEventListener('click', () => {
     mostrarMenuMonitoramento(false);
-    window.open(`/mon/${tela}/${store.localAtual() ?? ''}`, '_blank');
+    window.open(store.rotaMon(tela), '_blank');
   });
 }
 
@@ -242,7 +261,7 @@ export function atualizarAlarmes() {
     const nomes = ativos.slice(0, 3).map((p) => `${store.dispositivo(p.dispositivo_id)?.nome} · ${p.nome || p.tipo_io + p.numero}`);
     faixa.innerHTML = `<strong>⚠ ${ativos.length} alarme(s) ativo(s)</strong><span>${esc(nomes.join(' | '))}${ativos.length > 3 ? ' …' : ''}</span>
       ${location.pathname.startsWith('/mon/mapa') ? ''
-        : `<a class="btn pequeno" href="/mon/mapa/${store.localDoDispositivo(store.dispositivo(ativos[0].dispositivo_id)) ?? ''}">Ver no mapa</a>`}`;
+        : `<a class="btn pequeno" href="${store.rotaMon('mapa', store.localDoDispositivo(store.dispositivo(ativos[0].dispositivo_id)))}">Ver no mapa</a>`}`;
   }
 }
 
@@ -255,7 +274,7 @@ function navegar() {
   let nome = (partes[0] === 'mon' ? `mon/${partes[1]}` : partes[0]) || 'painel';
   // visualizador: só as telas dedicadas (mapa e câmeras); qualquer outro endereço o devolve para a Tela do mapa
   if (store.usuario.papel === 'visualizador' && !TELAS_DEDICADAS.includes(nome)) {
-    return ir(`/mon/mapa/${store.localAtual() ?? ''}`, { substituir: true });
+    return ir(store.rotaMon('mapa'), { substituir: true });
   }
   if (!ROTAS[nome] || (nome === 'config' && !store.pode('admin')) || (nome === 'cameras' && !store.pode('operador'))) nome = 'painel';
   rotaAtual?.sair?.();

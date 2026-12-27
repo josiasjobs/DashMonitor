@@ -56,17 +56,6 @@ function usuarioDaRequisicao(req) {
   return verificar(lerCookie(req, COOKIE));
 }
 
-async function garantirAdmin() {
-  const { rows } = await db.query('SELECT count(*)::int AS n FROM usuarios');
-  if (rows[0].n === 0) {
-    await db.query(
-      "INSERT INTO usuarios (nome, login, senha_hash, papel) VALUES ('Administrador', $1, $2, 'admin')",
-      [config.adminLogin, hashSenha(config.adminSenha)]
-    );
-    console.log(`[auth] Usuário inicial criado: ${config.adminLogin} (altere a senha após o primeiro acesso)`);
-  }
-}
-
 async function login(req, res) {
   const { login, senha } = req.body || {};
   const { rows } = await db.query('SELECT * FROM usuarios WHERE login = $1', [login]);
@@ -74,6 +63,11 @@ async function login(req, res) {
   if (!u || !conferirSenha(senha || '', u.senha_hash)) {
     return res.status(401).json({ erro: 'Usuário ou senha inválidos' });
   }
+  abrirSessao(res, u);
+}
+
+/** Grava o cookie de sessão e responde com o usuário. */
+function abrirSessao(res, u) {
   const sessao = { id: u.id, nome: u.nome, login: u.login, papel: u.papel, exp: Date.now() + VALIDADE_MS };
   res.setHeader('Set-Cookie', `${COOKIE}=${encodeURIComponent(assinar(sessao))}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${VALIDADE_MS / 1000}`);
   res.json({ id: u.id, nome: u.nome, login: u.login, papel: u.papel });
@@ -101,4 +95,4 @@ function exigirPapel(papel) {
   };
 }
 
-module.exports = { hashSenha, garantirAdmin, login, logout, exigirLogin, exigirPapel, usuarioDaRequisicao };
+module.exports = { hashSenha, abrirSessao, login, logout, exigirLogin, exigirPapel, usuarioDaRequisicao };

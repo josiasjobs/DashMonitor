@@ -42,6 +42,7 @@ Verificação mínima após alterar código: `npm test`, `node --check <arquivo>
 src/server.js          HTTP + WebSocket (/ws), migração e inicialização do coletor Modbus
 src/config.js          variáveis de ambiente (.env ou DASH_CONFIG) e padrões
 src/db.js              pool pg, migrar() (aplica db/schema.sql), transacao()
+src/instalacao.js      primeiro acesso: nome do local + conta de administrador
 src/spa.js             devolve o index.html ao abrir o endereço de uma tela
 src/auth.js            scrypt + cookie de sessão assinado (HMAC), perfis, admin inicial
 src/routes/api.js      API REST inteira (/api/*)
@@ -123,8 +124,8 @@ Cada local tem `cameras` (RTSP) e cada câmera tem `camera_gatilhos` (ponto que 
   (`mascarar()`). Sempre passe pelo `ServicoCameras` (um ffmpeg por câmera, compartilhado); nunca abra outro ffmpeg
   para a mesma câmera. Depois de alterar câmeras chame `cameras.recarregar(id)` e `notificar('config', {})`.
 - Scripts `.bat`/`.ps1` dos pacotes portáteis precisam de CRLF (ver `.gitattributes`).
-- Credenciais padrão do admin inicial: `admin` / `admin123` (`ADMIN_LOGIN`/`ADMIN_PASSWORD`), criado só
-  se a tabela `usuarios` estiver vazia.
+- Não há usuário padrão: com a tabela `usuarios` vazia, a tela de primeiro acesso (`/api/instalacao`) pede o nome do
+  local e cria o administrador. Em testes, crie-o com `POST /api/instalacao {local, login, senha}`.
 - Ao atualizar funcionalidades ou rotas, mantenha o `README.md` em sincronia.
 - `LOGO_OFFSET_AI` (padrão 0 = AI1 no input register 0) foi validado só no simulador; confira no primeiro CLP real.
 - Para testar com o app rodando use porta e banco próprios (ex.: `PORT=3101`, `DATABASE_URL` de um Postgres

@@ -11,7 +11,7 @@ Não precisa instalar mais nada: o Node.js e o PostgreSQL já estão dentro dest
 2. Teste:   ./iniciar.sh        (Ctrl+C para parar)
    Na primeira vez leva alguns segundos para criar o banco de dados.
 3. Navegador:  http://IP-DO-RASPBERRY:3000
-   Usuário: admin   Senha: admin123   (troque pelo botão "Senha" no topo)
+   No primeiro acesso, informe o nome do local e crie o usuario e a senha.
 
 INICIAR JUNTO COM O RASPBERRY (recomendado)
        sudo ./instalar-servico.sh

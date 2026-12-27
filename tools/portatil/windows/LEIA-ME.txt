@@ -8,7 +8,7 @@ Não precisa instalar nada: o Node.js e o banco de dados PostgreSQL já estão d
 2. Dê dois cliques em "Iniciar DashMonitor.bat".
    Na primeira vez leva alguns segundos para criar o banco de dados.
 3. Abra o navegador em  http://localhost:3000
-   Usuário: admin   Senha: admin123   (troque pelo botão "Senha" no topo)
+   No primeiro acesso, informe o nome do local e crie o usuario e a senha.
    Outros computadores/celulares da rede:  http://IP-DESTE-PC:3000
    (se o Windows perguntar sobre o Firewall, clique em "Permitir")
 

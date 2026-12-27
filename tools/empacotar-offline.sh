@@ -45,7 +45,7 @@ DashMonitor - instalação sem internet
 OPÇÃO A - Docker (servidor Linux com Docker já instalado)
   1. Copie esta pasta para o servidor.
   2. docker load -i imagens-docker.tar
-  3. cp .env.example .env   (edite SESSION_SECRET e ADMIN_PASSWORD)
+  3. cp .env.example .env   (edite SESSION_SECRET)
   4. docker compose up -d
   5. Acesse http://IP-DO-SERVIDOR:3000
 
@@ -56,7 +56,7 @@ OPÇÃO B - Manual (Windows ou Linux)
   1. Instale o Node.js e o PostgreSQL.
   2. Crie o banco:  psql -U postgres -c "CREATE USER dash WITH PASSWORD 'dash';" -c "CREATE DATABASE dashmonitor OWNER dash;"
   3. Extraia dashmonitor-app.tar.gz (no Windows: tar -xzf dashmonitor-app.tar.gz).
-  4. Na pasta dashmonitor: copie .env.example para .env e ajuste DATABASE_URL, SESSION_SECRET e ADMIN_PASSWORD.
+  4. Na pasta dashmonitor: copie .env.example para .env e ajuste DATABASE_URL, SESSION_SECRET.
   5. node src/server.js   (não é preciso "npm install": as dependências já estão incluídas)
   6. Acesse http://IP-DO-SERVIDOR:3000
 

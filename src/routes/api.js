@@ -17,6 +17,7 @@ const grupos = require('../grupos');
 const { validarCamera, validarGatilhosPonto } = require('../cameras/validar');
 const { validarGrupoCameras } = require('../cameras/grupos');
 const { cameraResponde } = require('../cameras/conexao');
+const instalacao = require('../instalacao');
 
 // extensão derivada do tipo MIME (nunca do nome enviado) para evitar servir HTML/SVG
 const EXTENSOES = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif' };
@@ -44,6 +45,9 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   const operador = auth.exigirPapel('operador');
 
   // ------------------------------------------------------------------ autenticação
+  // primeiro acesso (sem login): só funciona enquanto não existe nenhum usuário
+  r.get('/instalacao', async (_req, res) => res.json({ pendente: await instalacao.pendente() }));
+  r.post('/instalacao', async (req, res) => auth.abrirSessao(res, await instalacao.instalar(req.body)));
   r.post('/login', auth.login);
   r.post('/logout', auth.logout);
   r.use(auth.exigirLogin);

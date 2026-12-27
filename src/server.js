@@ -16,7 +16,6 @@ const pgEmbutido = config.dbEmbutido ? require('./pg-embutido') : null;
 async function main() {
   if (pgEmbutido) db.conectar(await pgEmbutido.iniciar());
   await db.migrar();
-  await auth.garantirAdmin();
   fs.mkdirSync(config.diretorioUploads, { recursive: true });
 
   const app = express();

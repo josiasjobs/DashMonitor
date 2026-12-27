@@ -20,6 +20,20 @@
     </form>
   </div>
 
+  <!-- Primeiro acesso: banco sem nenhum usuário -->
+  <div id="instalacao" class="login" hidden>
+    <form id="form-instalacao" class="login-card">
+      <div class="marca grande"><span class="marca-icone"></span> DashMonitor</div>
+      <p class="sub">Primeiro acesso: crie a conta de administrador</p>
+      <label>Nome do local <input name="local" required maxlength="80" placeholder="Ex.: Sede, Condomínio, Fábrica..."></label>
+      <label>Usuário <input name="login" autocomplete="username" required value="admin"></label>
+      <label>Senha <input name="senha" type="password" autocomplete="new-password" minlength="6" required></label>
+      <label>Repita a senha <input name="senha2" type="password" autocomplete="new-password" minlength="6" required></label>
+      <p class="erro" id="instalacao-erro"></p>
+      <button class="btn primario largo" type="submit">Criar conta</button>
+    </form>
+  </div>
+
   <!-- Aplicação -->
   <div id="app" class="app" hidden>
     <aside class="lateral">

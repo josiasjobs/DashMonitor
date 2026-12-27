@@ -5,7 +5,7 @@ import { LISTA_ICONES } from './icones.js';
 import { CANTOS_CAMERA, TAMANHOS_CAMERA } from './camera-form.js';
 
 let raiz;
-let aba = 'dispositivos';
+let aba = 'dados';
 
 const TIPOS_EDIFICIO = {
   guarita: 'Guarita', auditorio: 'Auditório', escritorio: 'Escritórios', galpao: 'Galpão', caixa_agua: "Caixa d'água",
@@ -29,18 +29,19 @@ function render(el) {
   raiz = el;
   el.innerHTML = `
     <div class="abas">
-      ${[['dispositivos', 'Dispositivos (CLP)'], ['edificios', 'Edifícios'], ['locais', 'Locais'], ['categorias', 'Categorias'], ['usuarios', 'Usuários'], ['backup', 'Backup']]
+      ${[['dados', 'Dados'], ['dispositivos', 'Dispositivos (CLP)'], ['edificios', 'Edifícios'], ['categorias', 'Categorias'], ['usuarios', 'Usuários'], ['backup', 'Backup']]
         .map(([k, v]) => `<button data-aba="${k}" class="${aba === k ? 'ativo' : ''}">${v}</button>`).join('')}
     </div>
     <div id="aba"></div>`;
   el.onclick = aoClicar;
   el.onchange = aoEscolherBackup;
+  el.onsubmit = salvarDados;
   desenharAba();
 }
 
 function desenharAba() {
   const el = raiz.querySelector('#aba');
-  if (aba === 'locais') el.innerHTML = abaLocais();
+  if (aba === 'dados') el.innerHTML = abaDados();
   else if (aba === 'edificios') el.innerHTML = abaEdificios();
   else if (aba === 'dispositivos') el.innerHTML = abaDispositivos();
   else if (aba === 'backup') el.innerHTML = abaBackup();
@@ -50,23 +51,33 @@ function desenharAba() {
 
 const cartao = (titulo, botao, corpo) => `<div class="cartao"><div class="cartao-topo"><h2>${titulo}</h2>${botao}</div>${corpo}</div>`;
 
-function abaLocais() {
-  const s = store.estado.locais;
-  return cartao('Locais', '<button class="btn primario" data-novo="local">+ Novo local</button>', s.length ? `
-    <div class="tabela-wrap"><table><thead><tr><th>Nome</th><th>Endereço</th><th>Edifícios</th><th>Mapa</th><th>Monitoramento</th><th></th></tr></thead><tbody>
-    ${s.map((x) => `<tr><td>${esc(x.nome)}</td><td>${esc(x.endereco || '')}</td><td>${store.edificiosDo(x.id).length}</td>
-      <td>${x.imagem_mapa ? '✔' : '<span class="mudo">—</span>'}</td>
-      <td>${x.ativo ? '<span class="badge on">Ativo</span>' : '<span class="badge ina">Desativado</span>'}</td>
-      <td style="text-align:right;white-space:nowrap">
-      <button class="btn pequeno" data-ativo-local="${x.id}:${x.ativo ? 0 : 1}">${x.ativo ? 'Desativar' : 'Ativar'}</button>
-      <button class="btn pequeno" data-editar="local:${x.id}">Editar</button>
-      <button class="btn pequeno perigo" data-excluir="local:${x.id}">Excluir</button></td></tr>`).join('')}
-    </tbody></table></div>` : '<div class="vazio">Nenhum local cadastrado.</div>');
+function abaDados() {
+  const locais = store.estado.locais.length ? store.estado.locais : [{ id: '', nome: '' }];
+  return cartao('Dados', '', locais.map((s) => `
+    <form class="barra" data-local="${s.id}">
+      <label style="flex:1;max-width:420px">Nome do local <input name="nome" value="${esc(s.nome)}" required maxlength="80" style="width:100%"></label>
+      <button class="btn primario" style="align-self:end">Salvar</button>
+    </form>`).join(''));
+}
+
+/** Aba Dados: salva o nome do local (cria o local se o banco não tiver nenhum). */
+async function salvarDados(e) {
+  const form = e.target.closest('form[data-local]');
+  if (!form) return;
+  e.preventDefault();
+  const id = form.dataset.local;
+  const corpo = { nome: form.nome.value, endereco: store.local(Number(id))?.endereco || '' };
+  try {
+    await api(id ? `/locais/${id}` : '/locais', { metodo: id ? 'PUT' : 'POST', corpo });
+    toast('Salvo com sucesso', 'ok');
+    await recarregarEstado();
+    desenharAba();
+  } catch (err) { toast(err.message, 'erro'); }
 }
 
 function abaEdificios() {
   const e = store.estado.edificios;
-  const botao = store.estado.locais.length ? '<button class="btn primario" data-novo="edificio">+ Novo edifício</button>' : '<span class="mudo pequeno">Cadastre um local primeiro</span>';
+  const botao = store.estado.locais.length ? '<button class="btn primario" data-novo="edificio">+ Novo edifício</button>' : '<span class="mudo pequeno">Informe o nome do local na aba Dados</span>';
   return cartao('Edifícios', botao, e.length ? `
     <div class="tabela-wrap"><table><thead><tr><th>Nome</th><th>Tipo</th><th>Local</th><th>CLPs</th><th></th></tr></thead><tbody>
     ${e.map((x) => `<tr><td>${esc(x.nome)}</td><td>${TIPOS_EDIFICIO[x.tipo] || esc(x.tipo)}</td><td>${esc(store.local(x.local_id)?.nome)}</td>
@@ -218,14 +229,13 @@ async function aoClicar(e) {
   if (b.dataset.excluir) {
     const [tipo, id] = b.dataset.excluir.split(':');
     const avisos = {
-      local: 'Excluir este local? Todos os edifícios, CLPs, pontos e o histórico de eventos dele serão apagados.',
       edificio: 'Excluir este edifício? Os CLPs, pontos e o histórico dele serão apagados.',
       dispositivo: 'Excluir este dispositivo? Os pontos e o histórico dele serão apagados.',
       usuario: 'Excluir este usuário?',
       categoria: avisoExcluirCategoria(Number(id)),
     };
     if (!(await confirmar(avisos[tipo], { botao: 'Excluir', perigo: true }))) return;
-    const rota = { local: 'locais', edificio: 'edificios', dispositivo: 'dispositivos', usuario: 'usuarios', categoria: 'categorias' }[tipo];
+    const rota = { edificio: 'edificios', dispositivo: 'dispositivos', usuario: 'usuarios', categoria: 'categorias' }[tipo];
     try {
       await api(`/${rota}/${id}`, { metodo: 'DELETE' });
       toast('Excluído', 'ok');
@@ -243,7 +253,6 @@ function avisoExcluirCategoria(id) {
 
 function abrirFormulario(tipo, id, item) {
   if (tipo === 'categoria') return formCategoria(item);
-  if (tipo === 'local') return formLocal(id);
   if (tipo === 'edificio') return formEdificio(id);
   if (tipo === 'dispositivo') return formDispositivo(id);
   if (tipo === 'usuario') return formUsuario(item);
@@ -273,28 +282,15 @@ function modalForm(titulo, corpo, aoSalvar, { estreito = true, largo = false } =
   return c;
 }
 
-function formLocal(id) {
-  const s = id ? store.local(id) : {};
-  modalForm(id ? 'Editar local' : 'Novo local', `
-    <label>Nome do local <input name="nome" value="${esc(s.nome || '')}" required placeholder="Ex.: Sede, Condomínio, Fábrica..."></label>
-    <label>Endereço <input name="endereco" value="${esc(s.endereco || '')}"></label>
-    <p class="mudo pequeno" style="margin:0">A imagem de satélite / planta é carregada na tela <b>Mapa</b>.</p>`,
-  async (f) => {
-    const corpo = { nome: f.nome.value, endereco: f.endereco.value };
-    const r = await api(id ? `/locais/${id}` : '/locais', { metodo: id ? 'PUT' : 'POST', corpo });
-    if (!id) store.definirLocal(r.id);
-  });
-}
-
 function formEdificio(id) {
+  // o local não é escolhido aqui: edifício novo vai para o local atual, e na edição continua onde está
   const e = id ? store.edificio(id) : { local_id: store.localAtual(), tipo: 'outro' };
   modalForm(id ? 'Editar edifício' : 'Novo edifício', `
-    <label>Local <select name="local_id">${store.estado.locais.map((s) => `<option value="${s.id}" ${s.id === e.local_id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></label>
     <label>Nome do edifício <input name="nome" value="${esc(e.nome || '')}" required placeholder="Ex.: Guarita, Auditório, Caixa d'água"></label>
     <label>Tipo <select name="tipo">${Object.entries(TIPOS_EDIFICIO).map(([k, v]) => `<option value="${k}" ${k === e.tipo ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
     <label>Descrição <textarea name="descricao" rows="2">${esc(e.descricao || '')}</textarea></label>`,
   async (f) => {
-    const corpo = { local_id: Number(f.local_id.value), nome: f.nome.value, tipo: f.tipo.value, descricao: f.descricao.value };
+    const corpo = { local_id: e.local_id, nome: f.nome.value, tipo: f.tipo.value, descricao: f.descricao.value };
     await api(id ? `/edificios/${id}` : '/edificios', { metodo: id ? 'PUT' : 'POST', corpo });
   });
 }
@@ -948,7 +944,7 @@ export default {
   atualizar(motivo) {
     if (!raiz?.isConnected || document.getElementById('modal').hidden === false) return;
     if (motivo === 'config' || motivo === 'pontos') {
-      if (aba !== 'usuarios') desenharAba();
+      if (aba !== 'usuarios' && !(aba === 'dados' && motivo === 'pontos')) desenharAba(); // não apaga o que se digita
     }
   },
 };
