@@ -17,7 +17,6 @@ import { criarMenuGrupos } from './menu-grupos.js';
 
 let raiz;
 let localId = null;
-let relogio = null;
 let prefs = null;
 let chavePrefs = null; // onde as prefs carregadas são gravadas (mesmo que o estado mude antes de a tela se redesenhar)
 let menu = null; // menu lateral dos grupos
@@ -33,16 +32,21 @@ const camerasDoLocal = () => (store.estado.cameras || []).filter((c) => c.local_
 const camerasVisiveis = () => menu.cameras(); // as do grupo selecionado (ou todas)
 const idsVisiveis = () => camerasVisiveis().map((c) => c.id);
 const colunas = (n) => (n <= 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4);
+/** O botão do layout mostra para qual visualização o clique leva (como o da tela Câmeras). */
+function mostrarLayout() {
+  raiz.querySelector('[data-acao=layout]').textContent = prefs.layout === 'destaque' ? 'Ver em grade' : 'Ver em destaque';
+}
 /** Preferências do grupo exibido; um grupo ainda sem preferências herda só o layout atual. */
 function carregarPrefs() {
   const layout = prefs?.layout ?? armazenado(chavePrefsTela(localId, null), {}).layout ?? 'grade';
   chavePrefs = chavePrefsTela(localId, menu.grupoId());
   prefs = { layout, destaque: null, favoritas: [], ...armazenado(chavePrefs, {}) };
-  raiz.querySelector('[data-acao=layout]').value = prefs.layout;
+  mostrarLayout();
 }
 function salvarPrefs(novas) {
   prefs = novas;
   armazenar(chavePrefs, prefs);
+  mostrarLayout();
   posicionar();
 }
 
@@ -67,18 +71,15 @@ function render(el) {
     <div class="tm tc">
       <header class="tm-topo">
         <strong class="tm-titulo">${esc(local.nome)}</strong>
-        <span class="mudo pequeno">Câmeras</span>
-        <span class="espaco"></span>
         <button class="btn" data-acao="grupos" title="Abrir ou fechar o menu de grupos">▦ Grupos</button>
-        <select class="tc-layout" data-acao="layout" title="Layout">
-          <option value="grade">Grade</option><option value="destaque">Destaque (10)</option></select>
+        <button class="btn" data-acao="layout" title="Alternar o layout"></button>
         <button class="btn" data-acao="escolher" title="Escolher as câmeras favoritas e a ordem da lateral e de baixo">☆ Escolher câmeras</button>
         ${store.estado.locais.length > 1 ? `<select class="tc-local" data-acao="local" title="Local">${store.estado.locais
           .map((s) => `<option value="${s.id}" ${s.id === localId ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>` : ''}
-        <span class="tm-relogio mono" id="tc-relogio"></span>
-        <a class="btn" href="${store.rotaMon('mapa', localId)}" title="Ver o mapa deste local">🗺 Mapa</a>
-        <button class="btn" data-acao="tela-cheia" title="Tela cheia (F11)">⛶ Tela cheia</button>
-        ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Sair</button>' : ''}
+        <span class="tc-direita">
+          ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Sair</button>' : ''}
+          <button class="btn" data-acao="tela-cheia" title="Tela cheia (F11)">⛶ Tela cheia</button>
+        </span>
       </header>
       <div class="tc-corpo">
         <aside class="grupos-menu"></aside>
@@ -96,17 +97,8 @@ function render(el) {
   el.onchange = (e) => {
     const acao = e.target.dataset.acao;
     if (acao === 'local') ir(store.rotaMon('cameras', e.target.value));
-    if (acao === 'layout') salvarPrefs({ ...prefs, layout: e.target.value });
   };
-  clearInterval(relogio);
-  relogio = setInterval(atualizarRelogio, 1000);
-  atualizarRelogio();
   sincronizar();
-}
-
-function atualizarRelogio() {
-  const el = raiz?.querySelector('#tc-relogio');
-  if (el) el.textContent = new Date().toLocaleTimeString('pt-BR');
 }
 
 /** Cria/remove os elementos conforme as câmeras do local (sem recriar os que continuam) e posiciona. */
@@ -196,6 +188,7 @@ function aoClicar(e) {
     else document.documentElement.requestFullscreen?.().catch(() => toast('O navegador não permitiu a tela cheia (use F11)', 'erro'));
     return;
   }
+  if (acao === 'layout') return salvarPrefs({ ...prefs, layout: prefs.layout === 'destaque' ? 'grade' : 'destaque' });
   if (acao === 'escolher') return abrirEscolha();
   if (acao === 'grupos') return menu?.alternarMenu();
   const item = e.target.closest('.tc-item');
@@ -302,7 +295,6 @@ export default {
     }
   },
   sair() {
-    clearInterval(relogio);
     fecharModalCamera();
     fecharTudo();
     menu = null;

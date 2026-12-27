@@ -98,11 +98,11 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
 - **Telas de monitoramento** (menu **Monitoramento**): endereços `/mon/mapa` e `/mon/cameras`. A faixa e os avisos de alarme aparecem somente nelas.
 - **Tela de câmeras** (botão **Monitoramento › Câmeras ↗** no topo): janela dedicada, sem menus, para deixar numa TV — grade das câmeras
   ativas do local que se ajusta à tela (1 câmera ocupa tudo; até 4 → 2×2; até 9 → 3×3; mais → 4 colunas); clicar numa
-  câmera abre ela em tela maior (fecha clicando fora, no ✕ ou com Esc); relógio, troca de local e **⛶ Tela cheia**. Os botões **🗺 Mapa** / **📷 Câmeras** alternam entre ela e a
-  Tela do mapa do mesmo local.
+  câmera abre ela em tela maior (fecha clicando fora, no ✕ ou com Esc); troca de local e **⛶ Tela cheia**. A Tela do mapa tem o botão **📷 Câmeras**, que
+  abre esta tela para o mesmo local.
   - **▦ Grupos** abre o menu lateral para escolher o grupo exibido na grade (os grupos são criados na tela Câmeras;
     aqui o menu só escolhe). Cada grupo guarda o próprio layout, destaque e favoritas neste navegador.
-  - Layout **Destaque (10)** (seletor no topo): uma câmera grande e 9 menores — 4 na lateral direita e 5 embaixo.
+  - Layout **Destaque (10)** (botão **Ver em destaque** no topo; **Ver em grade** volta): uma câmera grande e 9 menores — 4 na lateral direita e 5 embaixo.
     **☆** marca as favoritas que ocupam esses lugares (até 9); **⤢** coloca a câmera em destaque (ela troca de lugar com a
     que estava em destaque); **☆ Escolher câmeras** define quais e em que ordem (1–4 lateral, 5–9 embaixo). Sem favoritas,
     entram as câmeras na ordem do cadastro. Câmeras sem lugar ficam ocultas e sem vídeo.
