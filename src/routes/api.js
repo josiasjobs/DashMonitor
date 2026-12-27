@@ -55,7 +55,7 @@ function posicaoCard(v) {
  * `travar` (só em transação) serializa as mudanças na arrumação do usuário.
  */
 async function usuarioAtual(cx, id, travar = false) {
-  const { rows } = await cx.query(`SELECT id, papel, telas FROM usuarios WHERE id = $1${travar ? ' FOR UPDATE' : ''}`, [id]);
+  const { rows } = await cx.query(`SELECT id, nome, papel, telas FROM usuarios WHERE id = $1${travar ? ' FOR UPDATE' : ''}`, [id]);
   return rows[0] || null;
 }
 /** Comandos liberados ao usuário (só o Monitor tem lista); o que não for id de comando existente é ignorado. */
@@ -733,6 +733,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     const { rows } = await db.query(
       'SELECT 1 FROM usuario_comandos WHERE usuario_id = $1 AND comando_id = $2', [usuario.id, req.params.id]);
     if (!podeAcionar(usuario, rows.length)) throw new ErroPermissao();
+    req.usuario.nome = usuario.nome; // o evento leva o nome atual, não o do cookie
     next();
   };
   r.post('/comandos/:id/acionar', podeAcionarComando, async (req, res) => {
@@ -1096,7 +1097,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   r.use((err, _req, res, _next) => {
     if (err.code === '23505') return res.status(409).json({ erro: 'Registro duplicado' });
     if (err.code === '23503') return res.status(400).json({ erro: 'Registro relacionado não encontrado' });
-    if (err.code === '22P02') return res.status(400).json({ erro: 'Valor inválido' });
+    if (err.code === '22P02' || err.code === '22003') return res.status(400).json({ erro: 'Valor inválido' });
     const status = err.status || 500;
     if (status >= 500) console.error('[api]', err);
     res.status(status).json({ erro: status >= 500 ? 'Erro interno' : err.message });

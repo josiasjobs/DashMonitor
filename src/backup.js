@@ -152,6 +152,22 @@ function validar(b) {
   return imagens;
 }
 
+/**
+ * A restauração reaproveita os ids: um comando liberado a um usuário poderia passar a acionar outro equipamento. Retira a
+ * liberação quando o backup muda o CLP ou o endereço do comando, ou o IP, a porta ou o Unit ID do CLP (o id do CLP também
+ * pode ter sido reaproveitado). Comandos que não estão no backup são apagados e levam as liberações junto.
+ */
+async function revogarComandosAlterados(cx, tabelas) {
+  await cx.query(
+    `DELETE FROM usuario_comandos WHERE comando_id IN (
+       SELECT c.id FROM comandos c JOIN dispositivos d ON d.id = c.dispositivo_id
+         JOIN jsonb_populate_recordset(NULL::comandos, $1::jsonb) nc ON nc.id = c.id
+         LEFT JOIN jsonb_populate_recordset(NULL::dispositivos, $2::jsonb) nd ON nd.id = nc.dispositivo_id
+        WHERE (nc.dispositivo_id, nc.endereco, nd.ip, nd.porta, nd.unit_id)
+              IS DISTINCT FROM (c.dispositivo_id, c.endereco, d.ip, d.porta, d.unit_id))`,
+    [JSON.stringify(tabelas.comandos), JSON.stringify(tabelas.dispositivos)]);
+}
+
 /** Substitui o cadastro atual pelo conteúdo do backup. Devolve um resumo com as quantidades. */
 async function restaurar(original) {
   const b = adaptar(original);
@@ -169,6 +185,7 @@ async function restaurar(original) {
     }
     const presentes = TABELAS.filter((t) => Array.isArray(b.tabelas[t]));
     await db.transacao(async (cx) => {
+      await revogarComandosAlterados(cx, b.tabelas); // antes dos upserts: compara com o cadastro atual
       for (const t of [...presentes].reverse()) {
         const ids = b.tabelas[t].map((l) => l.id);
         await cx.query(`DELETE FROM ${t} WHERE id <> ALL($1::int[])`, [ids]);
