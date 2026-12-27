@@ -21,6 +21,7 @@ export async function formCamera(id, aoMudar) {
   if (id) {
     try { c = await api(`/cameras/${id}`); } catch (err) { return toast(err.message, 'erro'); }
   }
+  const oculto = store.estado.locais.length < 2 ? 'hidden' : ''; // com um só local não há o que escolher
   const localDoForm = (f) => (id ? c.local_id : Number(f.local_id.value));
   let video = null;
   const pararTeste = () => { video?.fechar(); video = null; };
@@ -29,8 +30,8 @@ export async function formCamera(id, aoMudar) {
     <div class="modal-cab"><h2>${id ? 'Editar câmera' : 'Nova câmera'}</h2><button type="button" class="btn fantasma" data-fechar>✕</button></div>
     <div class="modal-corpo">
     <div class="grade-form">
-      ${id ? `<label>Local <input value="${esc(store.local(c.local_id)?.nome || '')}" disabled></label>`
-        : `<label>Local <select name="local_id">${store.estado.locais.map((s) => `<option value="${s.id}" ${s.id === c.local_id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></label>`}
+      ${id ? `<label ${oculto}>Local <input value="${esc(store.local(c.local_id)?.nome || '')}" disabled></label>`
+        : `<label ${oculto}>Local <select name="local_id">${store.estado.locais.map((s) => `<option value="${s.id}" ${s.id === c.local_id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></label>`}
       <label>Nome <input name="nome" value="${esc(c.nome)}" required placeholder="Ex.: Portão principal"></label>
       <label>Situação <select name="ativo"><option value="1" ${c.ativo ? 'selected' : ''}>Ativa</option><option value="0" ${c.ativo ? '' : 'selected'}>Desativada</option></select></label>
       <label>Ordem <input name="ordem" type="number" step="1" value="${c.ordem ?? 0}" title="Ordem na grade da tela Câmeras"></label>

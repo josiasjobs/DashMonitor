@@ -303,12 +303,13 @@ document.addEventListener('click', (e) => {
   ir(link.getAttribute('href'));
 });
 
-/** Seletor de local reutilizado pelas telas. */
+/** Seletor de local reutilizado pelas telas; fica escondido enquanto só houver um local. */
 export function seletorLocal(onChange, { todos = false } = {}) {
   const sel = document.createElement('select');
   sel.innerHTML = (todos ? '<option value="">Todos os locais</option>' : '') +
     store.estado.locais.map((s) => `<option value="${s.id}">${esc(s.nome)}${s.ativo ? '' : ' (desativado)'}</option>`).join('');
   sel.value = store.localAtual() ?? '';
+  sel.hidden = store.estado.locais.length < 2;
   sel.addEventListener('change', () => { store.definirLocal(sel.value); onChange(); });
   return sel;
 }

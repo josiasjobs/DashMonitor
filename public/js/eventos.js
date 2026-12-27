@@ -12,7 +12,7 @@ function render(el) {
   raiz = el;
   el.innerHTML = `
     <div class="barra sub-topo">
-      <select id="f-local"><option value="">Todos os locais</option>${store.estado.locais.map((s) => `<option value="${s.id}">${esc(s.nome)}</option>`).join('')}</select>
+      <select id="f-local" ${store.estado.locais.length < 2 ? 'hidden' : ''}><option value="">Todos os locais</option>${store.estado.locais.map((s) => `<option value="${s.id}">${esc(s.nome)}</option>`).join('')}</select>
       <select id="f-tipo"><option value="">Todos os tipos</option>${Object.entries(TIPOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
       <input type="datetime-local" id="f-desde" title="Desde">
       <input type="datetime-local" id="f-ate" title="Até">
