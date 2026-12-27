@@ -1,5 +1,5 @@
 // Núcleo da aplicação: sessão, estado global, tempo real (WebSocket) e rotas.
-import { api, toast, esc, bip, armazenado, armazenar, definirCategorias } from './util.js';
+import { api, esc, bip, armazenado, armazenar, definirCategorias } from './util.js';
 import painel from './painel.js';
 import mapa from './mapa.js';
 import eventos from './eventos.js';
@@ -217,8 +217,6 @@ function tratarMensagem(tipo, dados) {
       if (!p) continue;
       if (m.em_alarme && !p.em_alarme) {
         novosAlarmes++;
-        const d = store.dispositivo(p.dispositivo_id);
-        if (comAvisos()) toast(`ALARME: ${d?.nome ?? ''} · ${p.nome || p.tipo_io + p.numero}`, 'alarme', 8000);
       }
       Object.assign(p, { valor: m.valor, em_alarme: m.em_alarme, fora_horario: !!m.fora_horario, atualizado_em: new Date().toISOString() });
       if ('valor_num' in m) Object.assign(p, { valor_num: m.valor_num, valor_bruto: m.valor_bruto }); // ponto analógico (AI)
@@ -229,7 +227,6 @@ function tratarMensagem(tipo, dados) {
   } else if (tipo === 'dispositivo') {
     const d = store.dispositivo(dados.id);
     if (d) {
-      if (d.online && !dados.online && comAvisos()) toast(`${d.nome}: sem comunicação`, 'erro');
       Object.assign(d, dados, dados.online ? { ultimo_contato: new Date().toISOString() } : {});
     }
     rotaAtual?.atualizar?.('pontos');
@@ -268,9 +265,7 @@ export function atualizarAlarmes() {
 // ------------------------------------------------------------------ rotas
 const TELAS_DEDICADAS = ['mon/mapa', 'mon/cameras']; // monitoramento: janelas sem menus (TV); as únicas do visualizador
 const TITULOS_ABA = { 'mon/mapa': 'MAPA', 'mon/cameras': 'CÂMERAS' }; // nas demais telas: DASHMONITOR
-const emMonitoramento = () => document.body.classList.contains('modo-tela');
 const semAvisos = () => document.body.classList.contains('sem-avisos'); // Tela de câmeras: só vídeo, sem alarmes
-const comAvisos = () => emMonitoramento() && !semAvisos();
 function navegar() {
   if (!store.usuario) return;
   const partes = location.pathname.replace(/^\//, '').split('/');

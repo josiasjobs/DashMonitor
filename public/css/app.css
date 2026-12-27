@@ -310,7 +310,6 @@ tr.pendente td { background: rgba(239, 68, 68, .08); }
 .toast { background: var(--painel-2); border: 1px solid var(--borda); border-left: 4px solid var(--info); border-radius: 8px; padding: 10px 14px; box-shadow: var(--sombra); max-width: 360px; animation: entrar .2s ease-out; }
 .toast.erro { border-left-color: var(--alarme); }
 .toast.ok { border-left-color: var(--ok); }
-.toast.alarme { border-left-color: var(--alarme); background: #2a1215; }
 
 /* ---------- animações ---------- */
 @keyframes onda { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(2.2); opacity: 0; } }
