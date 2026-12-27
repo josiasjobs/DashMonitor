@@ -370,6 +370,7 @@ src/backup.js            exportação/restauração do cadastro (backup das conf
 src/horario.js           regra da programação de horário dos sensores (dentro/fora das faixas)
 src/analogico.js         regras dos pontos analógicos: escala, alarme com histerese, mensagens, validação
 src/cards.js             regras puras de posição dos cards do Painel de monitoramento (10 células, grupos de 2); grupos.js: validação dos grupos de gráficos
+src/layout.js            regras puras da arrumação dos cards por usuário
 src/modbus/logo.js       mapa de endereços do LOGO! e leitura de I/O
 src/modbus/poller.js     coleta cíclica, detecção de mudanças/alarmes, comandos
 src/cameras/             câmeras IP: serviço do ffmpeg sob demanda, utilitários e validação

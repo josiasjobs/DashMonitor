@@ -79,7 +79,6 @@ test('mover grupo sobre outro grupo só troca se cobrem as mesmas células', () 
 
 test('acomodar realoca posição duplicada e posição inválida', () => {
   const r = C.acomodar([av(1, 0), av(2, 0), gr(1, 4)]);
-  assert.strictEqual(r.erro, null);
   const ids = r.atribuicoes.map((a) => a.id).sort();
   assert.deepStrictEqual(ids, ['g1', 'p2']);
   const final = new Map([['p1', 0]]);
@@ -90,22 +89,26 @@ test('acomodar realoca posição duplicada e posição inválida', () => {
 
 test('acomodar dá posição a novo avulso e é idempotente', () => {
   const r = C.acomodar([av(1, 0), av(2, null)]);
-  assert.deepStrictEqual(r, { atribuicoes: [{ id: 'p2', posicao: 1 }], erro: null });
+  assert.deepStrictEqual(r, { atribuicoes: [{ id: 'p2', posicao: 1 }] });
   const de_novo = C.acomodar([av(1, 0), av(2, 1)]);
   assert.deepStrictEqual(de_novo.atribuicoes, []);
 });
 
-test('acomodar: local cheio gera a mensagem dos 10 cards', () => {
+test('acomodar: local cheio deixa o excedente sem posição', () => {
   const cheio = Array.from({ length: 10 }, (_, i) => av(i, i));
   const r = C.acomodar([...cheio, av(99, null)]);
-  assert.match(r.erro, /10 cards/);
-  assert.match(r.erro, /5 de cada lado/);
+  assert.deepStrictEqual(r, { atribuicoes: [] });
 });
 
-test('acomodar: grupo sem duas células seguidas livres dá erro específico', () => {
+test('acomodar: grupo sem duas células seguidas livres fica sem posição', () => {
   const itens = [av(1, 1), av(2, 3), av(3, 5), av(4, 7), av(5, 9), gr(1, null)];
   const r = C.acomodar(itens);
-  assert.match(r.erro, /2 posições livres seguidas/);
+  assert.deepStrictEqual(r, { atribuicoes: [] });
+});
+
+test('acomodar: quem não cabe não impede os seguintes', () => {
+  const itens = [av(1, 1), av(2, 3), av(3, 5), av(4, 7), av(5, 9), gr(1, null), av(6, null)];
+  assert.deepStrictEqual(C.acomodar(itens), { atribuicoes: [{ id: 'p6', posicao: 0 }] });
 });
 
 test('mover grupo uma posição: o avulso deslocado vai para a célula que o grupo liberou, nunca para uma que ele passa a ocupar', () => {

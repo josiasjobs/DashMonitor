@@ -49,6 +49,7 @@ src/routes/api.js      API REST inteira (/api/*)
 src/modbus/logo.js     mapa de endereços do LOGO! (offsets I/Q/AI, expansões DM8)
 src/analogico.js       regras puras dos pontos AI: escala ganho/offset, alarme com histerese, mensagens, validação
 src/cards.js           regras puras de posição dos cards do Painel de monitoramento (10 células; grupo de gráficos = 2 células na mesma coluna)
+src/layout.js          regras puras da arrumação dos cards por usuário (chaves p/g/c, tela efetiva, mover/colocar/remover)
 src/grupos.js          validação pura dos grupos de gráficos (1–3 pontos AI do mesmo CLP)
 src/modbus/poller.js   ServicoModbus: um coletor por CLP, detecção de mudanças/alarmes, comandos
 src/cameras/           câmeras IP: ServicoCameras (ffmpeg sob demanda), util.js (URL, args, separador JPEG), validar.js, conexao.js (porta RTSP responde?)

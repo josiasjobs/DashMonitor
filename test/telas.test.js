@@ -24,3 +24,10 @@ test('telasDoCadastro valida as telas do monitor', () => {
   assert.strictEqual(T.telasDoCadastro('visualizador', 'mapa'), null);
   assert.deepStrictEqual(T.telasDoCadastro('admin', undefined), ['mapa', 'cameras']);
 });
+
+test('podeAcionar: admin sempre; monitor só liberado e com a tela Painel', () => {
+  assert.ok(T.podeAcionar({ papel: 'admin' }, false));
+  assert.ok(T.podeAcionar({ papel: 'visualizador', telas: ['mapa'] }, true));
+  assert.ok(!T.podeAcionar({ papel: 'visualizador', telas: ['mapa'] }, false));
+  assert.ok(!T.podeAcionar({ papel: 'visualizador', telas: ['cameras'] }, true));
+});
