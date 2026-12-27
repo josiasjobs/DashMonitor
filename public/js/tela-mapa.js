@@ -8,7 +8,7 @@ import { store, botaoSom, alternarSom, atualizarAlarmes } from './app.js';
 import { api, esc, toast, icone, statusPonto, textoStatus, relativo, comportamento, armazenado, armazenar, botaoTelaCheia, alternarTelaCheia } from './util.js';
 import { colunaDeCelulas, POR_LADO } from './cards-layout.js';
 import { montarSvg } from './grafico.js';
-import { criarVista } from './mapa-vista.js';
+import { criarVista, classeCor } from './mapa-vista.js';
 import { ligarQuadro, htmlQuadro } from './camera-video.js';
 import { gatilhoAtivo, calcularJanelas, dispensar } from './gatilhos.js';
 
@@ -244,7 +244,7 @@ function card(p, slot) {
   const st = statusPonto(p, d);
   const sel = escolhido === `p${p.id}`;
   const grafico = p.tipo_io === 'AI' && !organizando && store.pode('admin');
-  return `<div class="tm-card st-${st} comp-${comportamento(p.categoria)} ${sel ? 'sel' : ''}" data-slot="${slot}" data-chave="p${p.id}" ${grafico ? `data-grafico="${p.id}" style="cursor:pointer"` : ''}
+  return `<div class="tm-card st-${st} ${classeCor(p)} comp-${comportamento(p.categoria)} ${sel ? 'sel' : ''}" data-slot="${slot}" data-chave="p${p.id}" ${grafico ? `data-grafico="${p.id}" style="cursor:pointer"` : ''}
       ${organizando ? 'draggable="true"' : ''} title="${esc(`${p.nome || ''} — ${ROTULO_STATUS[st]}`)}">
     <div class="tm-card-topo"><span class="tm-card-ic">${icone(p.categoria)}</span>
       <span class="tm-card-nome">${esc(p.nome || `${p.tipo_io}${p.numero}`)}</span></div>
@@ -314,7 +314,7 @@ function cardGrupo(g, slot) {
     const d = store.dispositivo(p.dispositivo_id);
     const n = tuboDe(p, d);
     const rotuloBaixo = n.baixo === null ? '' : `<span class="tm-tubo-lim" style="bottom:${n.baixo}%">mín. ${esc(n.rotuloBaixo)}</span>`;
-    return `<div class="tm-tubo n-${n.nivel}" ${clicavel ? `data-grafico="${p.id}" style="cursor:pointer" title="Clique para ver o histórico completo"` : ''}>
+    return `<div class="tm-tubo n-${n.nivel} ${classeCor(p)}" ${clicavel ? `data-grafico="${p.id}" style="cursor:pointer" title="Clique para ver o histórico completo"` : ''}>
       <strong class="tm-tubo-valor">${esc(n.valor)}</strong>
       <div class="tm-tubo-area">
         <div class="tm-tubo-barra" role="img" aria-label="${esc(`${p.nome || `AI${p.numero}`}: ${textoStatus(p, d)}`)}">
@@ -329,12 +329,12 @@ function cardGrupo(g, slot) {
   const blocos = membros.map((p) => {
     const d = store.dispositivo(p.dispositivo_id);
     const s = statusPonto(p, d);
-    return `<div class="tm-grupo-bloco st-${s}" ${clicavel ? `data-grafico="${p.id}" style="cursor:pointer" title="Clique para ver o histórico completo"` : ''}>
+    return `<div class="tm-grupo-bloco st-${s} ${classeCor(p)}" ${clicavel ? `data-grafico="${p.id}" style="cursor:pointer" title="Clique para ver o histórico completo"` : ''}>
       <div class="tm-grupo-linha"><span class="tm-grupo-nome">${esc(p.nome || `AI${p.numero}`)}</span>
         <strong class="tm-grupo-valor">${esc(textoStatus(p, d))}</strong></div>
       <div class="tm-mini" data-mini="${p.id}"></div></div>`;
   }).join('');
-  return `<div class="tm-card grupo st-${st} ${sel ? 'sel' : ''}" data-slot="${slot}" data-chave="g${g.id}" ${organizando ? 'draggable="true"' : ''}
+  return `<div class="tm-card grupo st-${st} ${classeCor(...membros)} ${sel ? 'sel' : ''}" data-slot="${slot}" data-chave="g${g.id}" ${organizando ? 'draggable="true"' : ''}
       title="${esc(`${g.nome} — ${ROTULO_STATUS[st]}`)}">
     <div class="tm-card-topo"><span class="tm-card-ic">${icone(g.tipo === 'temperatura' ? 'temperatura' : g.tipo === 'caixa_dagua' ? 'nivel' : 'generico')}</span>
       <span class="tm-card-nome">${esc(g.nome)}</span>

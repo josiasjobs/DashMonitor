@@ -13,6 +13,9 @@ export function statusDispositivo(d) {
   return store.pontosDo(d.id).some((p) => p.em_alarme) ? 'al' : 'ok';
 }
 
+/** Classe 'nc' (não crítico): no Painel de monitoramento o alarme fica amarelo; só o crítico é vermelho. */
+export const classeCor = (...pontos) => (pontos.some((p) => p.critico && p.em_alarme) ? '' : 'nc');
+
 /**
  * Cria a visualização ligada a um palco (elemento com #marcadores e #popup dentro).
  * @param {() => HTMLElement|null} obterPalco  palco atual (pode ser recriado a cada render)
@@ -48,7 +51,7 @@ export function criarVista({ obterPalco, localId, editando = () => false, obterB
     const html = [];
     for (const d of disps) {
       if (d.mapa_x === null) continue;
-      html.push(`<div class="marcador clp ${statusDispositivo(d)} ${!edit && d.id === clpAberto ? 'aberto' : ''}" data-tipo="dispositivo" data-id="${d.id}" style="left:${d.mapa_x}%;top:${d.mapa_y}%">
+      html.push(`<div class="marcador clp ${statusDispositivo(d)} ${classeCor(...store.pontosDo(d.id))} ${!edit && d.id === clpAberto ? 'aberto' : ''}" data-tipo="dispositivo" data-id="${d.id}" style="left:${d.mapa_x}%;top:${d.mapa_y}%">
         <div class="bola">${ICONES.dispositivo}</div><div class="etiqueta">${esc(d.nome)}</div></div>`);
     }
     for (const p of pontos) {
@@ -56,7 +59,7 @@ export function criarVista({ obterPalco, localId, editando = () => false, obterB
       const d = store.dispositivo(p.dispositivo_id);
       // fora da edição: só os pontos do CLP clicado e os que estão em alarme
       if (!edit && p.dispositivo_id !== clpAberto && statusPonto(p, d) !== 'al') continue;
-      html.push(`<div class="marcador ${statusPonto(p, d)} comp-${comportamento(p.categoria)}" data-tipo="ponto" data-id="${p.id}" style="left:${p.mapa_x}%;top:${p.mapa_y}%"
+      html.push(`<div class="marcador ${statusPonto(p, d)} ${classeCor(p)} comp-${comportamento(p.categoria)}" data-tipo="ponto" data-id="${p.id}" style="left:${p.mapa_x}%;top:${p.mapa_y}%"
         title="${esc(`${p.nome || p.tipo_io + p.numero} — ${textoStatus(p, d)}`)}">
         <div class="bola">${icone(p.categoria)}</div><div class="etiqueta">${esc(p.nome || `${d.nome} ${p.tipo_io}${p.numero}`)}${p.tipo_io === 'AI' ? ` · ${esc(textoStatus(p, d))}` : ''}</div></div>`);
     }
@@ -93,14 +96,14 @@ export function criarVista({ obterPalco, localId, editando = () => false, obterB
     if (!p) {
       const pts = store.pontosDo(d.id);
       const estado = !d.monitorando ? '<span class="badge ina">Desativado</span>' : d.online ? '<span class="badge on">Online</span>' : '<span class="badge off">Offline</span>';
-      rodape.innerHTML = `<div class="rd-id st-${statusDispositivo(d)}">
+      rodape.innerHTML = `<div class="rd-id st-${statusDispositivo(d)} ${classeCor(...pts)}">
           <h3>${esc(d.nome)}</h3>
           <div class="mudo pequeno">${esc(store.edificio(d.edificio_id)?.nome || '')}</div>
           <div class="rd-estado">${estado}</div>
         </div>
         <div class="rd-pontos">${pts.length ? pts.map((q) => {
           const st = statusPonto(q, d);
-          return `<div class="rd-ponto ${st === 'al' ? 'alarme' : ''}">
+          return `<div class="rd-ponto ${st === 'al' ? 'alarme' : ''} ${classeCor(q)}">
             <span class="led ${{ on: 'on', al: 'al', off: '' }[st] ?? 'nd'}"></span>
             <span class="rd-ponto-nome" title="${esc(q.nome || '')}"><span class="end">${q.tipo_io}${q.numero}</span> ${esc(q.nome || '')}</span>
             <span class="rd-ponto-st">${esc(textoStatus(q, d))}</span>
@@ -115,12 +118,12 @@ export function criarVista({ obterPalco, localId, editando = () => false, obterB
       ? `<button class="btn pequeno" data-cmd="${p.id}" data-valor="1">Acionar</button>`
       : `<button class="btn pequeno" data-cmd="${p.id}" data-valor="1">${esc(p.texto_ligado)}</button>
         <button class="btn pequeno" data-cmd="${p.id}" data-valor="0">${esc(p.texto_desligado)}</button>`) : ''}${acaoGrafico}`.trim();
-    rodape.innerHTML = `<div class="rd-id st-${st}">
+    rodape.innerHTML = `<div class="rd-id st-${st} ${classeCor(p)}">
         <h3>${esc(p.nome || `${p.tipo_io}${p.numero}`)}</h3>
         <div class="mudo pequeno">${esc(d.nome)} · <span class="mono">${p.tipo_io}${p.numero}</span></div>
         <div class="mudo pequeno">${esc(store.edificio(d.edificio_id)?.nome || '')}</div>
       </div>
-      <div class="rd-valor st-${st}"><span class="rd-valor-rotulo">${ROTULO[st] || ''}</span>
+      <div class="rd-valor st-${st} ${classeCor(p)}"><span class="rd-valor-rotulo">${ROTULO[st] || ''}</span>
         <strong>${esc(textoStatus(p, d))}</strong><span class="mudo pequeno">Atualizado ${relativo(p.atualizado_em)}</span></div>
       ${botoes ? `<div class="rd-lateral"><div class="acoes">${botoes}</div></div>` : ''}`;
   }

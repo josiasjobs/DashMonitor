@@ -670,3 +670,12 @@ body.modo-tela main { padding: 0; }
   border: 1px solid var(--borda); border-radius: var(--raio); color: var(--texto); font-size: 18px; font-weight: 600; text-decoration: none; }
 .mon-atalho:hover, .mon-atalho:focus-visible { border-color: var(--primario); background: var(--painel-2); }
 .mon-atalho svg { width: 56px; height: 56px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- Painel de monitoramento: alarme comum em amarelo; vermelho só o crítico ---------- */
+.tm .nc { --alarme: #eab308; }
+.tm .tm-card.st-al.nc { background: #2a2208; }
+.tm .rd-ponto.alarme.nc { background: rgba(234, 179, 8, .14); }
+.tm .rd-ponto.alarme.nc .rd-ponto-st { color: #fde047; }
+.tm .faixa-alarme { background: linear-gradient(90deg, #eab308, #facc15); color: #1c1400; }
+.tm .marcador.al.nc .bola { animation-name: piscar-bola-amarelo; }
+@keyframes piscar-bola-amarelo { 50% { background: #a16207; } }
