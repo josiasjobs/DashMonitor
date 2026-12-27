@@ -140,6 +140,15 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     notificar('config', {});
   });
 
+  function lerPosicoes(json) {
+    if (!json) return [];
+    let lista;
+    try { lista = JSON.parse(json); } catch { lista = null; }
+    exigir(Array.isArray(lista) && lista.every((p) => ['dispositivo', 'ponto'].includes(p?.tipo) && Number.isInteger(p.id)
+      && Number.isFinite(p.x) && Number.isFinite(p.y)), 'Posições do mapa inválidas');
+    return lista.map((p) => ({ tipo: p.tipo, id: p.id, x: posicao(p.x), y: posicao(p.y) }));
+  }
+
   const upload = multer({
     storage: multer.diskStorage({
       destination: config.diretorioUploads,
@@ -152,9 +161,27 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   r.post('/locais/:id/imagem', admin, upload.single('imagem'), async (req, res) => {
     exigir(req.file, 'Envie uma imagem PNG, JPG, WEBP ou GIF (máx. 15 MB)');
     const url = `/uploads/${req.file.filename}`;
-    const { rows: ant } = await db.query('SELECT imagem_mapa FROM locais WHERE id = $1', [req.params.id]);
-    if (!ant[0]) { fs.unlink(req.file.path, () => {}); throw new ErroValidacao('Local não encontrado'); }
-    await db.query('UPDATE locais SET imagem_mapa = $2 WHERE id = $1', [req.params.id, url]);
+    let ant;
+    try {
+      // `posicoes`: marcadores que acompanham o giro/recorte da imagem em uso; gravados junto com ela
+      const posicoes = lerPosicoes(req.body.posicoes);
+      ant = await db.transacao(async (cx) => {
+        const { rows } = await cx.query('SELECT imagem_mapa FROM locais WHERE id = $1 FOR UPDATE', [req.params.id]);
+        exigir(rows[0], 'Local não encontrado');
+        await cx.query('UPDATE locais SET imagem_mapa = $2 WHERE id = $1', [req.params.id, url]);
+        for (const p of posicoes) {
+          const tabela = p.tipo === 'dispositivo' ? 'dispositivos' : 'pontos';
+          await cx.query(`UPDATE ${tabela} SET mapa_x = $2, mapa_y = $3 WHERE id = $1
+              AND ${p.tipo === 'dispositivo' ? 'edificio_id' : 'dispositivo_id'} IN (
+                SELECT ${p.tipo === 'dispositivo' ? 'e.id FROM edificios e' : 'd.id FROM dispositivos d JOIN edificios e ON e.id = d.edificio_id'}
+                 WHERE e.local_id = $4)`, [p.id, p.x, p.y, req.params.id]);
+        }
+        return rows;
+      });
+    } catch (err) {
+      fs.unlink(req.file.path, () => {});
+      throw err;
+    }
     removerImagem(ant[0].imagem_mapa);
     res.json({ imagem_mapa: url });
     notificar('config', {});

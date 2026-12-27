@@ -87,6 +87,8 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
   - verde com onda = ligado/ativo · cinza = desligado · **vermelho piscando com ondas = alarme** ·
     tracejado = sem comunicação;
   - motor/bomba ligados giram, sirene tocando vibra, iluminação acesa brilha.
+  - O botão **Imagem** abre a imagem em uso para girar (ângulo livre), recortar ou **Alterar imagem**; os marcadores
+    acompanham o giro e o recorte (ao trocar de imagem, ficam onde estavam).
   - Zoom, etiquetas e balão com detalhes e comandos ao clicar no marcador.
   - Na **Tela do mapa** os detalhes (e comandos) do CLP/ponto clicado aparecem num **rodapé** de largura total, em vez do balão; clicar fora do rodapé (ou escolher outro item no mapa) o esvazia. O botão **Legenda** do topo liga/desliga os nomes sobre o mapa; desligada, o nome aparece ao passar o mouse no item.
 - **Câmeras**: grade com o vídeo ao vivo das câmeras IP do local (admin e operador); clique para ampliar.
@@ -395,7 +397,7 @@ tools/seed-demo.js       dados de demonstração
 | PUT | `/api/cards/posicao` | move um card da Tela do mapa — `{ ponto_id \| grupo_id, posicao }`, posições 0–4 (esquerda) e 5–9 (direita); grupo ocupa a posição e a seguinte (admin) |
 | POST/PUT/DELETE | `/api/locais`, `/api/edificios`, `/api/dispositivos` | cadastro (admin); em `/api/dispositivos`, `pontos[].gatilhos` = câmeras que o ponto abre na Tela do mapa |
 | PUT | `/api/locais/:id/ativo` | ativa/desativa o monitoramento do local — corpo `{ "ativo": true\|false }` (admin) |
-| POST | `/api/locais/:id/imagem` | upload da imagem do mapa (admin) |
+| POST | `/api/locais/:id/imagem` | upload da imagem do mapa; campo opcional `posicoes` (JSON) reposiciona os marcadores junto (admin) |
 | GET | `/api/backup` | baixa o backup do cadastro em JSON (admin) |
 | POST | `/api/backup/restaurar` | restaura o cadastro a partir de um backup — campo `arquivo` multipart (admin) |
 | POST/PUT/DELETE | `/api/categorias` | cria/edita/exclui categorias de sensores — nome, ícone, comportamento, textos sugeridos (admin) |

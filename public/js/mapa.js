@@ -1,9 +1,9 @@
 // Tela "Mapa": imagem de satélite / planta do local com marcadores animados dos CLPs e sensores.
 // No modo de edição (admin) é possível carregar a imagem (com recorte) e posicionar cada item manualmente.
 // A visualização (só CLPs; clique mostra os pontos do CLP) fica em mapa-vista.js, compartilhada com a tela-mapa.
-import { store, seletorLocal } from './app.js';
+import { store, seletorLocal, recarregarEstado } from './app.js';
 import { api, esc, toast, icone, ICONES, armazenado, armazenar } from './util.js';
-import { recortarImagem } from './recorte.js';
+import { recortarImagem, transformarPonto } from './recorte.js';
 import { criarVista } from './mapa-vista.js';
 
 let raiz;
@@ -42,9 +42,9 @@ function render(el) {
       <button class="btn ${etiquetas ? 'ativo' : ''}" data-acao="etiquetas">Etiquetas</button>
       <span class="espaco"></span>
       ${admin ? `
-        <label class="btn" style="display:inline-block;color:var(--texto);font-size:14px">
-          ${local?.imagem_mapa ? 'Trocar imagem' : 'Carregar imagem'}
-          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" id="arquivo-mapa" hidden></label>
+        ${local?.imagem_mapa ? '<button class="btn" data-acao="imagem">Imagem</button>'
+          : `<label class="btn" style="display:inline-block;color:var(--texto);font-size:14px">Imagem
+          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" id="arquivo-mapa" hidden></label>`}
         <button class="btn ${editando ? 'primario' : ''}" data-acao="editar">${editando ? 'Concluir edição' : 'Editar posições'}</button>` : ''}
     </div>
     <div class="legenda">
@@ -125,6 +125,7 @@ function itemPaleta(tipo, id, nome, sub, svg, posicionado, ehDisp) {
 // ------------------------------------------------------------------ interações
 async function aoClicar(e) {
   const acao = e.target.closest('[data-acao]')?.dataset.acao;
+  if (acao === 'imagem') return editarImagem();
   if (acao === 'editar') { editando = !editando; selecionado = null; vista.limpar(); return render(raiz); }
   if (acao === 'zoom+' || acao === 'zoom-') {
     zoom = Math.min(4, Math.max(0.5, +(zoom + (acao === 'zoom+' ? 0.25 : -0.25)).toFixed(2)));
@@ -229,14 +230,46 @@ async function enviarImagem(ev) {
   const escolhido = ev.target.files[0];
   ev.target.value = ''; // permite escolher o mesmo arquivo de novo depois de cancelar
   if (!escolhido) return;
-  const arquivo = await recortarImagem(escolhido);
-  if (!arquivo) return;
+  const localId = store.localAtual();
+  const resultado = await recortarImagem(escolhido);
+  if (resultado) await gravarImagem(localId, resultado);
+}
+
+/** Abre a imagem em uso no modal, para girar, recortar ou trocar por outra. */
+async function editarImagem() {
+  const localId = store.localAtual();
+  const url = store.local(localId).imagem_mapa;
+  let atual;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`Erro ${res.status}`);
+    const blob = await res.blob();
+    atual = new File([blob], url.split('/').pop(), { type: blob.type });
+  } catch (err) { return toast(`Não foi possível abrir a imagem atual: ${err.message}`, 'erro'); }
+  const resultado = await recortarImagem(atual, { atual: true });
+  if (resultado) await gravarImagem(localId, resultado);
+}
+
+/** Itens já posicionados no mapa do local, levados para as coordenadas da imagem girada/recortada. */
+function reposicionar(localId, transformacao) {
+  const dispositivos = store.edificiosDo(localId).flatMap((e) => store.dispositivosDo(e.id));
+  const itens = dispositivos.flatMap((d) => [
+    { tipo: 'dispositivo', item: d },
+    ...store.pontosDo(d.id).map((p) => ({ tipo: 'ponto', item: p })),
+  ]).filter(({ item }) => item.mapa_x !== null);
+  return itens.map(({ tipo, item }) => ({ tipo, id: item.id, ...transformarPonto({ x: item.mapa_x, y: item.mapa_y }, transformacao) }));
+}
+
+async function gravarImagem(localId, { arquivo, transformacao }) {
+  const posicoes = transformacao ? reposicionar(localId, transformacao) : [];
   const fd = new FormData();
   fd.append('imagem', arquivo);
+  if (posicoes.length) fd.append('posicoes', JSON.stringify(posicoes.map(({ tipo, id, x, y }) => ({ tipo, id, x, y }))));
   try {
-    const r = await api(`/locais/${store.localAtual()}/imagem`, { metodo: 'POST', formData: fd });
-    store.local(store.localAtual()).imagem_mapa = r.imagem_mapa;
-    toast('Imagem do mapa atualizada', 'ok');
+    await api(`/locais/${localId}/imagem`, { metodo: 'POST', formData: fd });
+    await recarregarEstado();
+    const fora = posicoes.filter((p) => p.fora).length;
+    toast(fora ? `Imagem atualizada. ${fora} item(ns) ficaram fora do recorte e foram levados para a borda.` : 'Imagem do mapa atualizada', 'ok', fora ? 8000 : 4000);
     editando = true;
     render(raiz);
   } catch (err) { toast(err.message, 'erro'); }
