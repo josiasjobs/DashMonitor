@@ -23,6 +23,9 @@ const seloConexao = (c) => {
   return conexoes[c.id] ? '<span class="badge on">On-line</span>' : '<span class="badge al">Off-line</span>';
 };
 
+/** URL exibida na lista: só até o IP (ou nome do host); porta e caminho viram "...". */
+const urlCurta = (url) => String(url ?? '').replace(/^([a-z]+:\/\/)(?:[^/@]*@)?(\[[^\]]*\]|[^/:?#]+)[:/?#].*$/i, '$1$2...');
+
 /** Pergunta ao servidor quais câmeras respondem e atualiza só a coluna, sem redesenhar a lista. */
 async function verificarConexoes() {
   if (modo !== 'lista' || !raiz?.isConnected) return;
@@ -125,7 +128,7 @@ function desenharGrade() {
   if (modo === 'lista') {
     const linha = (c) => `<tr>
       <td>${c.ativo ? `<button class="camera-link" data-ver-camera="${c.id}" title="Ver a câmera">${esc(c.nome)}</button>` : esc(c.nome)}</td>
-      ${admin ? `<td class="mono pequeno">${esc(c.url)}</td>` : ''}
+      ${admin ? `<td class="mono pequeno">${esc(urlCurta(c.url))}</td>` : ''}
       <td data-conexao="${c.id}">${seloConexao(c)}</td>
       <td>${c.ativo ? '<span class="badge on">Ativa</span>' : '<span class="badge ina">Desativada</span>'}</td>
       <td class="camera-lista-acoes">${acoes(c)}</td></tr>`;
