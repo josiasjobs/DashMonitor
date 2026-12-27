@@ -30,9 +30,16 @@ CREATE TABLE IF NOT EXISTS usuarios (
   nome        TEXT NOT NULL,
   login       TEXT NOT NULL UNIQUE,
   senha_hash  TEXT NOT NULL,
-  papel       TEXT NOT NULL DEFAULT 'operador' CHECK (papel IN ('admin', 'operador', 'visualizador')),
+  papel       TEXT NOT NULL DEFAULT 'visualizador' CHECK (papel IN ('admin', 'visualizador')),
   criado_em   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- telas de monitoramento liberadas ao perfil Monitor (papel 'visualizador'); os demais acessam todas
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS telas TEXT[] NOT NULL DEFAULT '{mapa,cameras}';
+-- o perfil 'operador' deixou de existir: bancos antigos passam esses usuários para Monitor (o menor privilégio)
+UPDATE usuarios SET papel = 'visualizador' WHERE papel = 'operador';
+ALTER TABLE usuarios ALTER COLUMN papel SET DEFAULT 'visualizador';
+ALTER TABLE usuarios DROP CONSTRAINT IF EXISTS usuarios_papel_check;
+ALTER TABLE usuarios ADD CONSTRAINT usuarios_papel_check CHECK (papel IN ('admin', 'visualizador'));
 
 CREATE TABLE IF NOT EXISTS locais (
   id           SERIAL PRIMARY KEY,

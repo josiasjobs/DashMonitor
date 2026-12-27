@@ -79,7 +79,7 @@ export function criarVista({ obterPalco, localId, editando = () => false, obterB
 
   /** Detalhes do CLP/ponto selecionado no rodapé da Tela do mapa (mesmas informações do balão). */
   function desenharRodape(rodape) {
-    const podeCmd = store.pode('operador');
+    const podeCmd = store.pode('admin');
     let d = null;
     let p = null;
     if (popup?.tipo === 'dispositivo') d = store.dispositivo(popup.id);
@@ -136,7 +136,7 @@ export function criarVista({ obterPalco, localId, editando = () => false, obterB
     const el = palco?.querySelector('#popup');
     if (!el) return;
     if (!popup || editando()) { el.innerHTML = ''; return; }
-    const podeCmd = store.pode('operador');
+    const podeCmd = store.pode('admin');
     let corpo = '';
     let x;
     let y;
@@ -171,7 +171,7 @@ export function criarVista({ obterPalco, localId, editando = () => false, obterB
     }
     el.innerHTML = `<div class="popup" style="left:${x}%;top:${y}%">${corpo}
       <div class="acoes" style="margin-top:8px">${store.usuario.papel === 'visualizador' ? '' : '<a class="btn pequeno" href="/eventos">Histórico</a>'}
-      ${popup.tipo === 'ponto' && store.estado.pontos.find((i) => i.id === popup.id)?.tipo_io === 'AI' && store.pode('operador') ? `<button class="btn pequeno" data-grafico="${popup.id}">Gráfico</button>` : ''}
+      ${popup.tipo === 'ponto' && store.estado.pontos.find((i) => i.id === popup.id)?.tipo_io === 'AI' && store.pode('admin') ? `<button class="btn pequeno" data-grafico="${popup.id}">Gráfico</button>` : ''}
       <button class="btn pequeno fantasma" data-acao="fechar-popup">Fechar</button></div></div>`;
     if (popup.tipo === 'dispositivo') afastarDoGrupo(palco, el.firstElementChild, popup.id);
   }

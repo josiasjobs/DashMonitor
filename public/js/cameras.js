@@ -93,7 +93,7 @@ function atualizarMenu() {
   if (menu && menuLocal === local) return menu.desenhar(camerasDoLocal());
   menuLocal = local;
   menu = criarMenuGrupos(raiz.querySelector('.grupos-menu'), {
-    localId: local, cameras: camerasDoLocal(), aoMudar: desenharGrade, podeEditar: store.pode('operador'),
+    localId: local, cameras: camerasDoLocal(), aoMudar: desenharGrade, podeEditar: store.pode('admin'),
   });
 }
 

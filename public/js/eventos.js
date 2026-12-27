@@ -19,7 +19,7 @@ function render(el) {
       <label style="display:flex;flex-direction:row;align-items:center;gap:6px;font-size:13px"><input type="checkbox" id="f-pend"> Só alarmes pendentes</label>
       <span class="barra-acoes">
         <button class="btn" data-acao="csv">Exportar CSV</button>
-        ${store.pode('operador') ? '<button class="btn primario" data-acao="todos">Reconhecer todos</button>' : ''}
+        ${store.pode('admin') ? '<button class="btn primario" data-acao="todos">Reconhecer todos</button>' : ''}
       </span>
     </div>
     <div class="cartao tabela-wrap" id="tabela"></div>`;
@@ -55,7 +55,7 @@ function desenhar() {
   const el = raiz?.querySelector('#tabela');
   if (!el) return;
   if (!lista.length) { el.innerHTML = '<div class="vazio">Nenhum evento encontrado.</div>'; return; }
-  const podeReconhecer = store.pode('operador');
+  const podeReconhecer = store.pode('admin');
   el.innerHTML = `<table>
     <thead><tr><th>Data/hora</th><th>Tipo</th><th>Local / edifício</th><th>Mensagem</th><th>Reconhecimento</th></tr></thead>
     <tbody>${lista.map((e) => {

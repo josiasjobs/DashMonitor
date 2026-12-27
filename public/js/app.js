@@ -8,8 +8,9 @@ import telaMapa from './tela-mapa.js';
 import cameras from './cameras.js';
 import telaCameras from './tela-cameras.js';
 import { combinarMotivos } from './motivos.js';
+import mon from './mon.js';
 
-const ROTAS = { painel, mapa, eventos, cameras, config: configuracoes, 'mon/mapa': telaMapa, 'mon/cameras': telaCameras };
+const ROTAS = { painel, mapa, eventos, cameras, config: configuracoes, mon, 'mon/mapa': telaMapa, 'mon/cameras': telaCameras };
 
 export const store = {
   usuario: null,
@@ -32,7 +33,7 @@ export const store = {
     return `/mon/${tela}${this.estado.locais.length > 1 && localId ? `/${localId}` : ''}`;
   },
   pode(papel) {
-    const n = { visualizador: 0, operador: 1, admin: 2 };
+    const n = { visualizador: 0, admin: 1 };
     return this.usuario && n[this.usuario.papel] >= n[papel];
   },
   /** Local atual (selecionado) — garante um valor válido. */
@@ -93,6 +94,8 @@ document.getElementById('form-login').addEventListener('submit', async (e) => {
     store.usuario = await api('/login', { metodo: 'POST', corpo: { login: f.get('login'), senha: f.get('senha') } });
     document.getElementById('login-erro').textContent = '';
     e.target.reset();
+    // Monitor com as duas telas começa sempre pelos atalhos
+    if (store.usuario.papel === 'visualizador' && telasDoMonitor().length > 1) history.replaceState(null, '', '/mon');
     await entrarNoApp();
   } catch (err) {
     document.getElementById('login-erro').textContent = err.message;
@@ -273,22 +276,26 @@ export function atualizarAlarmes() {
 }
 
 // ------------------------------------------------------------------ rotas
-const TELAS_DEDICADAS = ['mon/mapa', 'mon/cameras']; // monitoramento: janelas sem menus (TV); as únicas do visualizador
+const TELAS_DEDICADAS = ['mon', 'mon/mapa', 'mon/cameras']; // monitoramento: sem menus (TV); as únicas do perfil Monitor
+/** Telas de monitoramento do perfil Monitor (sessão antiga, sem a lista: as duas). */
+const telasDoMonitor = () => store.usuario.telas ?? ['mapa', 'cameras'];
 const TITULOS_ABA = { 'mon/mapa': 'MAPA', 'mon/cameras': 'CÂMERAS' }; // nas demais telas: DASHMONITOR
 function navegar() {
   if (!store.usuario) return;
   const partes = location.pathname.replace(/^\//, '').split('/');
-  let nome = (partes[0] === 'mon' ? `mon/${partes[1]}` : partes[0]) || 'painel';
-  // visualizador: só as telas dedicadas (mapa e câmeras); qualquer outro endereço o devolve para a Tela do mapa
-  if (store.usuario.papel === 'visualizador' && !TELAS_DEDICADAS.includes(nome)) {
-    return ir(store.rotaMon('mapa'), { substituir: true });
+  let nome = (partes[0] === 'mon' && partes[1] ? `mon/${partes[1]}` : partes[0]) || 'painel';
+  // Monitor: só as telas marcadas no cadastro (e os atalhos em /mon, se forem duas); o resto volta para a inicial
+  if (store.usuario.papel === 'visualizador') {
+    const telas = telasDoMonitor();
+    const permitidas = [...telas.map((t) => `mon/${t}`), ...(telas.length > 1 ? ['mon'] : [])];
+    if (!permitidas.includes(nome)) return ir(telas.length > 1 ? '/mon' : store.rotaMon(telas[0]), { substituir: true });
   }
-  if (!ROTAS[nome] || (nome === 'config' && !store.pode('admin')) || (nome === 'cameras' && !store.pode('operador'))) nome = 'painel';
+  if (!ROTAS[nome] || (nome === 'config' && !store.pode('admin')) || (nome === 'cameras' && !store.pode('admin'))) nome = 'painel';
   rotaAtual?.sair?.();
   rotaAtual = ROTAS[nome];
   document.title = TITULOS_ABA[nome] || 'DASHMONITOR';
   document.body.classList.toggle('modo-tela', TELAS_DEDICADAS.includes(nome)); // esconde menu lateral e cabeçalho
-  document.body.classList.toggle('sem-avisos', nome === 'mon/cameras');
+  document.body.classList.toggle('sem-avisos', nome === 'mon/cameras' || nome === 'mon');
   document.querySelectorAll('.lateral nav a').forEach((a) => a.classList.toggle('ativo', a.dataset.rota === nome));
   document.getElementById('titulo').textContent = rotaAtual.titulo;
   const el = document.getElementById('conteudo');

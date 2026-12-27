@@ -38,7 +38,7 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
     menos a histerese, evitando liga/desliga quando oscila perto dele). O formulário mostra a leitura ao vivo
     `bruto → convertido` para conferir a escala. O valor aparece no Painel, no Mapa e nos cards da Tela do mapa;
     eventos só são gerados ao entrar e sair do alarme.
-  - **Gráfico de histórico** dos analógicos (operador/admin): clique no ponto AI no Painel, no card da Tela do mapa ou
+  - **Gráfico de histórico** dos analógicos (admin): clique no ponto AI no Painel, no card da Tela do mapa ou
     em *Gráfico* no balão do Mapa. Períodos de 1 h a 30 dias, linhas dos limites e valor ao passar o mouse. Uma amostra
     é gravada a cada `AMOSTRA_INTERVALO_S` (padrão 60 s) e mantida por `AMOSTRA_RETENCAO_DIAS` (padrão 90 dias).
   - **Grupos de gráficos** (botão *Grupos* na linha do CLP): um grupo reúne de 1 a 3 entradas analógicas monitoradas do
@@ -70,9 +70,10 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
   - Botão **Testar conexão**: lê o CLP na hora e mostra o estado de cada I/O na tabela e a porta em que ele
     respondeu. Se a porta for **recusada**, o DashMonitor procura o Modbus nas portas comuns (502, 510, 503) e,
     ao achar, avisa em qual o CLP responde, com o botão **Usar porta N**. Também explica falhas de rota e timeout.
-  - Usuários com perfis **admin**, **operador** (comanda saídas, reconhece alarmes) e **visualizador**
-    (acessa **somente as telas dedicadas — Tela do mapa e Tela de câmeras** —, sem menus: qualquer outra tela o devolve à
-    Tela do mapa e a API recusa o resto).
+  - Usuários com perfis **admin** (tudo, inclusive comandar saídas e reconhecer alarmes) e **Monitor**
+    (acessa **somente as telas de monitoramento marcadas no cadastro — Mapa e/ou Câmeras** —, sem menus: qualquer outra
+    tela o devolve à sua tela inicial e a API recusa o resto). Com as duas marcadas, o login abre **`/mon`**, com os
+    atalhos para elas; com uma só, abre direto nela. Mudanças de perfil ou de telas valem a partir do próximo login.
   - **Câmeras IP** (aba Câmeras): ver a seção [Câmeras IP (RTSP)](#câmeras-ip-rtsp).
   - **Backup das configurações** (aba Backup): baixa um arquivo `.json` com locais, edifícios, CLPs, pontos,
     comandos de rede, câmeras (com usuário e senha) e imagens dos mapas (usuários e eventos não entram). **Restaurar** substitui todo o cadastro
@@ -91,7 +92,7 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
     acompanham o giro e o recorte (ao trocar de imagem, ficam onde estavam).
   - Zoom, etiquetas e balão com detalhes e comandos ao clicar no marcador.
   - Na **Tela do mapa** os detalhes (e comandos) do CLP/ponto clicado aparecem num **rodapé** de largura total, em vez do balão; clicar fora do rodapé (ou escolher outro item no mapa) o esvazia. O botão **Legenda** do topo liga/desliga os nomes sobre o mapa; desligada, o nome aparece ao passar o mouse no item.
-- **Câmeras**: grade com o vídeo ao vivo das câmeras IP do local (admin e operador); clique para ampliar.
+- **Câmeras**: grade com o vídeo ao vivo das câmeras IP do local (admin); clique para ampliar.
   - **▦ Grupos** abre um menu lateral em árvore para organizar as câmeras por área: criar, editar e excluir grupos
     (uma câmera pode estar em vários; excluir o grupo não apaga câmeras). Clicar num grupo mostra só as câmeras dele;
     clicar de novo volta a mostrar todas. A seta expande o grupo e clicar numa câmera da lista abre ela em tela maior.
@@ -392,7 +393,7 @@ tools/seed-demo.js       dados de demonstração
 | POST | `/api/login` · `/api/logout` | sessão |
 | GET | `/api/estado` | locais, edifícios, dispositivos e pontos com status atual |
 | POST/PUT/DELETE | `/api/grupos-grafico` | grupos de gráficos — `{ dispositivo_id, nome, tipo, ponto_ids }` (admin) |
-| GET | `/api/cameras/situacao?local_id=` | quais câmeras ativas do local respondem na porta RTSP (operador/admin) |
+| GET | `/api/cameras/situacao?local_id=` | quais câmeras ativas do local respondem na porta RTSP (admin) |
 | PUT | `/api/cards/posicao` | move um card da Tela do mapa — `{ ponto_id \| grupo_id, posicao }`, posições 0–4 (esquerda) e 5–9 (direita); grupo ocupa a posição e a seguinte (admin) |
 | POST/PUT/DELETE | `/api/locais`, `/api/edificios`, `/api/dispositivos` | cadastro (admin); em `/api/dispositivos`, `pontos[].gatilhos` = câmeras que o ponto abre na Tela do mapa |
 | PUT | `/api/locais/:id/ativo` | ativa/desativa o monitoramento do local — corpo `{ "ativo": true\|false }` (admin) |
@@ -401,14 +402,14 @@ tools/seed-demo.js       dados de demonstração
 | POST | `/api/backup/restaurar` | restaura o cadastro a partir de um backup — campo `arquivo` multipart (admin) |
 | POST/PUT/DELETE | `/api/categorias` | cria/edita/exclui categorias de sensores — nome, ícone, comportamento, textos sugeridos (admin) |
 | GET/POST/PUT/DELETE | `/api/cameras` | câmeras IP — a senha nunca é devolvida; vazia no PUT mantém a atual (admin) |
-| POST/PUT/DELETE | `/api/grupos-camera` | grupos de câmeras: `{ local_id, nome, cameras: [ids] }` (admin e operador) |
+| POST/PUT/DELETE | `/api/grupos-camera` | grupos de câmeras: `{ local_id, nome, cameras: [ids] }` (admin) |
 | POST | `/api/testar-conexao` | lê um CLP sem salvar (admin) |
 | PUT | `/api/mapa/posicao` | posição de CLP/ponto no mapa (admin) |
-| POST | `/api/comandos/:id/acionar` | aciona um comando de rede (NI/VM/M): pulso, ou `{ "valor": true\|false }` (operador) |
-| POST | `/api/pontos/:id/comando` | liga/desliga saída Q, ou aciona o pulso se configurado (operador) |
-| GET | `/api/pontos/:id/historico?periodo=1h\|6h\|24h\|7d\|30d` | histórico de um ponto AI, em médias por faixa de tempo (até ~600 pontos) (operador; o visualizador só para pontos de um grupo) |
+| POST | `/api/comandos/:id/acionar` | aciona um comando de rede (NI/VM/M): pulso, ou `{ "valor": true\|false }` (admin) |
+| POST | `/api/pontos/:id/comando` | liga/desliga saída Q, ou aciona o pulso se configurado (admin) |
+| GET | `/api/pontos/:id/historico?periodo=1h\|6h\|24h\|7d\|30d` | histórico de um ponto AI, em médias por faixa de tempo (até ~600 pontos) (admin; o Monitor só para pontos de um grupo) |
 | GET | `/api/eventos` | histórico com filtros |
-| POST | `/api/eventos/:id/reconhecer` · `/api/eventos/reconhecer-todos` | reconhecimento (operador) |
+| POST | `/api/eventos/:id/reconhecer` · `/api/eventos/reconhecer-todos` | reconhecimento (admin) |
 
 Mensagens em tempo real em `ws://<host>/ws`: `pontos`, `dispositivo`, `eventos`, `config`, `posicao`.
 Vídeo das câmeras em `ws://<host>/ws/camera/<id>` (qualquer usuário logado): cada mensagem binária é um quadro JPEG;

@@ -243,7 +243,7 @@ function card(p, slot) {
   const d = store.dispositivo(p.dispositivo_id);
   const st = statusPonto(p, d);
   const sel = escolhido === `p${p.id}`;
-  const grafico = p.tipo_io === 'AI' && !organizando && store.pode('operador');
+  const grafico = p.tipo_io === 'AI' && !organizando && store.pode('admin');
   return `<div class="tm-card st-${st} comp-${comportamento(p.categoria)} ${sel ? 'sel' : ''}" data-slot="${slot}" data-chave="p${p.id}" ${grafico ? `data-grafico="${p.id}" style="cursor:pointer"` : ''}
       ${organizando ? 'draggable="true"' : ''} title="${esc(`${p.nome || ''} — ${ROTULO_STATUS[st]}`)}">
     <div class="tm-card-topo"><span class="tm-card-ic">${icone(p.categoria)}</span>
@@ -308,7 +308,7 @@ function cardGrupo(g, slot) {
   }
   const st = estadoDoGrupo(membros);
   const sel = escolhido === `g${g.id}`;
-  const clicavel = !organizando && store.pode('operador');
+  const clicavel = !organizando && store.pode('admin');
   const comEscala = membros.every(temEscala); // todos com faixa mín./máx.: níveis em tubos verticais em vez do histórico
   const tubos = membros.map((p) => {
     const d = store.dispositivo(p.dispositivo_id);

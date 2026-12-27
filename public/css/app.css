@@ -644,3 +644,15 @@ body.modo-tela main { padding: 0; }
   .tc-vazio-lugar { display: none; }
   .tc-item .camera-quadro { aspect-ratio: 16 / 9; flex: none; }
 }
+
+/* ---------- usuários: telas do perfil Monitor ---------- */
+.telas-monitor { display: flex; gap: 16px; margin: 0; padding: 8px 12px; border: 1px solid var(--borda); border-radius: 8px; }
+.telas-monitor[hidden] { display: none; }
+.telas-monitor label { display: flex; align-items: center; gap: 6px; margin: 0; }
+
+/* ---------- /mon: atalhos das telas de monitoramento ---------- */
+.mon-atalhos { flex: 1; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 20px; padding: 20px; }
+.mon-atalho { display: grid; justify-items: center; gap: 12px; width: 220px; padding: 32px 16px; background: var(--painel);
+  border: 1px solid var(--borda); border-radius: var(--raio); color: var(--texto); font-size: 18px; font-weight: 600; text-decoration: none; }
+.mon-atalho:hover, .mon-atalho:focus-visible { border-color: var(--primario); background: var(--painel-2); }
+.mon-atalho svg { width: 56px; height: 56px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }

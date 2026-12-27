@@ -18,6 +18,7 @@ const { validarCamera, validarGatilhosPonto } = require('../cameras/validar');
 const { validarGrupoCameras } = require('../cameras/grupos');
 const { cameraResponde } = require('../cameras/conexao');
 const instalacao = require('../instalacao');
+const { podeTela, telasDoCadastro } = require('../telas');
 
 // extensão derivada do tipo MIME (nunca do nome enviado) para evitar servir HTML/SVG
 const EXTENSOES = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif' };
@@ -42,7 +43,6 @@ const posicao = (v) => (v === null || v === undefined || v === '' ? null : Math.
 module.exports = function criarApi({ modbus, notificar, cameras }) {
   const r = express.Router();
   const admin = auth.exigirPapel('admin');
-  const operador = auth.exigirPapel('operador');
 
   // ------------------------------------------------------------------ autenticação
   // primeiro acesso (sem login): só funciona enquanto não existe nenhum usuário
@@ -51,7 +51,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   r.post('/login', auth.login);
   r.post('/logout', auth.logout);
   r.use(auth.exigirLogin);
-  // Visualizador: só o que a Tela do mapa usa (estado, sessão). Todo o resto — eventos, detalhes de CLP,
+  // Monitor (papel 'visualizador'): só o que as telas de monitoramento usam (estado, sessão). Todo o resto — eventos, detalhes de CLP,
   // troca de senha etc. — responde 403, mesmo chamando a API direto.
   const ROTAS_VISUALIZADOR = new Set(['GET /me', 'GET /estado']);
   r.use((req, res, next) => {
@@ -624,9 +624,10 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   });
 
   // ------------------------------------------------------------------ histórico dos pontos analógicos
-  // operador/admin leem qualquer AI; o visualizador (TV da Tela do mapa) só os pontos que estão num grupo de gráficos
+  // o admin lê qualquer AI; o visualizador (TV da Tela do mapa) só os pontos que estão num grupo de gráficos
   const historicoPermitido = async (req, res, next) => {
-    if (req.usuario.papel !== 'visualizador') return operador(req, res, next);
+    if (req.usuario.papel !== 'visualizador') return admin(req, res, next);
+    if (!podeTela(req.usuario, 'mapa')) return res.status(403).json({ erro: 'Permissão insuficiente' });
     const { rows: [p] } = await db.query('SELECT grupo_id FROM pontos WHERE id = $1', [req.params.id]);
     if (!p?.grupo_id) return res.status(403).json({ erro: 'Permissão insuficiente' });
     next();
@@ -656,7 +657,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   });
 
   // ------------------------------------------------------------------ comando de saídas
-  r.post('/pontos/:id/comando', operador, async (req, res) => {
+  r.post('/pontos/:id/comando', admin, async (req, res) => {
     const { rows } = await db.query(
       `SELECT p.*, d.nome AS dispositivo, d.ativo AS disp_ativo, s.ativo AS local_ativo
          FROM pontos p JOIN dispositivos d ON d.id = p.dispositivo_id
@@ -699,7 +700,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   });
 
   // ------------------------------------------------------------------ comandos de rede (NI / VM / M)
-  r.post('/comandos/:id/acionar', operador, async (req, res) => {
+  r.post('/comandos/:id/acionar', admin, async (req, res) => {
     const { rows } = await db.query(
       `SELECT c.*, d.nome AS dispositivo, d.ativo AS disp_ativo, s.ativo AS local_ativo
          FROM comandos c JOIN dispositivos d ON d.id = c.dispositivo_id
@@ -765,7 +766,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     res.json(rows);
   });
 
-  r.post('/eventos/:id/reconhecer', operador, async (req, res) => {
+  r.post('/eventos/:id/reconhecer', admin, async (req, res) => {
     await db.query(
       'UPDATE eventos SET reconhecido = TRUE, reconhecido_por = $2, reconhecido_em = now() WHERE id = $1 AND NOT reconhecido',
       [req.params.id, req.usuario.id]
@@ -774,7 +775,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     notificar('eventos', {});
   });
 
-  r.post('/eventos/reconhecer-todos', operador, async (req, res) => {
+  r.post('/eventos/reconhecer-todos', admin, async (req, res) => {
     const { rowCount } = await db.query(
       "UPDATE eventos SET reconhecido = TRUE, reconhecido_por = $1, reconhecido_em = now() WHERE tipo = 'alarme' AND NOT reconhecido",
       [req.usuario.id]
@@ -785,7 +786,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
 
   // ------------------------------------------------------------------ usuários
   r.get('/usuarios', admin, async (_req, res) => {
-    const { rows } = await db.query('SELECT id, nome, login, papel, criado_em FROM usuarios ORDER BY nome');
+    const { rows } = await db.query('SELECT id, nome, login, papel, telas, criado_em FROM usuarios ORDER BY nome');
     res.json(rows);
   });
 
@@ -793,9 +794,12 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     const { nome, login, senha, papel } = req.body;
     exigir(texto(nome) && texto(login), 'Informe nome e login');
     exigir(senha && senha.length >= 6, 'A senha deve ter pelo menos 6 caracteres');
+    exigir(!papel || ['admin', 'visualizador'].includes(papel), 'Perfil inválido');
+    const telas = telasDoCadastro(papel || 'visualizador', req.body.telas);
+    exigir(telas, 'Marque ao menos uma tela para o Monitor');
     const { rows } = await db.query(
-      'INSERT INTO usuarios (nome, login, senha_hash, papel) VALUES ($1,$2,$3,$4) RETURNING id, nome, login, papel',
-      [texto(nome), texto(login), auth.hashSenha(senha), papel || 'operador']
+      'INSERT INTO usuarios (nome, login, senha_hash, papel, telas) VALUES ($1,$2,$3,$4,$5) RETURNING id, nome, login, papel, telas',
+      [texto(nome), texto(login), auth.hashSenha(senha), papel || 'visualizador', telas]
     );
     res.status(201).json(rows[0]);
   });
@@ -804,9 +808,12 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     const { nome, login, senha, papel } = req.body;
     exigir(texto(nome) && texto(login), 'Informe nome e login');
     if (senha) exigir(senha.length >= 6, 'A senha deve ter pelo menos 6 caracteres');
+    exigir(!papel || ['admin', 'visualizador'].includes(papel), 'Perfil inválido');
+    const telas = telasDoCadastro(papel || 'visualizador', req.body.telas);
+    exigir(telas, 'Marque ao menos uma tela para o Monitor');
     await db.query(
-      `UPDATE usuarios SET nome = $2, login = $3, papel = $4, senha_hash = COALESCE($5, senha_hash) WHERE id = $1`,
-      [req.params.id, texto(nome), texto(login), papel || 'operador', senha ? auth.hashSenha(senha) : null]
+      `UPDATE usuarios SET nome = $2, login = $3, papel = $4, senha_hash = COALESCE($5, senha_hash), telas = $6 WHERE id = $1`,
+      [req.params.id, texto(nome), texto(login), papel || 'visualizador', senha ? auth.hashSenha(senha) : null, telas]
     );
     res.json({ ok: true });
   });
@@ -921,7 +928,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   }
 
   // antes de /cameras/:id. { id: responde? } das câmeras ativas do local (modo lista da tela Câmeras)
-  r.get('/cameras/situacao', operador, async (req, res) => {
+  r.get('/cameras/situacao', admin, async (req, res) => {
     const { rows } = await db.query('SELECT id, url FROM cameras WHERE ativo AND local_id = $1', [Number(req.query.local_id) || 0]);
     res.json(Object.fromEntries(await Promise.all(rows.map(async (c) => [c.id, await cameraResponde(c.url)]))));
   });
@@ -982,7 +989,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     await cx.query('INSERT INTO grupos_camera_itens (grupo_id, camera_id) SELECT $1, unnest($2::int[])', [grupoId, lista]);
   }
 
-  r.post('/grupos-camera', operador, async (req, res) => {
+  r.post('/grupos-camera', admin, async (req, res) => {
     const g = validarGrupoCameras(req.body, exigir);
     const localId = Number(req.body.local_id);
     exigir(Number.isInteger(localId) && localId > 0, 'Informe o local do grupo');
@@ -995,7 +1002,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     notificar('config', {});
   });
 
-  r.put('/grupos-camera/:id', operador, async (req, res) => {
+  r.put('/grupos-camera/:id', admin, async (req, res) => {
     const g = validarGrupoCameras(req.body, exigir);
     const grupo = await db.transacao(async (cx) => {
       const { rows } = await cx.query('UPDATE grupos_camera SET nome = $2 WHERE id = $1 RETURNING id, local_id', [req.params.id, g.nome]);
@@ -1007,7 +1014,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     notificar('config', {});
   });
 
-  r.delete('/grupos-camera/:id', operador, async (req, res) => {
+  r.delete('/grupos-camera/:id', admin, async (req, res) => {
     await db.query('DELETE FROM grupos_camera WHERE id = $1', [req.params.id]);
     res.json({ ok: true });
     notificar('config', {});

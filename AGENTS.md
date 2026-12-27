@@ -82,9 +82,9 @@ Cada local tem `cameras` (RTSP) e cada câmera tem `camera_gatilhos` (ponto que 
   idempotente (`CREATE ... IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`), pois o
   arquivo roda inteiro em toda inicialização e precisa funcionar em bancos já existentes.
 - **API**: validação com `exigir(cond, msg)` (gera HTTP 400 com `{ erro }`); erros não tratados viram
-  500 "Erro interno". Proteja rotas com `admin` / `operador` (`auth.exigirPapel`). Perfis:
-  `admin` > `operador` > `visualizador`. O visualizador só usa as telas dedicadas (`TELAS_DEDICADAS` em `app.js`: `/mon/mapa` e
-  `/mon/cameras`); na API, só `GET /me`, `GET /estado`, o vídeo em `/ws/camera/:id` e o histórico (`/pontos/:id/historico`)
+  500 "Erro interno". Proteja rotas com `admin` (`auth.exigirPapel`). Perfis:
+  `admin` > `visualizador`. O visualizador (**"Monitor"** na interface) só usa as telas dedicadas marcadas em
+  `usuarios.telas` (`/mon/mapa`, `/mon/cameras` e os atalhos `/mon`; regras em `src/telas.js`); na API, só `GET /me`, `GET /estado`, o vídeo em `/ws/camera/:id` e o histórico (`/pontos/:id/historico`)
   dos pontos que pertencem a um grupo de gráficos.
 - **Cards da Tela do mapa**: 10 posições (0–4 esquerda, 5–9 direita). Ponto avulso ocupa 1; **grupo de gráficos**
   (`grupos_grafico`, `pontos.grupo_id`) ocupa 2 seguidas na mesma coluna. Toda regra de posição/troca fica em

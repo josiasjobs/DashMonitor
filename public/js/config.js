@@ -204,13 +204,18 @@ async function aoEscolherBackup(e) {
   } catch (err) { toast(err.message, 'erro', 8000); }
 }
 
+const PERFIS = { admin: 'Administrador', visualizador: 'Monitor' };
+const TELAS_MONITOR = { mapa: 'Mapa', cameras: 'Câmeras' };
+const descreverPerfil = (u) => esc(PERFIS[u.papel] || u.papel) + (u.papel === 'visualizador'
+  ? `<div class="mudo pequeno">${(u.telas || []).map((t) => TELAS_MONITOR[t]).join(', ')}</div>` : '');
+
 async function abaUsuarios() {
   let lista = [];
   try { lista = await api('/usuarios'); } catch (err) { toast(err.message, 'erro'); }
   return cartao('Usuários', '<button class="btn primario" data-novo="usuario">+ Novo usuário</button>', `
-    <p class="mudo pequeno" style="margin-top:-6px"><b>Administrador</b>: tudo · <b>Operador</b>: comandar saídas e reconhecer alarmes · <b>Visualizador</b>: acessa somente a Tela do mapa (sem menus)</p>
+    <p class="mudo pequeno" style="margin-top:-6px"><b>Administrador</b>: tudo · <b>Monitor</b>: acessa somente as telas de monitoramento marcadas (sem menus)</p>
     <div class="tabela-wrap"><table><thead><tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Criado em</th><th></th></tr></thead><tbody>
-    ${lista.map((u) => `<tr data-usuario='${esc(JSON.stringify(u))}'><td>${esc(u.nome)}</td><td class="mono">${esc(u.login)}</td><td>${esc(u.papel)}</td>
+    ${lista.map((u) => `<tr data-usuario='${esc(JSON.stringify(u))}'><td>${esc(u.nome)}</td><td class="mono">${esc(u.login)}</td><td>${descreverPerfil(u)}</td>
       <td class="pequeno">${dataHora(u.criado_em)}</td>
       <td style="text-align:right;white-space:nowrap"><button class="btn pequeno" data-editar="usuario:${u.id}">Editar</button>
       ${u.id !== store.usuario.id ? `<button class="btn pequeno perigo" data-excluir="usuario:${u.id}">Excluir</button>` : ''}</td></tr>`).join('')}
@@ -326,16 +331,23 @@ function formEdificio(id) {
 
 function formUsuario(u) {
   const id = u?.id;
-  u = u || { papel: 'operador' };
-  modalForm(id ? 'Editar usuário' : 'Novo usuário', `
+  u = u || { papel: 'visualizador' };
+  const telas = u.telas || Object.keys(TELAS_MONITOR);
+  const c = modalForm(id ? 'Editar usuário' : 'Novo usuário', `
     <label>Nome <input name="nome" value="${esc(u.nome || '')}" required></label>
     <label>Login <input name="login" value="${esc(u.login || '')}" required autocomplete="off"></label>
-    <label>Perfil <select name="papel">${['admin', 'operador', 'visualizador'].map((p) => `<option ${p === u.papel ? 'selected' : ''}>${p}</option>`).join('')}</select></label>
+    <label>Perfil <select name="papel">${Object.entries(PERFIS).map(([k, v]) => `<option value="${k}" ${k === u.papel ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    <fieldset class="telas-monitor" ${u.papel === 'visualizador' ? '' : 'hidden'}><legend>Telas liberadas</legend>
+      ${Object.entries(TELAS_MONITOR).map(([k, v]) => `<label><input type="checkbox" name="telas" value="${k}" ${telas.includes(k) ? 'checked' : ''}> ${v}</label>`).join('')}
+    </fieldset>
     <label>${id ? 'Nova senha (deixe em branco para manter)' : 'Senha'} <input name="senha" type="password" autocomplete="new-password" ${id ? '' : 'required'}></label>`,
   async (f) => {
-    const corpo = { nome: f.nome.value, login: f.login.value, papel: f.papel.value, senha: f.senha.value || undefined };
+    const corpo = { nome: f.nome.value, login: f.login.value, papel: f.papel.value, senha: f.senha.value || undefined,
+      telas: [...f.querySelectorAll('[name=telas]:checked')].map((i) => i.value) };
     await api(id ? `/usuarios/${id}` : '/usuarios', { metodo: id ? 'PUT' : 'POST', corpo });
   });
+  const perfil = c.querySelector('[name=papel]');
+  perfil.addEventListener('change', () => { c.querySelector('.telas-monitor').hidden = perfil.value !== 'visualizador'; });
 }
 
 // ------------------------------------------------------------------ formulário do CLP

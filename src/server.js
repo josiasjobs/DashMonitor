@@ -6,6 +6,7 @@ const { WebSocketServer } = require('ws');
 const config = require('./config');
 const db = require('./db');
 const auth = require('./auth');
+const { podeTela } = require('./telas');
 const criarApi = require('./routes/api');
 const { ServicoModbus } = require('./modbus/poller');
 const { ServicoCameras } = require('./cameras/servico');
@@ -42,13 +43,21 @@ async function main() {
   app.use(express.static(publico));
   app.use(spa(publico));
 
+  // monitor sem a Tela de câmeras só recebe o vídeo das câmeras que a Tela do mapa abre por gatilho
+
+  const podeVerCamera = async (usuario, cameraId) => podeTela(usuario, 'cameras')
+
+    || (await db.query('SELECT 1 FROM camera_gatilhos WHERE camera_id = $1 LIMIT 1', [cameraId])).rows.length > 0;
+
+
   // vídeo das câmeras: um WebSocket por câmera aberta no navegador (/ws/camera/<id>), separado do /ws
   // para não receber as mensagens de notificar(); cada mensagem binária é um quadro JPEG
   const wssCameras = new WebSocketServer({ noServer: true });
 
   server.on('upgrade', (req, socket, head) => {
     const camera = /^\/ws\/camera\/(\d+)$/.exec(req.url);
-    if ((req.url !== '/ws' && !camera) || !auth.usuarioDaRequisicao(req)) {
+    const usuario = auth.usuarioDaRequisicao(req);
+    if ((req.url !== '/ws' && !camera) || !usuario) {
       socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
       return socket.destroy();
     }
@@ -57,7 +66,9 @@ async function main() {
         ws.vivo = true;
         ws.on('pong', () => { ws.vivo = true; });
         ws.on('error', () => {});
-        cameras.assistir(Number(camera[1]), ws).catch((e) => { console.error('[camera]', e.message); ws.close(1011); });
+        podeVerCamera(usuario, Number(camera[1]))
+          .then((pode) => (pode ? cameras.assistir(Number(camera[1]), ws) : ws.close(4404)))
+          .catch((e) => { console.error('[camera]', e.message); ws.close(1011); });
       });
     }
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));

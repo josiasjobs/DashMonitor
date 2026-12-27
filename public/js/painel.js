@@ -96,8 +96,8 @@ function cartaoDispositivo(d) {
 function linhaPonto(p, d) {
   const s = statusPonto(p, d);
   const led = { on: 'on', al: 'al', nd: 'nd', of: 'nd', off: '' }[s];
-  const podeComandar = p.tipo_io === 'Q' && p.permite_comando && store.pode('operador') && d.online;
-  const grafico = p.tipo_io === 'AI' && store.pode('operador');
+  const podeComandar = p.tipo_io === 'Q' && p.permite_comando && store.pode('admin') && d.online;
+  const grafico = p.tipo_io === 'AI' && store.pode('admin');
   return `<div class="io ${s === 'al' ? 'alarme' : ''}" ${grafico ? `data-grafico="${p.id}" style="cursor:pointer"` : ''} title="${esc(NOMES_CATEGORIA[p.categoria] || '')}${grafico ? ' · clique para ver o gráfico' : ''} · atualizado ${dataHora(p.atualizado_em)}">
     <span class="end">${p.tipo_io}${p.numero}</span><span class="led ${led}"></span>
     <span class="nome">${esc(p.nome || NOMES_CATEGORIA[p.categoria] || '')}</span>
@@ -117,10 +117,10 @@ function desenharEventos() {
     : '<div class="vazio">Sem eventos registrados.</div>';
 }
 
-/** Botões dos comandos de rede (NI) do CLP — só para operador/admin com o CLP em coleta e online. */
+/** Botões dos comandos de rede (NI) do CLP — só para o admin com o CLP em coleta e online. */
 export function botoesComandos(d) {
   const cmds = store.comandosDo(d.id);
-  if (!cmds.length || !store.pode('operador') || !d.monitorando || !d.online) return '';
+  if (!cmds.length || !store.pode('admin') || !d.monitorando || !d.online) return '';
   return `<div class="comandos-rede">${cmds.map((c) => c.pulso_ms
     ? `<button class="btn pequeno" data-cmd-rede="${c.id}" data-valor="1" title="${esc(c.endereco)} · pulso de ${segundos(c.pulso_ms)} s">${esc(c.nome)}</button>`
     : `<span class="grupo"><span class="pequeno">${esc(c.nome)}</span>

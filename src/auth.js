@@ -53,7 +53,9 @@ function lerCookie(req, nome) {
 }
 
 function usuarioDaRequisicao(req) {
-  return verificar(lerCookie(req, COOKIE));
+  const u = verificar(lerCookie(req, COOKIE));
+  // sessão de um perfil que não existe mais (ex.: 'operador') exige novo login
+  return u && Object.hasOwn(NIVEL, u.papel) ? u : null;
 }
 
 async function login(req, res) {
@@ -68,9 +70,9 @@ async function login(req, res) {
 
 /** Grava o cookie de sessão e responde com o usuário. */
 function abrirSessao(res, u) {
-  const sessao = { id: u.id, nome: u.nome, login: u.login, papel: u.papel, exp: Date.now() + VALIDADE_MS };
+  const sessao = { id: u.id, nome: u.nome, login: u.login, papel: u.papel, telas: u.telas, exp: Date.now() + VALIDADE_MS };
   res.setHeader('Set-Cookie', `${COOKIE}=${encodeURIComponent(assinar(sessao))}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${VALIDADE_MS / 1000}`);
-  res.json({ id: u.id, nome: u.nome, login: u.login, papel: u.papel });
+  res.json({ id: u.id, nome: u.nome, login: u.login, papel: u.papel, telas: u.telas });
 }
 
 function logout(_req, res) {
@@ -85,7 +87,7 @@ function exigirLogin(req, res, next) {
   next();
 }
 
-const NIVEL = { visualizador: 0, operador: 1, admin: 2 };
+const NIVEL = { visualizador: 0, admin: 1 };
 function exigirPapel(papel) {
   return (req, res, next) => {
     if (!req.usuario || NIVEL[req.usuario.papel] < NIVEL[papel]) {
