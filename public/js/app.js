@@ -86,6 +86,23 @@ document.getElementById('btn-sair').addEventListener('click', async () => {
   mostrarLogin();
 });
 
+// Recolher o menu lateral (só ícones); no celular o menu é a barra inferior e o botão não aparece
+const btnMenu = document.getElementById('btn-menu');
+function recolherMenu(recolhido) {
+  document.getElementById('app').classList.toggle('recolhido', recolhido);
+  btnMenu.setAttribute('aria-expanded', String(!recolhido));
+  btnMenu.title = recolhido ? 'Expandir menu' : 'Recolher menu';
+  btnMenu.setAttribute('aria-label', btnMenu.title);
+  // recolhido, o nome de cada item aparece ao passar o mouse
+  for (const link of document.querySelectorAll('.lateral nav a')) link.title = recolhido ? link.querySelector('.rotulo').textContent : '';
+}
+btnMenu.addEventListener('click', () => {
+  const recolhido = !document.getElementById('app').classList.contains('recolhido');
+  armazenar('menuRecolhido', recolhido);
+  recolherMenu(recolhido);
+});
+recolherMenu(armazenado('menuRecolhido', false));
+
 const btnSom = document.getElementById('btn-som');
 function atualizarBotaoSom() {
   btnSom.textContent = store.som ? '🔔' : '🔕';
