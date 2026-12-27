@@ -83,10 +83,15 @@ function nomeImagem(url) {
  * Leva um backup antigo ao layout atual (sem alterar o objeto recebido). Versão 1 tinha 4 cards por lado (0–3 esquerda,
  * 4–7 direita); agora são 5 (0–4 / 5–9), então a coluna direita (>= 4) sobe uma posição — a mesma migração do schema.sql.
  * Até a versão 2 a tabela "locais" e as colunas "local_id" tinham outros nomes.
+ * Em qualquer versão, ponto sem a marca "card" (backup anterior à coluna) fica marcado se tinha posição.
  */
 function adaptar(b) {
-  if (!b || typeof b !== 'object' || !(b.versao < VERSAO) || !b.tabelas || typeof b.tabelas !== 'object') return b;
+  if (!b || typeof b !== 'object' || !b.tabelas || typeof b.tabelas !== 'object') return b;
   const tabelas = { ...b.tabelas };
+  if (Array.isArray(tabelas.pontos)) {
+    tabelas.pontos = tabelas.pontos.map((p) => (p && typeof p === 'object' && !('card' in p) ? { ...p, card: Number.isInteger(p.card_posicao) } : p));
+  }
+  if (!(b.versao < VERSAO)) return { ...b, tabelas };
   if (b.versao < 2 && Array.isArray(tabelas.pontos)) {
     tabelas.pontos = tabelas.pontos.map((p) => (Number.isInteger(p.card_posicao) && p.card_posicao >= 4 ? { ...p, card_posicao: p.card_posicao + 1 } : p));
   }

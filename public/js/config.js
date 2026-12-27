@@ -385,9 +385,9 @@ async function formDispositivo(id) {
     <div>
       <h3 style="margin-bottom:4px">Entradas e saídas</h3>
       <p class="mudo pequeno" style="margin:0 0 8px">Marque quais I/O serão monitorados. Somente os marcados terão status gravado no PostgreSQL, aparecerão nas telas e gerarão eventos.
-        <b>Card</b>: mostra o status em um card lateral do Painel de monitoramento (até 8 por local; o lado é escolhido automaticamente e pode ser trocado na própria tela).</p>
+        <b>Card</b>: disponível para os cards do Painel de monitoramento.</p>
       <div class="tabela-wrap"><table class="io-tabela">
-        <thead><tr><th title="Monitorar">Mon.</th><th>I/O</th><th>Nome / função</th><th>Categoria</th><th title="Inverter lógica (contato NF)">Inv.</th><th>Alarme</th><th title="Crítico: em alarme, mostra um banner e uma faixa vermelha piscando em volta do mapa">Crít.</th><th>Texto ligado</th><th>Texto desligado</th><th title="Permitir comando remoto">Cmd.</th><th title="Exibir o status em um card lateral do Painel de monitoramento (máx. 8 por local: 4 à esquerda e 4 à direita)">Card</th></tr></thead>
+        <thead><tr><th title="Monitorar">Mon.</th><th>I/O</th><th>Nome / função</th><th>Categoria</th><th title="Inverter lógica (contato NF)">Inv.</th><th>Alarme</th><th title="Crítico: em alarme, mostra um banner e uma faixa vermelha piscando em volta do mapa">Crít.</th><th>Texto ligado</th><th>Texto desligado</th><th title="Permitir comando remoto">Cmd.</th><th title="Card: disponível para os cards do Painel de monitoramento">Card</th></tr></thead>
         <tbody>${linhasIO(d.expansoes, d.pontos)}</tbody></table></div>
     </div>
     <div>
@@ -398,7 +398,7 @@ async function formDispositivo(id) {
         A <b>escala mín./máx.</b> (opcional) é a faixa real da grandeza, ex.: 0 a 100 m³; quando todos os pontos de um grupo de gráficos a têm, o card do Painel de monitoramento mostra o nível atual em tubos verticais em vez do histórico.
         O valor lido aparece ao lado do endereço (bruto → convertido).</p>
       <div class="tabela-wrap"><table class="io-tabela">
-        <thead><tr><th title="Monitorar">Mon.</th><th>AI</th><th>Nome / função</th><th>Categoria</th><th title="Gain do bloco analógico">Ganho</th><th title="Offset do bloco analógico">Offset</th><th>Unid.</th><th title="Casas decimais (0–4)">Casas</th><th title="Valor mínimo real da grandeza (base do indicador de nível vertical no Painel de monitoramento, nos grupos de gráficos). Preencha junto com a escala máxima">Escala mín.</th><th title="Valor máximo real da grandeza (topo do indicador de nível). Preencha junto com a escala mínima">Escala máx.</th><th title="Alarme quando o valor ficar menor ou igual a este limite">Alarme abaixo de</th><th title="Alarme quando o valor ficar maior ou igual a este limite">Alarme acima de</th><th title="Quanto o valor precisa voltar do limite para o alarme normalizar">Histerese</th><th title="Crítico: em alarme, mostra um banner e uma faixa vermelha piscando em volta do mapa">Crít.</th><th title="Exibir o valor em um card lateral do Painel de monitoramento">Card</th></tr></thead>
+        <thead><tr><th title="Monitorar">Mon.</th><th>AI</th><th>Nome / função</th><th>Categoria</th><th title="Gain do bloco analógico">Ganho</th><th title="Offset do bloco analógico">Offset</th><th>Unid.</th><th title="Casas decimais (0–4)">Casas</th><th title="Valor mínimo real da grandeza (base do indicador de nível vertical no Painel de monitoramento, nos grupos de gráficos). Preencha junto com a escala máxima">Escala mín.</th><th title="Valor máximo real da grandeza (topo do indicador de nível). Preencha junto com a escala mínima">Escala máx.</th><th title="Alarme quando o valor ficar menor ou igual a este limite">Alarme abaixo de</th><th title="Alarme quando o valor ficar maior ou igual a este limite">Alarme acima de</th><th title="Quanto o valor precisa voltar do limite para o alarme normalizar">Histerese</th><th title="Crítico: em alarme, mostra um banner e uma faixa vermelha piscando em volta do mapa">Crít.</th><th title="Card: disponível para os cards do Painel de monitoramento">Card</th></tr></thead>
         <tbody id="analogicas">${linhasAI(d.pontos)}</tbody></table></div>
     </div>
     <div>
@@ -522,9 +522,8 @@ function linhasIO(expansoes, pontos) {
   const lista = [...Array.from({ length: nI }, (_, i) => ['I', i + 1]), ...Array.from({ length: nQ }, (_, i) => ['Q', i + 1])];
   return lista.map(([t, n]) => {
     const p = pontos.find((x) => x.tipo_io === t && x.numero === n) || { categoria: 'generico', alarme_quando: 'nunca', texto_ligado: 'Ligado', texto_desligado: 'Desligado' };
-    // `card` vem da própria tabela (ao refazê-la); `card_posicao` vem do servidor
+    // `card_posicao` é só a posição na arrumação padrão (nula quando o card não coube nela)
     const temPosicao = p.card_posicao !== null && p.card_posicao !== undefined;
-    const card = p.card ?? temPosicao;
     return `<tr data-io="${t}${n}" data-card-posicao="${temPosicao ? p.card_posicao : ''}" class="${p.monitorar ? '' : 'desativado'}">
       <td><input type="checkbox" name="monitorar" ${p.monitorar ? 'checked' : ''} title="Monitorar"></td>
       <td class="end" title="${(t === 'I' ? n > 8 : n > 4) ? 'Módulo de expansão DM8' : 'CPU LOGO!'}">${t}${n}${(t === 'I' ? n > 8 : n > 4) ? '<sup class="mudo">DM8</sup>' : ''} <span class="leitura" data-leitura></span></td>
@@ -549,8 +548,8 @@ function linhasIO(expansoes, pontos) {
           value="${p.pulso_s ?? (p.pulso_ms ? p.pulso_ms / 1000 : '')}" ${p.permite_comando ? '' : 'disabled'}
           title="Pulso em segundos (ex.: 1,5 para portão): o botão vira &quot;Acionar&quot;, liga a saída e ela desliga sozinha. Vazio = Ligar/Desligar mantido.">`
         : '<span class="mudo">—</span>'}</td>
-      <td style="text-align:center;white-space:nowrap"><input type="checkbox" name="card" ${card ? 'checked' : ''} title="Exibir em um card lateral do Painel de monitoramento">${
-        temPosicao ? ` <span class="mudo pequeno mono" title="Posição atual no Painel de monitoramento">${p.card_posicao < 4 ? 'E' : 'D'}${(p.card_posicao % 4) + 1}</span>` : ''}</td>
+      <td style="text-align:center;white-space:nowrap"><input type="checkbox" name="card" ${p.card ? 'checked' : ''} title="Card: disponível para os cards do Painel de monitoramento">${
+        temPosicao ? ` <span class="mudo pequeno mono" title="Posição na arrumação padrão do Painel de monitoramento">${p.card_posicao < 5 ? 'E' : 'D'}${(p.card_posicao % 5) + 1}</span>` : ''}</td>
     </tr>`;
   }).join('');
 }
@@ -569,9 +568,7 @@ function linhasAI(pontos) {
   return Array.from({ length: NUMERO_AI }, (_, i) => i + 1).map((n) => {
     const existente = pontos.find((x) => x.tipo_io === 'AI' && x.numero === n);
     const p = existente || { categoria: 'temperatura', ganho: 1, offset_valor: 0, casas: 1, histerese: 0, unidade: UNIDADE_PADRAO.temperatura };
-    const temPosicao = p.card_posicao !== null && p.card_posicao !== undefined;
-    const card = p.card ?? temPosicao;
-    return `<tr data-ai="${n}" ${existente?.id || p.existe ? 'data-existe="1"' : ''} data-card-posicao="${temPosicao ? p.card_posicao : ''}" class="${p.monitorar ? '' : 'desativado'}">
+    return `<tr data-ai="${n}" ${existente?.id || p.existe ? 'data-existe="1"' : ''} class="${p.monitorar ? '' : 'desativado'}">
       <td><input type="checkbox" name="monitorar" ${p.monitorar ? 'checked' : ''} title="Monitorar"></td>
       <td class="end">AI${n}<span class="mudo pequeno mono" data-leitura-ai style="display:block;font-weight:400;white-space:nowrap"></span></td>
       <td><input name="nome" value="${esc(p.nome || '')}" placeholder="Ex.: Temperatura do boiler" style="min-width:130px"></td>
@@ -586,7 +583,7 @@ function linhasAI(pontos) {
       <td>${campoNumero('alarme_alto', p.alarme_alto)}</td>
       <td>${campoNumero('histerese', p.histerese || '', 70, 'Vazio = sem histerese')}</td>
       <td style="text-align:center"><input type="checkbox" name="critico" ${p.critico ? 'checked' : ''} title="Crítico: em alarme, mostra banner e faixa vermelha piscando no mapa (exige um limite de alarme)"></td>
-      <td style="text-align:center"><input type="checkbox" name="card" ${card && !p.grupo_id ? 'checked' : ''} ${p.grupo_id ? 'disabled' : ''} title="${p.grupo_id ? 'Este ponto está num grupo de gráficos (card duplo)' : 'Exibir em um card lateral do Painel de monitoramento'}"></td>
+      <td style="text-align:center"><input type="checkbox" name="card" ${p.card && !p.grupo_id ? 'checked' : ''} ${p.grupo_id ? 'disabled' : ''} title="${p.grupo_id ? 'Este ponto está num grupo de gráficos (card duplo)' : 'Card: disponível para os cards do Painel de monitoramento'}"></td>
     </tr>`;
   }).join('');
 }

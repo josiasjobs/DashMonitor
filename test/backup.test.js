@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const B = require('../src/backup');
+const { adaptar } = B;
 
 const base = (versao, extra = {}) => ({
   formato: 'dashmonitor-config', versao, gerado_em: '2026-11-30T00:00:00Z', imagens: {},
@@ -81,4 +82,10 @@ test('backup com grupos de câmeras é válido; sem eles (antigo) continua váli
 test('item de grupo que aponta para câmera ou grupo inexistente invalida o backup', () => {
   assert.throws(() => B.validar(comGrupoCameras([{ id: 1, grupo_id: 4, camera_id: 99 }])), /cameras inexistente/);
   assert.throws(() => B.validar(comGrupoCameras([{ id: 1, grupo_id: 99, camera_id: 7 }])), /grupos_camera inexistente/);
+});
+
+test('adaptar: backup sem pontos.card marca os que têm posição', () => {
+  const b = { versao: 3, tabelas: { pontos: [{ id: 1, card_posicao: 2 }, { id: 2, card_posicao: null }, { id: 3, card_posicao: null, card: true }] } };
+  assert.deepStrictEqual(adaptar(b).tabelas.pontos.map((p) => p.card), [true, false, true]);
+  assert.strictEqual('card' in b.tabelas.pontos[0], false); // o objeto recebido não muda
 });

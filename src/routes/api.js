@@ -244,11 +244,11 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
       modelo: texto(b.modelo) || 'LOGO! 12/24RCE (6ED1052-1MD08-0BA2)', ativo: b.ativo !== false };
   }
 
-  /** Itens (pontos com card e grupos de gráficos) do local, no formato de src/cards.js. */
+  /** Itens (pontos marcados como card e grupos de gráficos) do local, no formato de src/cards.js. */
   async function itensDoLocal(cx, localId) {
     const { rows: pts } = await cx.query(
       `SELECT p.id, p.card_posicao FROM pontos p JOIN dispositivos d ON d.id = p.dispositivo_id
-       JOIN edificios e ON e.id = d.edificio_id WHERE e.local_id = $1 AND p.card_posicao IS NOT NULL`, [localId]);
+       JOIN edificios e ON e.id = d.edificio_id WHERE e.local_id = $1 AND p.card AND p.monitorar AND p.grupo_id IS NULL`, [localId]);
     const { rows: grs } = await cx.query(
       `SELECT g.id, g.card_posicao FROM grupos_grafico g JOIN dispositivos d ON d.id = g.dispositivo_id
        JOIN edificios e ON e.id = d.edificio_id WHERE e.local_id = $1`, [localId]);
@@ -268,15 +268,13 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   }
 
   /**
-   * Garante que os cards do local (pontos e grupos) tenham posição válida e sem sobreposição e dá posição aos pontos em
-   * `novos` (marcados como card, ainda sem posição) e aos grupos sem posição: esquerda 1–5 primeiro, depois direita 1–5.
+   * Garante que a arrumação padrão do local (pontos e grupos) tenha posições válidas e sem sobreposição e dá posição a quem
+   * ainda não tem: esquerda 1–5 primeiro, depois direita 1–5. Quem não couber fica sem posição.
    */
-  async function acomodarCards(cx, localId, novos = []) {
+  async function acomodarCards(cx, localId) {
     await cx.query('SELECT id FROM locais WHERE id = $1 FOR UPDATE', [localId]); // serializa alterações no local
     const itens = await itensDoLocal(cx, localId);
-    for (const id of novos) itens.push({ id: `p${id}`, posicao: null, tamanho: 1 });
-    const { atribuicoes, erro } = cards.acomodar(itens);
-    exigir(!erro, erro);
+    const { atribuicoes } = cards.acomodar(itens);
     await gravarPosicoes(cx, atribuicoes);
   }
 
@@ -290,7 +288,6 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     const lista = [];
     for (let n = 1; n <= qtd.entradas; n++) lista.push(['I', n]);
     for (let n = 1; n <= qtd.saidas; n++) lista.push(['Q', n]);
-    const novos = []; // pontos marcados como card que ainda não têm posição
     const { rows: [s] } = await cx.query(
       'SELECT e.local_id FROM dispositivos d JOIN edificios e ON e.id = d.edificio_id WHERE d.id = $1', [dispositivoId]);
     const camerasDoLocal = new Set((await cx.query('SELECT id FROM cameras WHERE local_id = $1', [s.local_id])).rows.map((c) => c.id));
@@ -306,8 +303,8 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
       exigir(!p.horario_ativo || horario.faixas.length > 0, `${tipo}${numero}: adicione pelo menos uma faixa de horário`);
       const { rows } = await cx.query(
         `INSERT INTO pontos (dispositivo_id, tipo_io, numero, nome, categoria, monitorar, inverter, alarme_quando,
-                             permite_comando, texto_ligado, texto_desligado, critico, pulso_ms, horario_ativo, horario)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$13,$14,$15,$16::jsonb)
+                             permite_comando, texto_ligado, texto_desligado, critico, pulso_ms, horario_ativo, horario, card)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$13,$14,$15,$16::jsonb,$12)
          ON CONFLICT (dispositivo_id, tipo_io, numero) DO UPDATE SET
            nome = EXCLUDED.nome, categoria = EXCLUDED.categoria, monitorar = EXCLUDED.monitorar,
            inverter = EXCLUDED.inverter, alarme_quando = EXCLUDED.alarme_quando,
@@ -316,18 +313,18 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
            horario_ativo = EXCLUDED.horario_ativo, horario = EXCLUDED.horario,
            fora_horario = CASE WHEN EXCLUDED.horario_ativo THEN pontos.fora_horario ELSE FALSE END,
            -- card só para pontos monitorados e marcados; a posição existente é mantida
-           card_posicao = CASE WHEN $12 AND EXCLUDED.monitorar THEN pontos.card_posicao ELSE NULL END,
+           card = EXCLUDED.card,
+           card_posicao = CASE WHEN EXCLUDED.card THEN pontos.card_posicao ELSE NULL END,
            -- se a lógica mudou, o status é recalculado na próxima leitura
            valor = CASE WHEN pontos.inverter <> EXCLUDED.inverter OR NOT EXCLUDED.monitorar THEN NULL ELSE pontos.valor END,
            em_alarme = CASE WHEN pontos.alarme_quando <> EXCLUDED.alarme_quando OR pontos.inverter <> EXCLUDED.inverter
                               OR NOT EXCLUDED.monitorar THEN FALSE ELSE pontos.em_alarme END
-         RETURNING id, card_posicao`,
+         RETURNING id`,
         [dispositivoId, tipo, numero, texto(p.nome), categoria, !!p.monitorar, !!p.inverter, alarme,
           tipo === 'Q' && !!p.permite_comando, texto(p.texto_ligado) || 'Ligado', texto(p.texto_desligado) || 'Desligado',
-          !!p.card, alarme !== 'nunca' && !!p.critico, tipo === 'Q' && p.permite_comando ? pulsoMs(p.pulso_ms, `Q${numero}`) : null,
+          !!(p.card && p.monitorar), alarme !== 'nunca' && !!p.critico, tipo === 'Q' && p.permite_comando ? pulsoMs(p.pulso_ms, `Q${numero}`) : null,
           !!p.horario_ativo, horario ? JSON.stringify(horario) : null]
       );
-      if (p.card && p.monitorar && rows[0].card_posicao === null) novos.push(rows[0].id);
       if (Array.isArray(p.gatilhos)) await salvarGatilhosPonto(cx, rows[0].id, `${tipo}${numero}`, p.gatilhos, camerasDoLocal);
     }
     // entradas analógicas (AI): as que não vieram no formulário são removidas do CLP
@@ -346,10 +343,10 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
         try { horario = horarios.normalizar(p.horario, rotulo); } catch (e) { throw new ErroValidacao(e.message); }
       }
       exigir(!p.horario_ativo || horario.faixas.length > 0, `${rotulo}: adicione pelo menos uma faixa de horário`);
-      const { rows } = await cx.query(
+      await cx.query(
         `INSERT INTO pontos (dispositivo_id, tipo_io, numero, nome, categoria, monitorar, alarme_quando, critico,
-                             horario_ativo, horario, ganho, offset_valor, unidade, casas, alarme_alto, alarme_baixo, histerese, escala_min, escala_max)
-         VALUES ($1,'AI',$2,$3,$4,$5,'nunca',$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15,$17,$18)
+                             horario_ativo, horario, ganho, offset_valor, unidade, casas, alarme_alto, alarme_baixo, histerese, escala_min, escala_max, card)
+         VALUES ($1,'AI',$2,$3,$4,$5,'nunca',$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15,$17,$18,$16)
          ON CONFLICT (dispositivo_id, tipo_io, numero) DO UPDATE SET
            nome = EXCLUDED.nome, categoria = EXCLUDED.categoria, monitorar = EXCLUDED.monitorar, critico = EXCLUDED.critico,
            horario_ativo = EXCLUDED.horario_ativo, horario = EXCLUDED.horario,
@@ -357,7 +354,8 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
            ganho = EXCLUDED.ganho, offset_valor = EXCLUDED.offset_valor, unidade = EXCLUDED.unidade, casas = EXCLUDED.casas,
            alarme_alto = EXCLUDED.alarme_alto, alarme_baixo = EXCLUDED.alarme_baixo, histerese = EXCLUDED.histerese,
            escala_min = EXCLUDED.escala_min, escala_max = EXCLUDED.escala_max,
-           card_posicao = CASE WHEN $16 AND EXCLUDED.monitorar AND pontos.grupo_id IS NULL THEN pontos.card_posicao ELSE NULL END,
+           card = EXCLUDED.card AND pontos.grupo_id IS NULL, -- ponto de grupo não é card avulso
+           card_posicao = CASE WHEN EXCLUDED.card AND pontos.grupo_id IS NULL THEN pontos.card_posicao ELSE NULL END,
            -- se a escala ou os limites mudaram, valor e alarme são recalculados na próxima leitura
            valor_num = CASE WHEN NOT EXCLUDED.monitorar OR pontos.ganho IS DISTINCT FROM EXCLUDED.ganho
                               OR pontos.offset_valor IS DISTINCT FROM EXCLUDED.offset_valor OR pontos.casas IS DISTINCT FROM EXCLUDED.casas
@@ -370,20 +368,18 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
            em_alarme = CASE WHEN NOT EXCLUDED.monitorar OR pontos.ganho IS DISTINCT FROM EXCLUDED.ganho
                               OR pontos.offset_valor IS DISTINCT FROM EXCLUDED.offset_valor OR pontos.casas IS DISTINCT FROM EXCLUDED.casas
                               OR pontos.alarme_alto IS DISTINCT FROM EXCLUDED.alarme_alto OR pontos.alarme_baixo IS DISTINCT FROM EXCLUDED.alarme_baixo
-                              OR pontos.histerese IS DISTINCT FROM EXCLUDED.histerese THEN FALSE ELSE pontos.em_alarme END
-         RETURNING id, card_posicao, grupo_id`,
+                              OR pontos.histerese IS DISTINCT FROM EXCLUDED.histerese THEN FALSE ELSE pontos.em_alarme END`,
         [dispositivoId, numero, texto(p.nome), categoria, !!p.monitorar,
           (a.alarme_alto !== null || a.alarme_baixo !== null) && !!p.critico, !!p.horario_ativo,
           horario ? JSON.stringify(horario) : null, a.ganho, a.offset_valor, a.unidade, a.casas,
-          a.alarme_alto, a.alarme_baixo, a.histerese, !!p.card, a.escala_min, a.escala_max]
+          a.alarme_alto, a.alarme_baixo, a.histerese, !!(p.card && p.monitorar), a.escala_min, a.escala_max]
       );
-      if (p.card && p.monitorar && rows[0].card_posicao === null && rows[0].grupo_id === null) novos.push(rows[0].id);
     }
     await cx.query(
       "DELETE FROM pontos WHERE dispositivo_id = $1 AND tipo_io = 'AI' AND NOT (numero = ANY($2::int[]))",
       [dispositivoId, [...numerosAI]]
     );
-    await acomodarCards(cx, s.local_id, novos);
+    await acomodarCards(cx, s.local_id);
   }
 
   /**
@@ -593,7 +589,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
       }
       for (const [ordem, id] of valor.pontoIds.entries()) {
         // ponto de grupo deixa de ser card avulso
-        await cx.query('UPDATE pontos SET grupo_id = $1, grupo_ordem = $2, card_posicao = NULL WHERE id = $3', [grupo.id, ordem, id]);
+        await cx.query('UPDATE pontos SET grupo_id = $1, grupo_ordem = $2, card = FALSE, card_posicao = NULL WHERE id = $3', [grupo.id, ordem, id]);
       }
       await acomodarCards(cx, d.local_id);
       return (await cx.query('SELECT id, dispositivo_id, nome, tipo, card_posicao FROM grupos_grafico WHERE id = $1', [grupo.id])).rows[0];
