@@ -15,6 +15,7 @@ let zoomEdicao = 1; // na edição, 100% = o maior tamanho em que a imagem cabe 
 let etiquetas = armazenado('mapaEtiquetas', true);
 
 const chave = (tipo, id) => `${tipo}:${id}`;
+const LIXEIRA = '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
 
 function render(el) {
   raiz = el;
@@ -133,8 +134,7 @@ function itemPaleta(tipo, id, nome, dica, svg, posicionado, ehClp) {
   return `<div class="paleta-item ${posicionado ? 'no-mapa' : 'pendente'} ${sel ? 'sel' : ''}" data-sel="${chave(tipo, id)}" title="${esc(dica)}">
     <span class="ic ${ehClp ? 'clp' : ''}">${svg}</span>
     <span class="nome">${esc(nome)}</span>
-    ${posicionado ? `<span class="marca-ok" role="img" aria-label="No mapa">✓</span>
-      <button class="btn pequeno fantasma" data-remover="${chave(tipo, id)}" title="Remover do mapa">✕</button>`
+    ${posicionado ? `<button class="btn pequeno fantasma" data-remover="${chave(tipo, id)}" title="Remover do mapa" aria-label="Remover do mapa">${LIXEIRA}</button>`
       : '<span class="marca-falta">Falta</span>'}
   </div>`;
 }

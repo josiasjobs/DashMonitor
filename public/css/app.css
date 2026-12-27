@@ -304,11 +304,12 @@ tr.pendente td { background: rgba(239, 68, 68, .08); }
 .paleta-item svg { width: 14px; height: 14px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .paleta-item .nome { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .paleta-item { min-height: 40px; }
-/* já no mapa: borda verde e ✓; ainda falta: contorno tracejado e etiqueta */
+/* já no mapa: borda verde; ainda falta: contorno tracejado e etiqueta */
 .paleta-item.no-mapa { border-left: 3px solid var(--ok); }
 .paleta-item.pendente { border: 1px dashed var(--aviso); background: transparent; }
 .paleta-item.pendente.sel { border: 1px solid var(--primario); background: #1e2a3b; }
-.marca-ok { color: var(--ok); font-weight: 700; }
+.paleta-item [data-remover] { display: grid; place-items: center; }
+.paleta-item [data-remover] svg { stroke: currentColor; }
 .marca-falta { flex: none; font-size: 11px; color: var(--aviso); border: 1px solid var(--aviso); border-radius: 20px; padding: 1px 8px; }
 .paleta-resumo { font-size: 12px; color: var(--texto-2); }
 .paleta-resumo .completo { color: var(--ok); }
