@@ -31,7 +31,7 @@
 
 ---
 
-### Tarefa 1: regras puras da arrumação (`src/layout.js`) e cards sem limite
+### Task 1: regras puras da arrumação (`src/layout.js`) e cards sem limite
 
 **Files:**
 - Create: `src/layout.js`, `test/layout.test.js`
@@ -114,7 +114,7 @@ Em `test/cards.test.js`, substituir os testes de "local cheio" e "grupo sem duas
 - [ ] **Passo 4:** `npm test` → tudo passa.
 - [ ] **Passo 5:** commit.
 
-### Tarefa 2: banco, backup e marca "Card" sem limite
+### Task 2: banco, backup e marca "Card" sem limite
 
 **Files:**
 - Modify: `db/schema.sql`, `src/backup.js` (`adaptar`), `src/routes/api.js` (`itensDoLocal`, `acomodarCards`, `salvarPontos`, salvar AI, `salvarGrupo`), `public/js/config.js`
@@ -167,7 +167,7 @@ test('adaptar: backup sem pontos.card marca os que têm posição', () => {
   - `config.js`: checkbox marcado por `p.card`; remover o bloqueio de quantidade ao marcar "Card" (handlers de `e.target.name === 'card'`); textos de ajuda passam a "Card: disponível para os cards do Painel de monitoramento"; o selo de posição usa `< 5 ? 'E' : 'D'` e `% 5 + 1`.
 - [ ] **Passo 5:** `npm test`, `node --check src/routes/api.js`, `node --input-type=module --check < public/js/config.js` → sem erros. Commit.
 
-### Tarefa 3: API — tela do usuário, arrumação, acionamento e permissões
+### Task 3: API — tela do usuário, arrumação, acionamento e permissões
 
 **Files:**
 - Create: `src/tela-usuario.js`
@@ -202,7 +202,7 @@ test('adaptar: backup sem pontos.card marca os que têm posição', () => {
 
 - [ ] **Passo 6:** commit.
 
-### Tarefa 4: interface — lista de escolha, card de comando e usuários
+### Task 4: interface — lista de escolha, card de comando e usuários
 
 **Files:**
 - Create: `public/js/card-escolha.js`
@@ -224,7 +224,7 @@ test('adaptar: backup sem pontos.card marca os que têm posição', () => {
 - [ ] **Passo 5:** `node --input-type=module --check` nos três módulos. Com o ambiente da Tarefa 3, pelo `playwright-cli`: como admin, liberar um comando ao Monitor; como Monitor, abrir `/mon/painel`, colocar o comando, acionar (confirmar) e ver o evento; arrastar um card; recarregar e conferir que persiste; admin vê a própria tela inalterada. Sem erros no console. Capturar uma imagem da lista e do card.
 - [ ] **Passo 6:** commit.
 
-### Tarefa 5: documentação
+### Task 5: documentação
 
 **Files:** Modify: `README.md`, `AGENTS.md`
 
