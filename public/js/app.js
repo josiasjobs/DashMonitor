@@ -128,11 +128,21 @@ btnMarca.addEventListener('click', alternarMenu);
 recolherMenu(armazenado('menuRecolhido', false));
 
 const btnSom = document.getElementById('btn-som');
+const textoSom = () => (store.som
+  ? { texto: '🔔', dica: 'Alerta sonoro ligado' } : { texto: '🔕', dica: 'Alerta sonoro desligado' });
+/** Atualiza o botão do topo e o das telas de monitoramento que tiverem um. */
 function atualizarBotaoSom() {
-  btnSom.textContent = store.som ? '🔔' : '🔕';
-  btnSom.title = store.som ? 'Alerta sonoro ligado' : 'Alerta sonoro desligado';
+  const { texto, dica } = textoSom();
+  for (const b of [btnSom, ...document.querySelectorAll('[data-acao="som"]')]) { b.textContent = texto; b.title = dica; }
 }
-btnSom.addEventListener('click', () => { store.som = !store.som; armazenar('som', store.som); atualizarBotaoSom(); if (store.som) bip(); });
+export const botaoSom = () => `<button class="btn icone" data-acao="som" title="${textoSom().dica}">${textoSom().texto}</button>`;
+export function alternarSom() {
+  store.som = !store.som;
+  armazenar('som', store.som);
+  atualizarBotaoSom();
+  if (store.som) bip();
+}
+btnSom.addEventListener('click', alternarSom);
 
 // Menu "Monitoramento": abre as telas dedicadas (sem menus) do local selecionado em uma nova janela/aba; a sessão é compartilhada
 const btnMonitoramento = document.getElementById('btn-monitoramento');
@@ -221,7 +231,7 @@ function tratarMensagem(tipo, dados) {
       Object.assign(p, { valor: m.valor, em_alarme: m.em_alarme, fora_horario: !!m.fora_horario, atualizado_em: new Date().toISOString() });
       if ('valor_num' in m) Object.assign(p, { valor_num: m.valor_num, valor_bruto: m.valor_bruto }); // ponto analógico (AI)
     }
-    if (novosAlarmes && store.som && !semAvisos()) bip();
+    if (novosAlarmes && store.som) bip();
     atualizarAlarmes();
     rotaAtual?.atualizar?.('pontos');
   } else if (tipo === 'dispositivo') {
@@ -265,7 +275,6 @@ export function atualizarAlarmes() {
 // ------------------------------------------------------------------ rotas
 const TELAS_DEDICADAS = ['mon/mapa', 'mon/cameras']; // monitoramento: janelas sem menus (TV); as únicas do visualizador
 const TITULOS_ABA = { 'mon/mapa': 'MAPA', 'mon/cameras': 'CÂMERAS' }; // nas demais telas: DASHMONITOR
-const semAvisos = () => document.body.classList.contains('sem-avisos'); // Tela de câmeras: só vídeo, sem alarmes
 function navegar() {
   if (!store.usuario) return;
   const partes = location.pathname.replace(/^\//, '').split('/');

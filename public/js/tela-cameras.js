@@ -7,7 +7,7 @@
 // Câmeras fora do layout (sem lugar) ficam ocultas e com o vídeo fechado. Clicar numa câmera abre ela grande num modal
 // (fecha clicando fora, no ✕ ou com Esc). O menu de grupos (menu-grupos.js) limita a grade às câmeras de um grupo;
 // cada grupo tem o próprio layout, destaque e favoritas.
-import { store, ir } from './app.js';
+import { store, ir, botaoSom, alternarSom } from './app.js';
 import { esc, toast, armazenado, armazenar, botaoTelaCheia, alternarTelaCheia } from './util.js';
 import { ligarQuadro, htmlQuadro } from './camera-video.js';
 import { abrirModalCamera, fecharModalCamera, cameraNoModal } from './modal-camera.js';
@@ -77,6 +77,7 @@ function render(el) {
           .map((s) => `<option value="${s.id}" ${s.id === localId ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>` : ''}
         <span class="tc-direita">
           ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Sair</button>' : ''}
+          ${botaoSom()}
           ${botaoTelaCheia()}
         </span>
       </header>
@@ -183,6 +184,7 @@ function aoClicar(e) {
   const acao = e.target.closest('[data-acao]')?.dataset.acao;
   if (acao === 'sair') return document.getElementById('btn-sair').click(); // reaproveita o encerramento de sessão do app
   if (acao === 'tela-cheia') return alternarTelaCheia();
+  if (acao === 'som') return alternarSom();
   if (acao === 'layout') return salvarPrefs({ ...prefs, layout: prefs.layout === 'destaque' ? 'grade' : 'destaque' });
   if (acao === 'escolher') return abrirEscolha();
   if (acao === 'grupos') return menu?.alternarMenu();
