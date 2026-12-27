@@ -111,23 +111,31 @@ function desenharPaleta() {
   const el = raiz?.querySelector('#paleta');
   if (!el) return;
   const localId = store.localAtual();
+  let total = 0;
+  let noMapa = 0;
+  const contar = (item) => { total++; if (item.mapa_x !== null) noMapa++; return item.mapa_x !== null; };
   const grupos = store.edificiosDo(localId).map((e) => {
     const itens = store.dispositivosDo(e.id).flatMap((d) => [
-      itemPaleta('dispositivo', d.id, d.nome, `CLP · ${d.ip}`, ICONES.dispositivo, d.mapa_x !== null, true),
+      itemPaleta('dispositivo', d.id, d.nome, `CLP · ${d.ip}`, ICONES.dispositivo, contar(d), true),
       ...store.pontosDo(d.id).map((p) => itemPaleta('ponto', p.id, p.nome || `${p.tipo_io}${p.numero}`,
-        `${d.nome} · ${p.tipo_io}${p.numero}`, icone(p.categoria), p.mapa_x !== null, false)),
+        `${d.nome} · ${p.tipo_io}${p.numero}`, icone(p.categoria), contar(p), false)),
     ]);
     return itens.length ? `<div class="paleta-grupo">${esc(e.nome)}</div>${itens.join('')}` : '';
   }).join('');
-  el.innerHTML = grupos || '<div class="mudo pequeno">Nenhum CLP ou ponto monitorado neste local.</div>';
+  const resumo = `<div class="paleta-resumo">${noMapa} de ${total} no mapa ·
+    ${noMapa === total ? '<span class="completo">tudo posicionado</span>' : `<span class="falta">faltam ${total - noMapa}</span>`}</div>`;
+  el.innerHTML = grupos ? resumo + grupos : '<div class="mudo pequeno">Nenhum CLP ou ponto monitorado neste local.</div>';
 }
 
-function itemPaleta(tipo, id, nome, sub, svg, posicionado, ehDisp) {
+/** `dica` (CLP, IP, endereço) aparece ao passar o mouse, para diferenciar itens de mesmo nome. */
+function itemPaleta(tipo, id, nome, dica, svg, posicionado, ehClp) {
   const sel = selecionado && selecionado.tipo === tipo && selecionado.id === id;
-  return `<div class="paleta-item ${sel ? 'sel' : ''}" data-sel="${chave(tipo, id)}">
-    <span class="ic ${ehDisp ? 'disp' : ''}">${svg}</span>
-    <div class="info" style="flex:1"><div>${esc(nome)}</div><div class="mudo pequeno">${esc(sub)}</div></div>
-    ${posicionado ? `<button class="btn pequeno fantasma" data-remover="${chave(tipo, id)}" title="Remover do mapa">✕</button>` : '<span class="mudo pequeno">—</span>'}
+  return `<div class="paleta-item ${posicionado ? 'no-mapa' : 'pendente'} ${sel ? 'sel' : ''}" data-sel="${chave(tipo, id)}" title="${esc(dica)}">
+    <span class="ic ${ehClp ? 'clp' : ''}">${svg}</span>
+    <span class="nome">${esc(nome)}</span>
+    ${posicionado ? `<span class="marca-ok" role="img" aria-label="No mapa">✓</span>
+      <button class="btn pequeno fantasma" data-remover="${chave(tipo, id)}" title="Remover do mapa">✕</button>`
+      : '<span class="marca-falta">Falta</span>'}
   </div>`;
 }
 
