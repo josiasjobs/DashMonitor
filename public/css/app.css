@@ -108,7 +108,7 @@ button.marca-icone { padding: 0; border: 0; cursor: pointer; }
 
 .principal { min-width: 0; display: flex; flex-direction: column; }
 .topo { display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 12px 20px; border-bottom: 1px solid var(--borda); background: var(--painel); position: sticky; top: 0; z-index: 20; }
+  height: var(--topo-altura, 61px); padding: 12px 20px; border-bottom: 1px solid var(--borda); background: var(--painel); position: sticky; top: 0; z-index: 20; }
 .topo h1 { font-size: 18px; }
 .topo-acoes { display: flex; align-items: center; gap: 8px; }
 .lateral-rodape { display: grid; gap: 8px; border-top: 1px solid var(--borda); padding: 12px 8px 0; }
@@ -138,6 +138,10 @@ main { padding: 20px; display: grid; gap: 16px; align-content: start; }
 .barra input[type=checkbox] { width: 16px; min-width: 0; flex: none; }
 /* segundo cabeçalho das telas: mesma faixa com linha divisória das abas de Configurações */
 .sub-topo { min-height: 46px; padding-bottom: 6px; border-bottom: 1px solid var(--borda); }
+/* fica preso logo abaixo do topo ao rolar; a margem negativa cobre o respiro do main para nada aparecer na fresta */
+main > .sub-topo, main > .abas { position: sticky; top: var(--topo-altura, 61px); z-index: 15; background: var(--fundo);
+  margin-top: -20px; padding-top: 20px; }
+main > .sub-topo { min-height: 66px; }
 
 .cartao { background: var(--painel); border: 1px solid var(--borda); border-radius: var(--raio); padding: 16px; min-width: 0; }
 .cartao-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
@@ -336,6 +340,8 @@ tr.pendente td { background: rgba(239, 68, 68, .08); }
   .usuario { justify-items: center; }
   .lateral-rodape { border-top: 0; border-left: 1px solid var(--borda); padding: 0 4px; align-content: center; }
   main { padding: 16px; }
+  main > .sub-topo, main > .abas { margin-top: -16px; padding-top: 16px; }
+  main > .sub-topo { min-height: 62px; }
   .dispositivos { grid-template-columns: 1fr; }
   .barra select, .barra input { min-width: 0; flex: 1 1 140px; }
 }
