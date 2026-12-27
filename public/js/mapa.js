@@ -47,14 +47,6 @@ function render(el) {
           <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" id="arquivo-mapa" hidden></label>`}
         <button class="btn ${editando ? 'primario' : ''}" data-acao="editar">${editando ? 'Concluir edição' : 'Editar posições'}</button>` : ''}
     </div>
-    <div class="legenda">
-      <span><i style="background:var(--ligado)"></i>Ligado / ativo</span>
-      <span><i style="background:var(--desligado)"></i>Desligado</span>
-      <span><i style="background:var(--alarme)"></i>Alarme</span>
-      <span><i style="background:var(--offline);border:1px dashed #fff"></i>Sem comunicação</span>
-      <span><i style="background:#1d4ed8;border-radius:3px"></i>CLP LOGO!</span>
-      ${editando ? '' : '<span class="mudo">Clique em um CLP para ver seus pontos no mapa</span>'}
-    </div>
     ${avisoPosicionar}
     <div class="banner-critico" id="banner-critico" role="alert" hidden></div>
     <div class="mapa-layout ${editando ? '' : 'sem-lateral'}">
