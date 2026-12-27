@@ -1,5 +1,5 @@
 // Núcleo da aplicação: sessão, estado global, tempo real (WebSocket) e rotas.
-import { api, toast, esc, abrirModal, fecharModal, bip, armazenado, armazenar, definirCategorias } from './util.js';
+import { api, toast, esc, bip, armazenado, armazenar, definirCategorias } from './util.js';
 import painel from './painel.js';
 import mapa from './mapa.js';
 import eventos from './eventos.js';
@@ -61,6 +61,7 @@ async function iniciar() {
 }
 
 function mostrarLogin() {
+  mostrarMenuMonitoramento(false);
   document.getElementById('app').hidden = true;
   document.getElementById('login').hidden = false;
   if (ws) { ws.onclose = null; ws.close(); ws = null; }
@@ -85,28 +86,6 @@ document.getElementById('btn-sair').addEventListener('click', async () => {
   mostrarLogin();
 });
 
-document.getElementById('btn-senha').addEventListener('click', () => {
-  const c = abrirModal(`
-    <form>
-      <div class="modal-cab"><h2>Alterar minha senha</h2><button type="button" class="btn fantasma" data-fechar>✕</button></div>
-      <div class="modal-corpo">
-        <label>Nova senha <input type="password" name="senha" minlength="6" required autocomplete="new-password"></label>
-        <label>Repita a nova senha <input type="password" name="senha2" minlength="6" required autocomplete="new-password"></label>
-      </div>
-      <div class="modal-rod"><button type="button" class="btn" data-fechar>Cancelar</button><button class="btn primario">Salvar</button></div>
-    </form>`, { estreito: true });
-  c.querySelector('form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const f = new FormData(e.target);
-    if (f.get('senha') !== f.get('senha2')) return toast('As senhas não conferem', 'erro');
-    try {
-      await api('/minha-senha', { metodo: 'POST', corpo: { senha: f.get('senha') } });
-      fecharModal();
-      toast('Senha alterada', 'ok');
-    } catch (err) { toast(err.message, 'erro'); }
-  });
-});
-
 const btnSom = document.getElementById('btn-som');
 function atualizarBotaoSom() {
   btnSom.textContent = store.som ? '🔔' : '🔕';
@@ -114,21 +93,34 @@ function atualizarBotaoSom() {
 }
 btnSom.addEventListener('click', () => { store.som = !store.som; armazenar('som', store.som); atualizarBotaoSom(); if (store.som) bip(); });
 
-// Abre a "Tela do mapa" (sem menus) do local selecionado em uma nova janela/aba; a sessão é compartilhada
-// Abre a "Tela de câmeras" (grade sem menus) do local selecionado em uma nova janela/aba
-document.getElementById('btn-tela-cameras').addEventListener('click', () => {
-  window.open(`${location.pathname}#/tela-cameras/${store.localAtual() ?? ''}`, '_blank');
+// Menu "Monitoramento": abre as telas dedicadas (sem menus) do local selecionado em uma nova janela/aba; a sessão é compartilhada
+const btnMonitoramento = document.getElementById('btn-monitoramento');
+const menuMonitoramento = document.getElementById('menu-monitoramento');
+function mostrarMenuMonitoramento(aberto) {
+  menuMonitoramento.hidden = !aberto;
+  btnMonitoramento.setAttribute('aria-expanded', String(aberto));
+}
+btnMonitoramento.addEventListener('click', () => mostrarMenuMonitoramento(menuMonitoramento.hidden));
+document.addEventListener('click', (e) => { if (!e.target.closest('.menu-suspenso')) mostrarMenuMonitoramento(false); });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || menuMonitoramento.hidden) return;
+  mostrarMenuMonitoramento(false);
+  btnMonitoramento.focus();
 });
-document.getElementById('btn-tela-mapa').addEventListener('click', () => {
-  window.open(`${location.pathname}#/tela-mapa/${store.localAtual() ?? ''}`, '_blank');
-});
+for (const tela of ['tela-cameras', 'tela-mapa']) {
+  document.getElementById(`btn-${tela}`).addEventListener('click', () => {
+    mostrarMenuMonitoramento(false);
+    window.open(`${location.pathname}#/${tela}/${store.localAtual() ?? ''}`, '_blank');
+  });
+}
 
 window.addEventListener('sessao-expirada', () => { if (store.usuario) { store.usuario = null; mostrarLogin(); } });
 
 async function entrarNoApp() {
   document.getElementById('login').hidden = true;
   document.getElementById('app').hidden = false;
-  document.getElementById('usuario').textContent = `${store.usuario.nome} · ${store.usuario.papel}`;
+  document.getElementById('usuario-nome').textContent = store.usuario.nome;
+  document.getElementById('usuario-papel').textContent = store.usuario.papel;
   document.querySelectorAll('[data-papel]').forEach((el) => { el.hidden = !store.pode(el.dataset.papel); });
   atualizarBotaoSom();
   await recarregarEstado();

@@ -31,6 +31,15 @@
         <a href="#/cameras" data-rota="cameras" data-papel="operador"><svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 10l6-3v10l-6-3z"/></svg><span class="rotulo">Câmeras</span></a>
         <a href="#/config" data-rota="config" data-papel="admin"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="rotulo">Configurações</span></a>
       </nav>
+      <div class="lateral-rodape">
+        <div class="usuario">
+          <span class="usuario-nome" id="usuario-nome"></span>
+          <span class="usuario-papel" id="usuario-papel"></span>
+        </div>
+        <div class="lateral-rodape-acoes">
+          <button class="btn fantasma pequeno" id="btn-sair" title="Sair"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Sair</span></button>
+        </div>
+      </div>
     </aside>
 
     <div class="principal">
@@ -39,11 +48,13 @@
         <div class="topo-acoes">
           <span class="conexao" id="conexao" title="Conexão em tempo real">●<span class="rotulo"> tempo real</span></span>
           <button class="btn icone" id="btn-som" title="Alerta sonoro de alarmes">🔔</button>
-          <span class="usuario" id="usuario"></span>
-          <button class="btn" id="btn-tela-cameras" title="Abrir as câmeras em grade em uma janela dedicada (sem menus), com tela cheia">Câmeras ↗</button>
-          <button class="btn" id="btn-tela-mapa" title="Abrir o mapa em uma janela dedicada (sem menus), com os cards de status nas laterais">Tela do mapa ↗</button>
-          <button class="btn fantasma" id="btn-senha">Senha</button>
-          <button class="btn fantasma" id="btn-sair">Sair</button>
+          <div class="menu-suspenso">
+            <button class="btn" id="btn-monitoramento" aria-haspopup="true" aria-expanded="false" aria-controls="menu-monitoramento">Monitoramento ▾</button>
+            <div class="menu-opcoes" id="menu-monitoramento" hidden>
+              <button id="btn-tela-cameras" title="Abrir as câmeras em grade em uma janela dedicada (sem menus), com tela cheia"><svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 10l6-3v10l-6-3z"/></svg>Câmeras ↗</button>
+              <button id="btn-tela-mapa" title="Abrir o mapa em uma janela dedicada (sem menus), com os cards de status nas laterais"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>Mapa ↗</button>
+            </div>
+          </div>
         </div>
       </header>
       <div class="faixa-alarme" id="faixa-alarme" hidden></div>

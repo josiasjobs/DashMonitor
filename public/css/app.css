@@ -73,12 +73,13 @@ label { display: grid; gap: 4px; color: var(--texto-2); font-size: 12px; }
 /* ---------- layout ---------- */
 .app { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
 .lateral { background: var(--painel); border-right: 1px solid var(--borda); padding: 16px 10px; align-self: start;
-  position: sticky; top: 0; height: 100vh; }
+  position: sticky; top: 0; height: 100vh;
+  display: flex; flex-direction: column; }
 .marca { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; padding: 4px 8px 18px; }
 .marca.grande { font-size: 22px; padding: 0; }
 .marca-icone { width: 22px; height: 22px; border-radius: 6px; background: var(--ok); position: relative;
   box-shadow: 0 0 0 0 rgba(34, 197, 94, .6); animation: pulso-ok 2.4s infinite; flex: none; }
-.lateral nav { display: grid; gap: 2px; }
+.lateral nav { display: grid; gap: 2px; align-content: start; flex: 1; min-height: 0; overflow-y: auto; }
 .lateral nav a { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px;
   color: var(--texto-2); text-decoration: none; position: relative; }
 .lateral nav a:hover { background: var(--painel-2); color: var(--texto); }
@@ -91,7 +92,19 @@ label { display: grid; gap: 4px; color: var(--texto-2); font-size: 12px; }
   padding: 12px 20px; border-bottom: 1px solid var(--borda); background: var(--painel); position: sticky; top: 0; z-index: 20; }
 .topo h1 { font-size: 18px; }
 .topo-acoes { display: flex; align-items: center; gap: 8px; }
-.usuario { color: var(--texto-2); font-size: 13px; }
+.lateral-rodape { display: grid; gap: 8px; border-top: 1px solid var(--borda); padding: 12px 8px 0; }
+.usuario { display: grid; min-width: 0; }
+.usuario-nome { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usuario-papel { color: var(--texto-2); font-size: 12px; }
+.lateral-rodape-acoes { display: flex; gap: 6px; }
+.lateral-rodape-acoes .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: 1; }
+.lateral-rodape svg, .menu-opcoes svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.menu-suspenso { position: relative; }
+.menu-opcoes { position: absolute; top: calc(100% + 6px); right: 0; min-width: 180px; display: grid; gap: 2px; padding: 6px;
+  background: var(--painel); border: 1px solid var(--borda); border-radius: var(--raio); box-shadow: var(--sombra); }
+.menu-opcoes button { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--texto); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
+.menu-opcoes button:hover { background: var(--painel-2); }
 .conexao { color: var(--alarme); font-size: 12px; }
 .conexao.on { color: var(--ok); }
 main { padding: 20px; display: grid; gap: 16px; align-content: start; }
@@ -288,14 +301,15 @@ tr.pendente td { background: rgba(239, 68, 68, .08); }
 }
 @media (max-width: 760px) {
   .app { grid-template-columns: 1fr; }
-  .lateral { position: fixed; bottom: 0; top: auto; left: 0; right: 0; height: auto; z-index: 50; padding: 4px; border-right: 0; border-top: 1px solid var(--borda); }
+  .lateral { position: fixed; bottom: 0; top: auto; left: 0; right: 0; height: auto; z-index: 50; padding: 4px; border-right: 0; border-top: 1px solid var(--borda); flex-direction: row; }
   .lateral .marca { display: none; }
   .lateral nav { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
   .lateral nav a { flex-direction: column; gap: 2px; font-size: 11px; padding: 6px 2px; }
   .lateral nav .contador { position: absolute; top: 2px; right: 10%; }
   .principal { padding-bottom: 64px; }
   .topo { padding: 10px 16px; }
-  .topo .rotulo, .usuario, #btn-senha { display: none; }
+  .topo .rotulo, .usuario, .lateral-rodape span { display: none; }
+  .lateral-rodape { border-top: 0; border-left: 1px solid var(--borda); padding: 0 4px; align-content: center; }
   main { padding: 16px; }
   .dispositivos { grid-template-columns: 1fr; }
   .barra select, .barra input { min-width: 0; flex: 1 1 140px; }
