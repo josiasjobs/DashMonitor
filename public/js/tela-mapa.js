@@ -84,14 +84,13 @@ function render(el) {
       <header class="tm-topo">
         <strong class="tm-titulo">${esc(local.nome)}</strong>
         <span class="tm-alarmes" id="tm-alarmes"></span>
-        <span class="espaco"></span>
         <span class="conexao ${document.getElementById('conexao').classList.contains('on') ? 'on' : ''}" id="tm-conexao">● tempo real</span>
-        <span class="tm-relogio mono" id="tm-relogio"></span>
         ${store.pode('admin') ? `<button class="btn ${organizando ? 'primario' : ''}" data-acao="organizar">${organizando ? 'Concluir' : 'Organizar cards'}</button>` : ''}
         <button class="btn ${legenda ? 'ativo' : ''}" data-acao="legenda" title="Mostrar ou ocultar os nomes sobre o mapa (com a legenda oculta, o nome aparece ao passar o mouse)">Legenda</button>
-        <a class="btn" href="${store.rotaMon('cameras', localId)}" title="Ver as câmeras deste local em grade">📷 Câmeras</a>
-        <button class="btn" data-acao="tela-cheia" title="Tela cheia (F11)">⛶ Tela cheia</button>
-        ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Sair</button>' : ''}
+        <span class="tc-direita">
+          ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Sair</button>' : ''}
+          <button class="btn" data-acao="tela-cheia" title="Tela cheia (F11)">⛶ Tela cheia</button>
+        </span>
       </header>
       <div class="banner-critico" id="banner-critico" role="alert" hidden></div>
       ${organizando ? '<div class="tm-dica">Arraste um card para outra posição (ou clique nele e depois na posição desejada). Se a posição estiver ocupada, os dois trocam de lugar. Grupos de gráficos ocupam 2 posições seguidas na mesma coluna.</div>' : ''}
@@ -148,8 +147,6 @@ function ajustarMapa() {
 
 function atualizarTopo() {
   if (!raiz?.isConnected) return;
-  const agora = new Date();
-  raiz.querySelector('#tm-relogio').textContent = agora.toLocaleTimeString('pt-BR');
   raiz.querySelector('#tm-conexao')?.classList.toggle('on', document.getElementById('conexao').classList.contains('on'));
   const disps = store.edificiosDo(localId).flatMap((e) => store.dispositivosDo(e.id));
   const ativos = disps.flatMap((d) => (d.online ? store.pontosDo(d.id).filter((p) => p.em_alarme) : []));
