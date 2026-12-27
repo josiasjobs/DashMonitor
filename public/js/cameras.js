@@ -1,10 +1,11 @@
-// Tela "Câmeras": grade de preview ao vivo das câmeras IP do local. Clicar em uma câmera amplia; clicar de novo volta.
+// Tela "Câmeras": câmeras IP do local atual, em grade (preview ao vivo; clicar amplia, clicar de novo volta) ou em lista
+// (sem preview, nenhum vídeo é aberto; clicar no nome abre a câmera em tela maior). O modo fica guardado no navegador.
 // O menu lateral (menu-grupos.js) filtra a grade por grupo.
-import { store, seletorLocal } from './app.js';
-import { esc } from './util.js';
+import { store } from './app.js';
+import { esc, armazenado, armazenar } from './util.js';
 import { ligarQuadro, htmlQuadro } from './camera-video.js';
 import { criarMenuGrupos } from './menu-grupos.js';
-import { fecharModalCamera, cameraNoModal } from './modal-camera.js';
+import { abrirModalCamera, fecharModalCamera, cameraNoModal } from './modal-camera.js';
 import { formCamera, excluirCamera } from './camera-form.js';
 
 let raiz;
@@ -12,6 +13,7 @@ let videos = [];       // { fechar() } de cada câmera da grade
 let assinatura = '';   // câmeras desenhadas (para não reconectar à toa quando chega um "config" que não as muda)
 let menu = null;       // menu lateral dos grupos do local exibido
 let menuLocal = null;
+let modo = armazenado('camerasModo', 'grade'); // 'grade' | 'lista'
 
 function camerasDoLocal() {
   const local = store.localAtual();
@@ -34,14 +36,20 @@ function fecharVideos() {
 function render(el) {
   raiz = el;
   menu = null;
-  el.innerHTML = `<div class="barra sub-topo"><span id="sel-local"></span>
+  el.innerHTML = `<div class="barra sub-topo">
       <button class="btn" data-grupos title="Abrir ou fechar o menu de grupos">▦ Grupos</button>
+      <span class="modo-visualizacao" role="group" aria-label="Modo de visualização">
+        ${[['grade', 'Grade'], ['lista', 'Lista']].map(([v, t]) => `<button class="btn ${modo === v ? 'ativo' : ''}" data-modo="${v}" aria-pressed="${modo === v}">${t}</button>`).join('')}
+      </span>
       <span class="espaco"></span>
       ${store.pode('admin') ? '<button class="btn primario" data-nova>+ Nova câmera</button>' : ''}</div>
     <div class="grupos-layout"><aside class="grupos-menu"></aside><div id="cameras-grade"></div></div>`;
-  el.querySelector('#sel-local').append(seletorLocal(desenhar));
   el.onclick = (e) => {
     if (e.target.closest('[data-grupos]')) return menu?.alternarMenu();
+    const alternar = e.target.closest('[data-modo]');
+    if (alternar) return mudarModo(alternar.dataset.modo);
+    const ver = e.target.closest('[data-ver-camera]');
+    if (ver) return abrirModalCamera(camerasDoLocal().find((c) => c.id === Number(ver.dataset.verCamera)));
     if (e.target.closest('[data-nova]')) return formCamera(null, desenhar);
     const editar = e.target.closest('[data-editar-camera]');
     if (editar) return formCamera(Number(editar.dataset.editarCamera), desenhar);
@@ -50,6 +58,16 @@ function render(el) {
     e.target.closest('.camera-item:not(.desativada)')?.classList.toggle('ampliada');
   };
   desenhar();
+}
+
+function mudarModo(novo) {
+  modo = novo;
+  armazenar('camerasModo', modo);
+  for (const b of raiz.querySelectorAll('[data-modo]')) {
+    b.classList.toggle('ativo', b.dataset.modo === modo);
+    b.setAttribute('aria-pressed', b.dataset.modo === modo);
+  }
+  desenharGrade();
 }
 
 /** Cria o menu ao trocar de local; nas outras vezes só o redesenha (grupos ou câmeras podem ter mudado). */
@@ -75,14 +93,14 @@ function desenharGrade() {
   const desativadas = camerasDesativadas();
   const admin = store.pode('admin');
   const grupoVazio = menu.grupoId() !== null && !cameras.length;
-  const nova = JSON.stringify([grupoVazio, admin, [...cameras, ...desativadas].map((c) => [c.id, c.nome, c.url, c.ativo])]);
+  const nova = JSON.stringify([modo, grupoVazio, admin, [...cameras, ...desativadas].map((c) => [c.id, c.nome, c.url, c.ativo])]);
   if (nova === assinatura && grade.childElementCount) return;
   fecharVideos();
   assinatura = nova;
   if (!cameras.length && !desativadas.length) {
     grade.className = '';
     grade.innerHTML = grupoVazio ? '<div class="cartao vazio">Este grupo não tem câmeras.</div>'
-      : `<div class="cartao vazio">Nenhuma câmera cadastrada para este local.
+      : `<div class="cartao vazio">Nenhuma câmera cadastrada em ${esc(store.local(store.localAtual())?.nome || 'nenhum local')}.
       ${admin ? 'Use o botão <b>+ Nova câmera</b>.' : 'Peça ao administrador para cadastrar.'}</div>`;
     return;
   }
@@ -90,6 +108,18 @@ function desenharGrade() {
       <button class="tc-botao" data-editar-camera="${c.id}" title="Editar câmera">✎</button>
       <button class="tc-botao" data-excluir-camera="${c.id}" title="Excluir câmera">🗑</button></span>` : '');
   const titulo = (c) => `<div class="camera-titulo"><span class="camera-ponto"></span><span class="camera-nome">${esc(c.nome)}</span>${acoes(c)}</div>`;
+  if (modo === 'lista') {
+    const linha = (c) => `<tr>
+      <td>${c.ativo ? `<button class="camera-link" data-ver-camera="${c.id}" title="Ver a câmera">${esc(c.nome)}</button>` : esc(c.nome)}</td>
+      ${admin ? `<td class="mono pequeno">${esc(c.url)}</td>` : ''}
+      <td>${c.ativo ? '<span class="badge on">Ativa</span>' : '<span class="badge ina">Desativada</span>'}</td>
+      <td class="camera-lista-acoes">${acoes(c)}</td></tr>`;
+    grade.className = '';
+    grade.innerHTML = `<div class="cartao tabela-wrap"><table>
+      <thead><tr><th>Câmera</th>${admin ? '<th>URL RTSP</th>' : ''}<th>Situação</th><th></th></tr></thead>
+      <tbody>${[...cameras, ...desativadas].map(linha).join('')}</tbody></table></div>`;
+    return;
+  }
   grade.className = 'cameras-grade';
   grade.innerHTML = cameras.map((c) => `
     <div class="camera-item" data-camera="${c.id}" title="Clique para ampliar / reduzir">

@@ -168,7 +168,8 @@ com câmeras em H.264 ou H.265 e com atraso abaixo de 1 segundo.
 - **Cadastro** (tela **Câmeras**, somente admin): **+ Nova câmera** no topo e ✎ / 🗑 no título de cada câmera. Informe local, nome, URL RTSP, usuário e senha. Use a URL do **substream** da
   câmera (a resolução menor), que pesa bem menos no computador — ex.: `rtsp://192.168.1.20:554/Streaming/Channels/102`.
   Não coloque usuário e senha na URL. O botão **Testar** mostra o vídeo ali mesmo (com os dados já salvos).
-- **Tela Câmeras**: grade com as câmeras ativas do local; para o admin, as desativadas aparecem no final (sem vídeo).
+- **Tela Câmeras**: câmeras do local atual (o escolhido no Painel ou no Mapa), em **Grade** (vídeo ao vivo) ou em **Lista**
+  (sem preview; clicar no nome abre o vídeo). Mostra as ativas; para o admin, as desativadas aparecem no final (sem vídeo).
 - **Gatilhos na Tela do mapa**: no cadastro do CLP (Configurações › Dispositivos › Editar), o botão 📷 ao lado do nome de
   cada entrada/saída abre a lista de câmeras que aquele ponto aciona (câmeras do mesmo local; gravado ao salvar o CLP).
   Para cada câmera escolha **quando abre** (ponto ligado ou desligado), o **canto** do mapa, o **tamanho** (pequeno, médio, grande = 25%, 35% ou 50% da largura do mapa) e por quantos
