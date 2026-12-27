@@ -41,7 +41,7 @@ const vista = criarVista({
   obterRodape: () => raiz?.querySelector('#tm-rodape'),
 });
 
-/** Local da URL (/mon/mapa/ID); se inválido, o local selecionado no app. */
+/** Local da URL (/mon/painel/ID); se inválido, o local selecionado no app. */
 function localDaUrl() {
   const id = Number(location.pathname.split('/')[3]);
   return store.local(id) ? id : store.localAtual();
@@ -75,7 +75,7 @@ function render(el) {
   const local = store.local(localId);
   if (!store.pode('admin')) organizando = false;
   if (!local) {
-    el.innerHTML = '<div class="cartao vazio">Cadastre um local em Configurações para usar a tela do mapa.</div>';
+    el.innerHTML = '<div class="cartao vazio">Cadastre um local em Configurações para usar o painel de monitoramento.</div>';
     return;
   }
   el.innerHTML = `
@@ -444,7 +444,7 @@ async function aoClicar(e) {
 }
 
 export default {
-  titulo: 'Tela do mapa',
+  titulo: 'Painel de monitoramento',
   render,
   atualizar(motivo) {
     if (!raiz?.isConnected) return;

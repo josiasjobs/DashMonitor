@@ -48,22 +48,22 @@ src/auth.js            scrypt + cookie de sessão assinado (HMAC), perfis, admin
 src/routes/api.js      API REST inteira (/api/*)
 src/modbus/logo.js     mapa de endereços do LOGO! (offsets I/Q/AI, expansões DM8)
 src/analogico.js       regras puras dos pontos AI: escala ganho/offset, alarme com histerese, mensagens, validação
-src/cards.js           regras puras de posição dos cards da Tela do mapa (10 células; grupo de gráficos = 2 células na mesma coluna)
+src/cards.js           regras puras de posição dos cards do Painel de monitoramento (10 células; grupo de gráficos = 2 células na mesma coluna)
 src/grupos.js          validação pura dos grupos de gráficos (1–3 pontos AI do mesmo CLP)
 src/modbus/poller.js   ServicoModbus: um coletor por CLP, detecção de mudanças/alarmes, comandos
 src/cameras/           câmeras IP: ServicoCameras (ffmpeg sob demanda), util.js (URL, args, separador JPEG), validar.js, conexao.js (porta RTSP responde?)
 src/pg-embutido.js     initdb/start/stop do PostgreSQL embutido
 db/schema.sql          esquema completo, idempotente, executado a cada inicialização
-public/js/app.js       store global, sessão, WebSocket, roteamento por endereço (/painel, /mapa, /mon/mapa...)
+public/js/app.js       store global, sessão, WebSocket, roteamento por endereço (/painel, /mapa, /mon/painel...)
 public/js/*.js         uma tela por arquivo (painel, mapa, tela-mapa, tela-cameras, cameras, eventos, config) + util.js
 public/js/camera-form.js   cadastro de câmera (admin) aberto na tela Câmeras
-public/js/camera-video.js  vídeo de câmera por WebSocket num <img>; gatilhos.js: regra (pura) de abrir câmeras na Tela do mapa;
+public/js/camera-video.js  vídeo de câmera por WebSocket num <img>; gatilhos.js: regra (pura) de abrir câmeras no Painel de monitoramento;
                        arranjo-cameras.js: regra (pura) do layout "Destaque (10)" da Tela de câmeras
 public/js/menu-grupos.js  menu lateral dos grupos de câmeras (Câmeras e Tela de câmeras); grupos-cameras.js: regras puras;
                        modal-camera.js: câmera ampliada. Validação no backend: src/cameras/grupos.js
 public/js/grafico.js   gráfico SVG (sem biblioteca) do histórico dos AI (`montarSvg`, modo normal e compacto); status-ponto.js: status/texto do ponto (sem DOM)
-public/js/mapa-vista.js  marcadores e detalhes do CLP/ponto: balão na tela Mapa, rodapé (`obterRodape`) na Tela do mapa
-public/js/cards-layout.js layout puro das colunas de cards da Tela do mapa
+public/js/mapa-vista.js  marcadores e detalhes do CLP/ponto: balão na tela Mapa, rodapé (`obterRodape`) no Painel de monitoramento
+public/js/cards-layout.js layout puro das colunas de cards do Painel de monitoramento
 public/js/package.json só marca os módulos como ESM para os testes do Node
 test/, tools/teste/    testes node:test; ffmpeg falso e cliente de WebSocket de câmera para testes
 tools/                 simulador, seed, empacotadores e scripts dos pacotes portáteis
@@ -72,7 +72,7 @@ dados/, uploads/       dados de execução (banco embutido, logs, imagens) — f
 
 Hierarquia de dados: **local → edifício → dispositivo (CLP) → ponto (I/Q/AI)**; cada CLP também tem `comandos`
 (comandos de rede: escrevem um bit V/M, ligado a uma entrada NI do programa do LOGO!); `eventos` guarda o histórico.
-Cada local tem `cameras` (RTSP) e cada câmera tem `camera_gatilhos` (ponto que a abre na Tela do mapa).
+Cada local tem `cameras` (RTSP) e cada câmera tem `camera_gatilhos` (ponto que a abre no Painel de monitoramento).
 
 ## Convenções
 
@@ -84,9 +84,9 @@ Cada local tem `cameras` (RTSP) e cada câmera tem `camera_gatilhos` (ponto que 
 - **API**: validação com `exigir(cond, msg)` (gera HTTP 400 com `{ erro }`); erros não tratados viram
   500 "Erro interno". Proteja rotas com `admin` (`auth.exigirPapel`). Perfis:
   `admin` > `visualizador`. O visualizador (**"Monitor"** na interface) só usa as telas dedicadas marcadas em
-  `usuarios.telas` (`/mon/mapa`, `/mon/cameras` e os atalhos `/mon`; regras em `src/telas.js`); na API, só `GET /me`, `GET /estado`, o vídeo em `/ws/camera/:id` e o histórico (`/pontos/:id/historico`)
+  `usuarios.telas` (`/mon/painel`, `/mon/cameras` e os atalhos `/mon`; regras em `src/telas.js`); na API, só `GET /me`, `GET /estado`, o vídeo em `/ws/camera/:id` e o histórico (`/pontos/:id/historico`)
   dos pontos que pertencem a um grupo de gráficos.
-- **Cards da Tela do mapa**: 10 posições (0–4 esquerda, 5–9 direita). Ponto avulso ocupa 1; **grupo de gráficos**
+- **Cards do Painel de monitoramento**: 10 posições (0–4 esquerda, 5–9 direita). Ponto avulso ocupa 1; **grupo de gráficos**
   (`grupos_grafico`, `pontos.grupo_id`) ocupa 2 seguidas na mesma coluna. Toda regra de posição/troca fica em
   `src/cards.js` (testada); a API (`acomodarCards`, `PUT /cards/posicao`) só a aplica. Ponto de grupo não é card avulso
   (`card_posicao` nulo).
@@ -103,7 +103,7 @@ Cada local tem `cameras` (RTSP) e cada câmera tem `camera_gatilhos` (ponto que 
   ponto AI monitorado (`qtd_ai`). Amostras vão para `amostras` a cada `AMOSTRA_INTERVALO_S`; o histórico
   (`/api/pontos/:id/historico`) agrupa no SQL sem `date_bin` (precisa rodar no PostgreSQL 13).
   `escala_min`/`escala_max` (opcionais, sempre juntas e mín. < máx.; validadas em `analogico.validar`) definem a faixa de exibição:
-  grupo de gráficos em que **todos** os membros têm escala vira card de tubos verticais na Tela do mapa, senão mostra os mini-gráficos.
+  grupo de gráficos em que **todos** os membros têm escala vira card de tubos verticais no Painel de monitoramento, senão mostra os mini-gráficos.
 - Colunas numéricas lidas pelo frontend usam `DOUBLE PRECISION`, não `NUMERIC` (o `pg` devolve NUMERIC como texto).
 - Módulos do frontend testados no Node não podem tocar `document` ao serem importados (`util.js` toca): ponha a parte
   pura num módulo próprio (ex.: `status-ponto.js`, `grafico.js`) e reexporte se preciso.

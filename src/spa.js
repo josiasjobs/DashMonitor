@@ -1,4 +1,4 @@
-// As telas têm endereços de verdade (/painel, /mon/mapa/1...): abrir ou recarregar um deles devolve a aplicação, e o
+// As telas têm endereços de verdade (/painel, /mon/painel/1...): abrir ou recarregar um deles devolve a aplicação, e o
 // roteador do navegador (public/js/app.js) escolhe a tela. API, uploads e arquivos que não existem continuam 404.
 const path = require('path');
 

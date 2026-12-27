@@ -10,7 +10,7 @@ import telaCameras from './tela-cameras.js';
 import { combinarMotivos } from './motivos.js';
 import mon from './mon.js';
 
-const ROTAS = { painel, mapa, eventos, cameras, config: configuracoes, mon, 'mon/mapa': telaMapa, 'mon/cameras': telaCameras };
+const ROTAS = { painel, mapa, eventos, cameras, config: configuracoes, mon, 'mon/painel': telaMapa, 'mon/cameras': telaCameras };
 
 export const store = {
   usuario: null,
@@ -161,7 +161,7 @@ document.addEventListener('keydown', (e) => {
   mostrarMenuMonitoramento(false);
   btnMonitoramento.focus();
 });
-for (const tela of ['cameras', 'mapa']) {
+for (const tela of ['cameras', 'painel']) {
   document.getElementById(`btn-tela-${tela}`).addEventListener('click', () => {
     mostrarMenuMonitoramento(false);
     window.open(store.rotaMon(tela), '_blank');
@@ -258,7 +258,7 @@ function tratarMensagem(tipo, dados) {
   }
 }
 
-/** Faixa de alarmes no topo (só na Tela do mapa) + contador do menu. */
+/** Faixa de alarmes no topo (só no Painel de monitoramento) + contador do menu. */
 export function atualizarAlarmes() {
   const ativos = store.estado.pontos.filter((p) => p.monitorar && p.em_alarme && store.dispositivo(p.dispositivo_id)?.online);
   const pend = store.estado.alarmes_pendentes;
@@ -270,19 +270,25 @@ export function atualizarAlarmes() {
   if (ativos.length) {
     const nomes = ativos.slice(0, 3).map((p) => `${store.dispositivo(p.dispositivo_id)?.nome} · ${p.nome || p.tipo_io + p.numero}`);
     faixa.innerHTML = `<strong>⚠ ${ativos.length} alarme(s) ativo(s)</strong><span>${esc(nomes.join(' | '))}${ativos.length > 3 ? ' …' : ''}</span>
-      ${location.pathname.startsWith('/mon/mapa') ? ''
-        : `<a class="btn pequeno" href="${store.rotaMon('mapa', store.localDoDispositivo(store.dispositivo(ativos[0].dispositivo_id)))}">Ver no mapa</a>`}`;
+      ${location.pathname.startsWith('/mon/painel') ? ''
+        : `<a class="btn pequeno" href="${store.rotaMon('painel', store.localDoDispositivo(store.dispositivo(ativos[0].dispositivo_id)))}">Ver no painel</a>`}`;
   }
 }
 
 // ------------------------------------------------------------------ rotas
-const TELAS_DEDICADAS = ['mon', 'mon/mapa', 'mon/cameras']; // monitoramento: sem menus (TV); as únicas do perfil Monitor
+const TELAS_DEDICADAS = ['mon', 'mon/painel', 'mon/cameras']; // monitoramento: sem menus (TV); as únicas do perfil Monitor
 /** Telas de monitoramento do perfil Monitor (sessão antiga, sem a lista: as duas). */
-const telasDoMonitor = () => store.usuario.telas ?? ['mapa', 'cameras'];
-const TITULOS_ABA = { 'mon/mapa': 'MAPA', 'mon/cameras': 'CÂMERAS' }; // nas demais telas: DASHMONITOR
+// no cadastro a tela se chama 'mapa'; o endereço dela é /mon/painel
+const telasDoMonitor = () => (store.usuario.telas ?? ['mapa', 'cameras']).map((t) => (t === 'mapa' ? 'painel' : t));
+const TITULOS_ABA = { 'mon/painel': 'PAINEL', 'mon/cameras': 'CÂMERAS' }; // nas demais telas: DASHMONITOR
 function navegar() {
   if (!store.usuario) return;
   const partes = location.pathname.replace(/^\//, '').split('/');
+  // endereço antigo do painel de monitoramento (favoritos e TVs já configuradas)
+  if (partes[0] === 'mon' && partes[1] === 'mapa') {
+    partes[1] = 'painel';
+    history.replaceState(null, '', `/${partes.join('/')}`);
+  }
   let nome = (partes[0] === 'mon' && partes[1] ? `mon/${partes[1]}` : partes[0]) || 'painel';
   // Monitor: só as telas marcadas no cadastro (e os atalhos em /mon, se forem duas); o resto volta para a inicial
   if (store.usuario.papel === 'visualizador') {

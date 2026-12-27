@@ -7,7 +7,7 @@ export const CANTOS_CAMERA = { se: 'Superior esquerdo', sd: 'Superior direito', 
 export const TAMANHOS_CAMERA = { p: 'Pequeno', m: 'Médio', g: 'Grande' };
 
 export async function excluirCamera(id, aoMudar) {
-  if (!(await confirmar('Excluir esta câmera? Os gatilhos dela na Tela do mapa também serão removidos.', { botao: 'Excluir', perigo: true }))) return;
+  if (!(await confirmar('Excluir esta câmera? Os gatilhos dela no Painel de monitoramento também serão removidos.', { botao: 'Excluir', perigo: true }))) return;
   try {
     await api(`/cameras/${id}`, { metodo: 'DELETE' });
     toast('Excluído', 'ok');
@@ -46,7 +46,7 @@ export async function formCamera(id, aoMudar) {
     <div class="barra"><button type="button" class="btn" data-testar-camera>Testar</button><span class="mudo pequeno" id="teste-camera"></span></div>
     <div id="preview-camera" style="max-width:480px" hidden></div>
     <div>
-      <h3 style="margin-bottom:4px">Acionada por (Tela do mapa)</h3>
+      <h3 style="margin-bottom:4px">Acionada por (Painel de monitoramento)</h3>
       ${acionadaPor(c.gatilhos || [])}
       <p class="mudo pequeno" style="margin:6px 0 0">Para escolher quais entradas ou saídas abrem esta câmera, use o botão 📷 na linha do ponto
         em <b>Configurações › Dispositivos (CLP) › Editar</b>.</p>

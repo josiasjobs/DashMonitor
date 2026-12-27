@@ -36,13 +36,13 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
     Comfort — ex.: boiler `0,12` e `-20` → −20…100 °C), **unidade** (°C, m, %…), casas decimais e, se quiser, limites de
     alarme **abaixo de** / **acima de** com **histerese** (o alarme só normaliza quando o valor volta além do limite
     menos a histerese, evitando liga/desliga quando oscila perto dele). O formulário mostra a leitura ao vivo
-    `bruto → convertido` para conferir a escala. O valor aparece no Painel, no Mapa e nos cards da Tela do mapa;
+    `bruto → convertido` para conferir a escala. O valor aparece no Painel, no Mapa e nos cards do Painel de monitoramento;
     eventos só são gerados ao entrar e sair do alarme.
-  - **Gráfico de histórico** dos analógicos (admin): clique no ponto AI no Painel, no card da Tela do mapa ou
+  - **Gráfico de histórico** dos analógicos (admin): clique no ponto AI no Painel, no card do Painel de monitoramento ou
     em *Gráfico* no balão do Mapa. Períodos de 1 h a 30 dias, linhas dos limites e valor ao passar o mouse. Uma amostra
     é gravada a cada `AMOSTRA_INTERVALO_S` (padrão 60 s) e mantida por `AMOSTRA_RETENCAO_DIAS` (padrão 90 dias).
   - **Grupos de gráficos** (botão *Grupos* na linha do CLP): um grupo reúne de 1 a 3 entradas analógicas monitoradas do
-    mesmo CLP (ex.: as 3 células de uma caixa d'água) e vira um **card duplo** na Tela do mapa — ocupa 2 posições seguidas
+    mesmo CLP (ex.: as 3 células de uma caixa d'água) e vira um **card duplo** no Painel de monitoramento — ocupa 2 posições seguidas
     de uma coluna — com, empilhados, o valor atual e o gráfico das últimas 6 h de cada ponto, com as linhas dos limites
     de alarme. Tipos: Caixa d'água, Temperatura e Genérico (por ora só mudam ícone e rótulo). O card segue o pior estado
     dos pontos (alarme pisca) e é reorganizado como os demais (*Organizar cards*). Um ponto de grupo não é card avulso.
@@ -51,12 +51,12 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
     rede **NI** do programa (ex.: abrir o portão). Informe nome, NI (referência) e o **endereço VM** ligado
     ao bloco NI no LOGO!Soft Comfort (ex.: `V0.0`; também aceita flags `M1`–`M64`). Com **pulso** o botão é
     *Acionar* (liga e desliga sozinho); sem pulso, *Ligar/Desligar*. Aparecem no cartão do CLP no Painel e
-    no balão do CLP no Mapa / Tela do mapa.
+    no balão do CLP no Mapa / Painel de monitoramento.
   - **Categorias dos sensores** (aba Categorias): edite o **nome**, o **ícone** (biblioteca embutida de ~40 ícones),
     a **animação no mapa** (nenhuma, girar, tremer, acender ou onda mais rápida) e os textos sugeridos de cada categoria,
     e **crie ou exclua** categorias (ex.: "Extintor", "Portão automático"). Ao excluir uma categoria em uso, os sensores
     passam para "Genérico", que é a categoria padrão e não pode ser excluída. Ao editar um dispositivo, escolha a categoria
-    de cada sensor; a mudança aparece em tempo real no Painel, no Mapa e na Tela do mapa.
+    de cada sensor; a mudança aparece em tempo real no Painel, no Mapa e no Painel de monitoramento.
   - **Programação de horário por sensor**: o ícone de relógio ao lado do nome de cada I/O abre um popup onde você
     escolhe os **dias da semana** e o **horário** em que o sensor deve ficar **ativo** (pode haver mais de uma faixa).
     O resumo aparece abaixo do nome (ex.: `Seg–Sex 08:00–18:00`). Fora desses dias e horários o sensor fica parado:
@@ -91,12 +91,12 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
   - O botão **Imagem** abre a imagem em uso para girar (ângulo livre), recortar ou **Alterar imagem**; os marcadores
     acompanham o giro e o recorte (ao trocar de imagem, ficam onde estavam).
   - Zoom, etiquetas e balão com detalhes e comandos ao clicar no marcador.
-  - Na **Tela do mapa** os detalhes (e comandos) do CLP/ponto clicado aparecem num **rodapé** de largura total, em vez do balão; clicar fora do rodapé (ou escolher outro item no mapa) o esvazia. O botão **Legenda** do topo liga/desliga os nomes sobre o mapa; desligada, o nome aparece ao passar o mouse no item.
+  - No **Painel de monitoramento** os detalhes (e comandos) do CLP/ponto clicado aparecem num **rodapé** de largura total, em vez do balão; clicar fora do rodapé (ou escolher outro item no mapa) o esvazia. O botão **Legenda** do topo liga/desliga os nomes sobre o mapa; desligada, o nome aparece ao passar o mouse no item.
 - **Câmeras**: grade com o vídeo ao vivo das câmeras IP do local (admin); clique para ampliar.
   - **▦ Grupos** abre um menu lateral em árvore para organizar as câmeras por área: criar, editar e excluir grupos
     (uma câmera pode estar em vários; excluir o grupo não apaga câmeras). Clicar num grupo mostra só as câmeras dele;
     clicar de novo volta a mostrar todas. A seta expande o grupo e clicar numa câmera da lista abre ela em tela maior.
-- **Telas de monitoramento** (menu **Monitoramento**): endereços `/mon/mapa` e `/mon/cameras`. A faixa de alarmes aparece somente na Tela do mapa (sem avisos flutuantes no canto da tela); a Tela de câmeras não mostra avisos de alarme, mas toca o alerta sonoro, que o botão 🔔 do topo dela desliga.
+- **Telas de monitoramento** (menu **Monitoramento**): endereços `/mon/painel` e `/mon/cameras`. A faixa de alarmes aparece somente no Painel de monitoramento (sem avisos flutuantes no canto da tela); a Tela de câmeras não mostra avisos de alarme, mas toca o alerta sonoro, que o botão 🔔 do topo dela desliga.
 - **Tela de câmeras** (botão **Monitoramento › Câmeras ↗** no topo): janela dedicada, sem menus, para deixar numa TV — grade das câmeras
   ativas do local que se ajusta à tela (1 câmera ocupa tudo; até 4 → 2×2; até 9 → 3×3; mais → 4 colunas); clicar numa
   câmera abre ela em tela maior (fecha clicando fora, no ✕ ou com Esc); troca de local e **⛶ Tela cheia**.
@@ -110,7 +110,7 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
     do navegador volta ao padrão).
 - **Eventos**: histórico gravado no PostgreSQL (mudanças, alarmes, normalização, comandos, CLP
   online/offline), filtros, **reconhecimento de alarmes** e exportação **CSV**.
-- Faixa de alarme no topo da Tela do mapa e **alerta sonoro** (pode ser desligado).
+- Faixa de alarme no topo do Painel de monitoramento e **alerta sonoro** (pode ser desligado).
 - Interface responsiva (funciona no celular).
 
 ## Hardware de referência
@@ -173,7 +173,7 @@ com câmeras em H.264 ou H.265 e com atraso abaixo de 1 segundo.
 - **Tela Câmeras**: câmeras do local atual (o escolhido no Painel ou no Mapa), em **Grade** (vídeo ao vivo) ou em **Lista**
   (sem preview; clicar no nome abre o vídeo; a coluna **Conexão** mostra On-line/Off-line conforme a porta RTSP responde,
   verificada a cada 15 s — não detecta senha ou caminho errado). Mostra as ativas; para o admin, as desativadas aparecem no final (sem vídeo).
-- **Gatilhos na Tela do mapa**: no cadastro do CLP (Configurações › Dispositivos › Editar), o botão 📷 ao lado do nome de
+- **Gatilhos no Painel de monitoramento**: no cadastro do CLP (Configurações › Dispositivos › Editar), o botão 📷 ao lado do nome de
   cada entrada/saída abre a lista de câmeras que aquele ponto aciona (câmeras do mesmo local; gravado ao salvar o CLP).
   Para cada câmera escolha **quando abre** (ponto ligado ou desligado), o **canto** do mapa, o **tamanho** (pequeno, médio, grande = 25%, 35% ou 50% da largura do mapa) e por quantos
   segundos ela **continua aberta** depois que o ponto sai desse estado (0–300). Enquanto o ponto estiver no estado escolhido
@@ -346,7 +346,7 @@ Depois, na tela **Mapa**, carregue uma imagem do terreno e posicione os itens.
 | `comandos` | comandos de rede de cada CLP (nome, NI, endereço VM/M, pulso) |
 | `cameras` | câmeras IP de cada local (URL RTSP, usuário, senha, ativa, ordem) |
 | `grupos_camera` / `grupos_camera_itens` | grupos de câmeras de cada local e as câmeras de cada um |
-| `camera_gatilhos` | ponto que abre a câmera na Tela do mapa, com canto, tamanho e tempo para manter aberta |
+| `camera_gatilhos` | ponto que abre a câmera no Painel de monitoramento, com canto, tamanho e tempo para manter aberta |
 | `eventos` | histórico de mudanças, alarmes, comandos e comunicação, com reconhecimento |
 | `usuarios` | usuários e perfis |
 
@@ -368,16 +368,16 @@ src/auth.js              login, sessões e perfis
 src/backup.js            exportação/restauração do cadastro (backup das configurações)
 src/horario.js           regra da programação de horário dos sensores (dentro/fora das faixas)
 src/analogico.js         regras dos pontos analógicos: escala, alarme com histerese, mensagens, validação
-src/cards.js             regras puras de posição dos cards da Tela do mapa (10 células, grupos de 2); grupos.js: validação dos grupos de gráficos
+src/cards.js             regras puras de posição dos cards do Painel de monitoramento (10 células, grupos de 2); grupos.js: validação dos grupos de gráficos
 src/modbus/logo.js       mapa de endereços do LOGO! e leitura de I/O
 src/modbus/poller.js     coleta cíclica, detecção de mudanças/alarmes, comandos
 src/cameras/             câmeras IP: serviço do ffmpeg sob demanda, utilitários e validação
-public/js/cameras.js     tela Câmeras; camera-video.js (vídeo por WebSocket) e gatilhos.js (regra da Tela do mapa)
+public/js/cameras.js     tela Câmeras; camera-video.js (vídeo por WebSocket) e gatilhos.js (regra do Painel de monitoramento)
 test/                    testes automatizados (npm test); apoio em tools/teste/
 public/                  interface (HTML/CSS/JS sem etapa de build)
 public/js/icones.js       biblioteca de ícones SVG das categorias (offline)
 public/js/grafico.js      gráfico SVG do histórico dos analógicos (modal e mini-gráfico dos grupos); status-ponto.js: status/texto de um ponto
-public/js/cards-layout.js layout puro das colunas de cards da Tela do mapa
+public/js/cards-layout.js layout puro das colunas de cards do Painel de monitoramento
 tools/simulador-logo.js  simulador de LOGO! (Modbus TCP)
 src/pg-embutido.js       PostgreSQL embutido do pacote portátil
 tools/empacotar-portatil.js  gera os pacotes portáteis (Windows / Raspberry Pi)
@@ -394,8 +394,8 @@ tools/seed-demo.js       dados de demonstração
 | GET | `/api/estado` | locais, edifícios, dispositivos e pontos com status atual |
 | POST/PUT/DELETE | `/api/grupos-grafico` | grupos de gráficos — `{ dispositivo_id, nome, tipo, ponto_ids }` (admin) |
 | GET | `/api/cameras/situacao?local_id=` | quais câmeras ativas do local respondem na porta RTSP (admin) |
-| PUT | `/api/cards/posicao` | move um card da Tela do mapa — `{ ponto_id \| grupo_id, posicao }`, posições 0–4 (esquerda) e 5–9 (direita); grupo ocupa a posição e a seguinte (admin) |
-| POST/PUT/DELETE | `/api/locais`, `/api/edificios`, `/api/dispositivos` | cadastro (admin); em `/api/dispositivos`, `pontos[].gatilhos` = câmeras que o ponto abre na Tela do mapa |
+| PUT | `/api/cards/posicao` | move um card do Painel de monitoramento — `{ ponto_id \| grupo_id, posicao }`, posições 0–4 (esquerda) e 5–9 (direita); grupo ocupa a posição e a seguinte (admin) |
+| POST/PUT/DELETE | `/api/locais`, `/api/edificios`, `/api/dispositivos` | cadastro (admin); em `/api/dispositivos`, `pontos[].gatilhos` = câmeras que o ponto abre no Painel de monitoramento |
 | PUT | `/api/locais/:id/ativo` | ativa/desativa o monitoramento do local — corpo `{ "ativo": true\|false }` (admin) |
 | POST | `/api/locais/:id/imagem` | upload da imagem do mapa; campo opcional `posicoes` (JSON) reposiciona os marcadores junto (admin) |
 | GET | `/api/backup` | baixa o backup do cadastro em JSON (admin) |

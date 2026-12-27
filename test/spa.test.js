@@ -18,7 +18,7 @@ async function pedir(t, caminho, metodo = 'GET') {
 }
 
 test('spa: abrir o endereço de uma tela devolve a aplicação', async (t) => {
-  for (const caminho of ['/painel', '/mon/mapa/3', '/mon/cameras']) {
+  for (const caminho of ['/painel', '/mon/painel/3', '/mon/cameras']) {
     const r = await pedir(t, caminho);
     assert.strictEqual(r.status, 200, caminho);
     assert.match(r.corpo, /<title>DASHMONITOR/);

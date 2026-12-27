@@ -124,7 +124,7 @@ function abaDispositivos() {
         <td class="mono pequeno">${mon || '<span class="mudo">nenhum</span>'}</td>
         <td>${!x.ativo ? '<span class="badge ina">Desativado</span>'
           : !x.monitorando ? '<span class="badge ina" title="O monitoramento do local está desativado">Local desativado</span>' : x.online ? '<span class="badge on">Online</span>' : `<span class="badge off" title="${esc(x.ultimo_erro || '')}">Offline</span>`}</td>
-        <td style="text-align:right;white-space:nowrap"><button class="btn pequeno" data-grupos="${x.id}" title="Grupos de gráficos: card duplo na Tela do mapa com o histórico de até 3 entradas analógicas">Grupos${(store.estado.grupos || []).filter((g) => g.dispositivo_id === x.id).length ? ` (${(store.estado.grupos || []).filter((g) => g.dispositivo_id === x.id).length})` : ''}</button>
+        <td style="text-align:right;white-space:nowrap"><button class="btn pequeno" data-grupos="${x.id}" title="Grupos de gráficos: card duplo no Painel de monitoramento com o histórico de até 3 entradas analógicas">Grupos${(store.estado.grupos || []).filter((g) => g.dispositivo_id === x.id).length ? ` (${(store.estado.grupos || []).filter((g) => g.dispositivo_id === x.id).length})` : ''}</button>
         <button class="btn pequeno" data-editar="dispositivo:${x.id}">Editar</button>
         <button class="btn pequeno perigo" data-excluir="dispositivo:${x.id}">Excluir</button></td></tr>`;
     }).join('')}
@@ -205,7 +205,7 @@ async function aoEscolherBackup(e) {
 }
 
 const PERFIS = { admin: 'Administrador', visualizador: 'Monitor' };
-const TELAS_MONITOR = { mapa: 'Mapa', cameras: 'Câmeras' };
+const TELAS_MONITOR = { mapa: 'Painel', cameras: 'Câmeras' };
 const descreverPerfil = (u) => esc(PERFIS[u.papel] || u.papel) + (u.papel === 'visualizador'
   ? `<div class="mudo pequeno">${(u.telas || []).map((t) => TELAS_MONITOR[t]).join(', ')}</div>` : '');
 
@@ -358,7 +358,7 @@ async function formDispositivo(id) {
   };
   if (id) {
     try { d = await api(`/dispositivos/${id}`); } catch (err) { return toast(err.message, 'erro'); }
-    // câmeras que cada ponto abre na Tela do mapa (configuradas pelo botão 📷 da linha)
+    // câmeras que cada ponto abre no Painel de monitoramento (configuradas pelo botão 📷 da linha)
     d.pontos = d.pontos.map((p) => ({ ...p, gatilhos: (store.estado.camera_gatilhos || []).filter((g) => g.ponto_id === p.id)
       .map(({ camera_id, canto, tamanho, manter_s, quando }) => ({ camera_id, canto, tamanho, manter_s, quando })) }));
   }
@@ -385,9 +385,9 @@ async function formDispositivo(id) {
     <div>
       <h3 style="margin-bottom:4px">Entradas e saídas</h3>
       <p class="mudo pequeno" style="margin:0 0 8px">Marque quais I/O serão monitorados. Somente os marcados terão status gravado no PostgreSQL, aparecerão no painel/mapa e gerarão eventos.
-        <b>Card</b>: mostra o status em um card lateral da Tela do mapa (até 8 por local; o lado é escolhido automaticamente e pode ser trocado na própria tela).</p>
+        <b>Card</b>: mostra o status em um card lateral do Painel de monitoramento (até 8 por local; o lado é escolhido automaticamente e pode ser trocado na própria tela).</p>
       <div class="tabela-wrap"><table class="io-tabela">
-        <thead><tr><th title="Monitorar">Mon.</th><th>I/O</th><th>Nome / função</th><th>Categoria</th><th title="Inverter lógica (contato NF)">Inv.</th><th>Alarme</th><th title="Crítico: em alarme, mostra um banner e uma faixa vermelha piscando em volta do mapa">Crít.</th><th>Texto ligado</th><th>Texto desligado</th><th title="Permitir comando remoto">Cmd.</th><th title="Exibir o status em um card lateral da Tela do mapa (máx. 8 por local: 4 à esquerda e 4 à direita)">Card</th></tr></thead>
+        <thead><tr><th title="Monitorar">Mon.</th><th>I/O</th><th>Nome / função</th><th>Categoria</th><th title="Inverter lógica (contato NF)">Inv.</th><th>Alarme</th><th title="Crítico: em alarme, mostra um banner e uma faixa vermelha piscando em volta do mapa">Crít.</th><th>Texto ligado</th><th>Texto desligado</th><th title="Permitir comando remoto">Cmd.</th><th title="Exibir o status em um card lateral do Painel de monitoramento (máx. 8 por local: 4 à esquerda e 4 à direita)">Card</th></tr></thead>
         <tbody>${linhasIO(d.expansoes, d.pontos)}</tbody></table></div>
     </div>
     <div>
@@ -395,10 +395,10 @@ async function formDispositivo(id) {
       <p class="mudo pequeno" style="margin:0 0 8px">Sensores com sinal analógico (0–10 V), como temperatura (PT100) e nível. O app lê o valor bruto da entrada
         e calcula <b>bruto × ganho + offset</b>: copie <b>Gain</b> e <b>Offset</b> do bloco analógico no LOGO!Soft Comfort (ex.: boiler 0,12 e −20).
         Os limites geram alarme; a <b>histerese</b> evita que o alarme liga/desliga quando o valor oscila perto do limite.
-        A <b>escala mín./máx.</b> (opcional) é a faixa real da grandeza, ex.: 0 a 100 m³; quando todos os pontos de um grupo de gráficos a têm, o card da Tela do mapa mostra o nível atual em tubos verticais em vez do histórico.
+        A <b>escala mín./máx.</b> (opcional) é a faixa real da grandeza, ex.: 0 a 100 m³; quando todos os pontos de um grupo de gráficos a têm, o card do Painel de monitoramento mostra o nível atual em tubos verticais em vez do histórico.
         O valor lido aparece ao lado do endereço (bruto → convertido).</p>
       <div class="tabela-wrap"><table class="io-tabela">
-        <thead><tr><th title="Monitorar">Mon.</th><th>AI</th><th>Nome / função</th><th>Categoria</th><th title="Gain do bloco analógico">Ganho</th><th title="Offset do bloco analógico">Offset</th><th>Unid.</th><th title="Casas decimais (0–4)">Casas</th><th title="Valor mínimo real da grandeza (base do indicador de nível vertical na Tela do mapa, nos grupos de gráficos). Preencha junto com a escala máxima">Escala mín.</th><th title="Valor máximo real da grandeza (topo do indicador de nível). Preencha junto com a escala mínima">Escala máx.</th><th title="Alarme quando o valor ficar menor ou igual a este limite">Alarme abaixo de</th><th title="Alarme quando o valor ficar maior ou igual a este limite">Alarme acima de</th><th title="Quanto o valor precisa voltar do limite para o alarme normalizar">Histerese</th><th title="Crítico: em alarme, mostra um banner e uma faixa vermelha piscando em volta do mapa">Crít.</th><th title="Exibir o valor em um card lateral da Tela do mapa">Card</th></tr></thead>
+        <thead><tr><th title="Monitorar">Mon.</th><th>AI</th><th>Nome / função</th><th>Categoria</th><th title="Gain do bloco analógico">Ganho</th><th title="Offset do bloco analógico">Offset</th><th>Unid.</th><th title="Casas decimais (0–4)">Casas</th><th title="Valor mínimo real da grandeza (base do indicador de nível vertical no Painel de monitoramento, nos grupos de gráficos). Preencha junto com a escala máxima">Escala mín.</th><th title="Valor máximo real da grandeza (topo do indicador de nível). Preencha junto com a escala mínima">Escala máx.</th><th title="Alarme quando o valor ficar menor ou igual a este limite">Alarme abaixo de</th><th title="Alarme quando o valor ficar maior ou igual a este limite">Alarme acima de</th><th title="Quanto o valor precisa voltar do limite para o alarme normalizar">Histerese</th><th title="Crítico: em alarme, mostra um banner e uma faixa vermelha piscando em volta do mapa">Crít.</th><th title="Exibir o valor em um card lateral do Painel de monitoramento">Card</th></tr></thead>
         <tbody id="analogicas">${linhasAI(d.pontos)}</tbody></table></div>
     </div>
     <div>
@@ -530,7 +530,7 @@ function linhasIO(expansoes, pontos) {
       <td class="end" title="${(t === 'I' ? n > 8 : n > 4) ? 'Módulo de expansão DM8' : 'CPU LOGO!'}">${t}${n}${(t === 'I' ? n > 8 : n > 4) ? '<sup class="mudo">DM8</sup>' : ''} <span class="leitura" data-leitura></span></td>
       <td><div class="nome-cel"><input name="nome" value="${esc(p.nome || '')}" placeholder="${t === 'I' ? 'Ex.: Sensor presença portão' : 'Ex.: Sirene'}">
         <button type="button" class="btn-relogio ${p.horario_ativo ? 'ativo' : ''}" data-horario title="Programação de horário">${ICONE_RELOGIO}</button>
-        <button type="button" class="btn-relogio ${p.gatilhos?.length ? 'ativo' : ''}" data-cameras title="Câmeras que abrem na Tela do mapa quando este ponto liga">${ICONE_CAMERA}</button></div>
+        <button type="button" class="btn-relogio ${p.gatilhos?.length ? 'ativo' : ''}" data-cameras title="Câmeras que abrem no Painel de monitoramento quando este ponto liga">${ICONE_CAMERA}</button></div>
         <input type="hidden" name="horario_json" value="${esc(JSON.stringify({ ativo: !!p.horario_ativo, faixas: p.horario?.faixas || [] }))}">
         <input type="hidden" name="gatilhos_json" value="${esc(JSON.stringify(p.gatilhos || []))}">
         <div class="horario-resumo">${esc(resumirHorario(!!p.horario_ativo, p.horario?.faixas || []))}</div></td>
@@ -549,8 +549,8 @@ function linhasIO(expansoes, pontos) {
           value="${p.pulso_s ?? (p.pulso_ms ? p.pulso_ms / 1000 : '')}" ${p.permite_comando ? '' : 'disabled'}
           title="Pulso em segundos (ex.: 1,5 para portão): o botão vira &quot;Acionar&quot;, liga a saída e ela desliga sozinha. Vazio = Ligar/Desligar mantido.">`
         : '<span class="mudo">—</span>'}</td>
-      <td style="text-align:center;white-space:nowrap"><input type="checkbox" name="card" ${card ? 'checked' : ''} title="Exibir em um card lateral da Tela do mapa">${
-        temPosicao ? ` <span class="mudo pequeno mono" title="Posição atual na Tela do mapa">${p.card_posicao < 4 ? 'E' : 'D'}${(p.card_posicao % 4) + 1}</span>` : ''}</td>
+      <td style="text-align:center;white-space:nowrap"><input type="checkbox" name="card" ${card ? 'checked' : ''} title="Exibir em um card lateral do Painel de monitoramento">${
+        temPosicao ? ` <span class="mudo pequeno mono" title="Posição atual no Painel de monitoramento">${p.card_posicao < 4 ? 'E' : 'D'}${(p.card_posicao % 4) + 1}</span>` : ''}</td>
     </tr>`;
   }).join('');
 }
@@ -586,7 +586,7 @@ function linhasAI(pontos) {
       <td>${campoNumero('alarme_alto', p.alarme_alto)}</td>
       <td>${campoNumero('histerese', p.histerese || '', 70, 'Vazio = sem histerese')}</td>
       <td style="text-align:center"><input type="checkbox" name="critico" ${p.critico ? 'checked' : ''} title="Crítico: em alarme, mostra banner e faixa vermelha piscando no mapa (exige um limite de alarme)"></td>
-      <td style="text-align:center"><input type="checkbox" name="card" ${card && !p.grupo_id ? 'checked' : ''} ${p.grupo_id ? 'disabled' : ''} title="${p.grupo_id ? 'Este ponto está num grupo de gráficos (card duplo)' : 'Exibir em um card lateral da Tela do mapa'}"></td>
+      <td style="text-align:center"><input type="checkbox" name="card" ${card && !p.grupo_id ? 'checked' : ''} ${p.grupo_id ? 'disabled' : ''} title="${p.grupo_id ? 'Este ponto está num grupo de gráficos (card duplo)' : 'Exibir em um card lateral do Painel de monitoramento'}"></td>
     </tr>`;
   }).join('');
 }
@@ -652,7 +652,7 @@ function mostrarLeituraAI(tr, dispositivoId) {
     : `${p.valor_bruto} → ${formatarValor(p.valor_bruto * ganho + offset, casas, tr.querySelector('[name=unidade]').value.trim())}`;
 }
 
-// ------------------------------------------------------------------ grupos de gráficos (card duplo da Tela do mapa)
+// ------------------------------------------------------------------ grupos de gráficos (card duplo do Painel de monitoramento)
 const TIPOS_GRUPO = { caixa_dagua: "Caixa d'água", temperatura: 'Temperatura', generico: 'Genérico' };
 const MAX_PONTOS_GRUPO = 3;
 
@@ -669,7 +669,7 @@ function abrirGrupos(dispositivoId) {
   const c = abrirModal(`
     <div class="modal-cab"><h2>Grupos de gráficos — ${esc(d?.nome || '')}</h2><button type="button" class="btn fantasma" data-fechar>✕</button></div>
     <div class="modal-corpo">
-      <p class="mudo pequeno" style="margin-top:0">Um grupo vira um <b>card duplo</b> na Tela do mapa, com o valor e o histórico (6 h) de até ${MAX_PONTOS_GRUPO} entradas analógicas empilhados — ex.: as células de uma caixa d'água.</p>
+      <p class="mudo pequeno" style="margin-top:0">Um grupo vira um <b>card duplo</b> no Painel de monitoramento, com o valor e o histórico (6 h) de até ${MAX_PONTOS_GRUPO} entradas analógicas empilhados — ex.: as células de uma caixa d'água.</p>
       ${grupos.length ? `<div class="tabela-wrap"><table><thead><tr><th>Grupo</th><th>Tipo</th><th>Pontos</th><th></th></tr></thead><tbody>
         ${grupos.map((g) => `<tr><td><strong>${esc(g.nome)}</strong></td><td>${esc(TIPOS_GRUPO[g.tipo] || g.tipo)}</td>
           <td class="pequeno">${store.estado.pontos.filter((p) => p.grupo_id === g.id).sort((a, b) => a.grupo_ordem - b.grupo_ordem).map((p) => esc(nomeAI(p))).join('<br>')}</td>
@@ -709,7 +709,7 @@ function formGrupo(dispositivoId, grupo) {
     <label>Nome <input name="nome" value="${esc(grupo?.nome || '')}" required placeholder="Ex.: Caixa d'água"></label>
     <label>Tipo <select name="tipo">${Object.entries(TIPOS_GRUPO).map(([k, v]) => `<option value="${k}" ${k === (grupo?.tipo || 'caixa_dagua') ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
     ${Array.from({ length: MAX_PONTOS_GRUPO }, (_, i) => seletor(i)).join('')}
-    <p class="mudo pequeno" style="margin:0">O card ocupa 2 posições seguidas da coluna lateral; depois de criado, arraste-o em <b>Organizar cards</b> na Tela do mapa.</p>`,
+    <p class="mudo pequeno" style="margin:0">O card ocupa 2 posições seguidas da coluna lateral; depois de criado, arraste-o em <b>Organizar cards</b> no Painel de monitoramento.</p>`,
   async (f) => {
     const ids = [0, 1, 2].map((i) => f.elements[`ponto${i}`].value).filter(Boolean).map(Number);
     const corpo = { nome: f.elements.nome.value, tipo: f.elements.tipo.value, ponto_ids: ids };
@@ -895,7 +895,7 @@ function lerGatilhosLinha(tr) {
   try { return JSON.parse(tr.querySelector('[name=gatilhos_json]').value) || []; } catch { return []; }
 }
 
-/** Popup (sobre o formulário do CLP) com as câmeras que este ponto abre na Tela do mapa. Grava ao salvar o CLP. */
+/** Popup (sobre o formulário do CLP) com as câmeras que este ponto abre no Painel de monitoramento. Grava ao salvar o CLP. */
 function abrirPopupCameras(tr, localId) {
   const io = tr.dataset.io;
   const nome = tr.querySelector('[name=nome]').value.trim();
@@ -908,7 +908,7 @@ function abrirPopupCameras(tr, localId) {
   ov.innerHTML = `<div class="modal-caixa estreito" style="width:min(860px,100%)">
     <div class="modal-cab"><h2>Câmeras · ${esc(io)}${nome ? ` · ${esc(nome)}` : ''}</h2><button type="button" class="btn fantasma" data-x>✕</button></div>
     <div class="modal-corpo">
-      <p style="margin:0">Cada câmera abre no canto escolhido da <b>Tela do mapa</b> enquanto este ponto estiver no estado de
+      <p style="margin:0">Cada câmera abre no canto escolhido da <b>Painel de monitoramento</b> enquanto este ponto estiver no estado de
         <b>Abrir quando</b> (ligado ou desligado) e fecha quando ele muda (ou depois do tempo de "manter aberta").</p>
       <p class="mudo pequeno" style="margin:0">Só funciona com o ponto marcado como <b>monitorado</b>. A alteração é gravada ao salvar o dispositivo.</p>
       ${cameras.length ? `<div class="tabela-wrap"><table class="io-tabela">

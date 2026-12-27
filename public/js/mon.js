@@ -3,7 +3,7 @@ import { store } from './app.js';
 import { esc } from './util.js';
 
 const ATALHOS = [
-  { tela: 'mapa', nome: 'Mapa', icone: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>' },
+  { tela: 'painel', nome: 'Painel', icone: '<path d="M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z"/>' },
   { tela: 'cameras', nome: 'Câmeras', icone: '<path d="M3 7h12v10H3zM15 10l6-3v10l-6-3z"/>' },
 ];
 
