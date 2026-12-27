@@ -233,7 +233,17 @@ tr.pendente td { background: rgba(239, 68, 68, .08); }
 .mapa-quadro { background: #0a0e13; border: 1px solid var(--borda); border-radius: var(--raio); overflow: auto; max-height: calc(100vh - 190px); position: relative; }
 .mapa-palco { position: relative; margin: 0 auto; transform-origin: 0 0; }
 .mapa-palco img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; pointer-events: none; }
-.mapa-palco.editando { cursor: crosshair; }
+.mapa-palco.editando { cursor: crosshair; width: calc(min(100%, (100vh - 192px) * var(--proporcao, 1.5)) * var(--zoom, 1)); }
+/* edição em tela larga: o quadro vai até o pé da tela, a página não rola e só a lista de itens tem rolagem */
+@media (min-width: 1101px) {
+  main:has(> .mapa-layout.editando) { height: calc(100vh - var(--topo-altura, 61px)); overflow: hidden;
+    display: flex; flex-direction: column; padding-bottom: 8px; }
+  main > .mapa-layout.editando { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  .mapa-layout.editando .mapa-quadro { max-height: none; min-height: 0; container-type: size; }
+  .mapa-layout.editando > aside { display: flex; flex-direction: column; min-height: 0; }
+  .mapa-layout.editando .paleta { flex: 1; min-height: 0; max-height: none; align-content: start; }
+  .mapa-layout.editando .mapa-palco { width: calc(min(100cqw, 100cqh * var(--proporcao, 1.5)) * var(--zoom, 1)); }
+}
 .mapa-palco.posicionando { cursor: copy; outline: 2px dashed var(--primario); outline-offset: -2px; }
 .mapa-vazio { display: grid; place-items: center; text-align: center; gap: 12px; padding: 60px 20px; color: var(--texto-2); }
 

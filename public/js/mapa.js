@@ -50,7 +50,7 @@ function render(el) {
     </div>
     ${avisoPosicionar}
     <div class="banner-critico" id="banner-critico" role="alert" hidden></div>
-    <div class="mapa-layout ${editando ? '' : 'sem-lateral'}">
+    <div class="mapa-layout ${editando ? 'editando' : 'sem-lateral'}">
       <div class="mapa-quadro" id="quadro">
         ${local?.imagem_mapa
           ? `<div class="mapa-palco ${editando ? 'editando' : ''} ${etiquetas ? '' : 'sem-etiquetas'}" id="palco">
@@ -85,10 +85,11 @@ function aplicarZoom() {
   const palco = raiz.querySelector('#palco');
   const img = palco?.querySelector('img');
   if (!img) return;
-  // 192px = topo, segundo cabeçalho e margens da tela (mesma folga do .mapa-quadro)
-  palco.style.width = editando && img.naturalWidth
-    ? `calc(min(100%, (100vh - 192px) * ${img.naturalWidth / img.naturalHeight}) * ${atual})`
-    : `${atual * 100}%`;
+  if (!editando) { palco.style.width = `${atual * 100}%`; return; }
+  // na edição a largura sai do CSS (.mapa-palco.editando), que conhece o espaço livre
+  palco.style.width = '';
+  palco.style.setProperty('--zoom', atual);
+  if (img.naturalWidth) palco.style.setProperty('--proporcao', img.naturalWidth / img.naturalHeight);
 }
 
 // ------------------------------------------------------------------ marcadores (mapa-vista.js)
