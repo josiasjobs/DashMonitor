@@ -83,15 +83,19 @@ label { display: grid; gap: 4px; color: var(--texto-2); font-size: 12px; }
   border-radius: 6px; background: transparent; color: var(--texto-2); cursor: pointer; }
 .btn-recolher:hover { background: var(--painel-2); color: var(--texto); }
 .btn-recolher svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Recolhido: mesmas medidas do menu aberto, para os ícones não mudarem de lugar; só some o texto.
+   59px = 10 (margem) + 10 + 18 (ícone) + 10 + 10 + 1 (borda). */
 @media (min-width: 761px) {
-  .app.recolhido { grid-template-columns: 64px 1fr; }
-  .app.recolhido .lateral { padding: 16px 8px; }
-  .app.recolhido .marca { flex-direction: column; padding: 4px 0 12px; }
+  .lateral .marca { height: 48px; }
+  .lateral nav a { height: 39px; }
+  .lateral-rodape .btn { height: 28px; }
+  .app.recolhido { grid-template-columns: 59px 1fr; }
   .app.recolhido :is(.lateral .rotulo, .usuario-nome, .lateral-rodape .btn span, #conexao-texto) { display: none; }
   .app.recolhido .btn-recolher { display: none; }
-  .app.recolhido .lateral nav a { justify-content: center; }
-  .app.recolhido .contador { position: absolute; top: -3px; right: 0; font-size: 9px; padding: 0 4px; }
-  .app.recolhido .lateral-rodape { padding: 12px 0 0; justify-items: center; }
+  .app.recolhido .usuario { grid-template-rows: 20px auto; }
+  .app.recolhido .conexao { grid-row: 2; }
+  .app.recolhido .contador { position: absolute; top: 7px; left: 24px; width: 9px; height: 9px; padding: 0; font-size: 0; }
+  .app.recolhido .lateral-rodape .btn { padding: 0; margin: 0 -8px; }
 }
 button.marca-icone { padding: 0; border: 0; cursor: pointer; }
 .lateral nav { display: grid; gap: 2px; align-content: start; flex: 1; min-height: 0; overflow: hidden auto; }
