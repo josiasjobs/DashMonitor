@@ -10,8 +10,8 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
 ```
  ┌─────────────┐   Modbus TCP (502)   ┌───────────────────────────┐     WebSocket / HTTP     ┌───────────┐
  │ LOGO! Guarita├──────────┐          │  DashMonitor (Node.js)     │◄────────────────────────►│ Navegador │
- ├─────────────┤          ├─────────►│  • coleta Modbus (poller)  │                          │ Painel    │
- │ LOGO! Audit. ├──────────┤          │  • API REST + login        │                          │ Mapa      │
+ ├─────────────┤          ├─────────►│  • coleta Modbus (poller)  │                          │ Geral     │
+ │ LOGO! Audit. ├──────────┤          │  • API REST + login        │                          │ Painel    │
  ├─────────────┤          │          │  • tempo real (WebSocket)  │                          │ Eventos   │
  │ LOGO! Caixa  ├──────────┘          └─────────────┬─────────────┘                          │ Config.   │
  └─────────────┘                                    │ SQL                                    └───────────┘
@@ -36,10 +36,10 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
     Comfort — ex.: boiler `0,12` e `-20` → −20…100 °C), **unidade** (°C, m, %…), casas decimais e, se quiser, limites de
     alarme **abaixo de** / **acima de** com **histerese** (o alarme só normaliza quando o valor volta além do limite
     menos a histerese, evitando liga/desliga quando oscila perto dele). O formulário mostra a leitura ao vivo
-    `bruto → convertido` para conferir a escala. O valor aparece no Painel, no Mapa e nos cards do Painel de monitoramento;
+    `bruto → convertido` para conferir a escala. O valor aparece nas telas Geral e Painel e nos cards do Painel de monitoramento;
     eventos só são gerados ao entrar e sair do alarme.
-  - **Gráfico de histórico** dos analógicos (admin): clique no ponto AI no Painel, no card do Painel de monitoramento ou
-    em *Gráfico* no balão do Mapa. Períodos de 1 h a 30 dias, linhas dos limites e valor ao passar o mouse. Uma amostra
+  - **Gráfico de histórico** dos analógicos (admin): clique no ponto AI na tela Geral, no card do Painel de monitoramento ou
+    em *Gráfico* no balão da tela Painel. Períodos de 1 h a 30 dias, linhas dos limites e valor ao passar o mouse. Uma amostra
     é gravada a cada `AMOSTRA_INTERVALO_S` (padrão 60 s) e mantida por `AMOSTRA_RETENCAO_DIAS` (padrão 90 dias).
   - **Grupos de gráficos** (botão *Grupos* na linha do CLP): um grupo reúne de 1 a 3 entradas analógicas monitoradas do
     mesmo CLP (ex.: as 3 células de uma caixa d'água) e vira um **card duplo** no Painel de monitoramento — ocupa 2 posições seguidas
@@ -50,13 +50,13 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
   - **Comandos de rede (entradas NI)**: botões que escrevem um bit no CLP para acionar uma entrada de
     rede **NI** do programa (ex.: abrir o portão). Informe nome, NI (referência) e o **endereço VM** ligado
     ao bloco NI no LOGO!Soft Comfort (ex.: `V0.0`; também aceita flags `M1`–`M64`). Com **pulso** o botão é
-    *Acionar* (liga e desliga sozinho); sem pulso, *Ligar/Desligar*. Aparecem no cartão do CLP no Painel e
-    no balão do CLP no Mapa / Painel de monitoramento.
+    *Acionar* (liga e desliga sozinho); sem pulso, *Ligar/Desligar*. Aparecem no cartão do CLP na tela Geral e
+    no balão do CLP na tela Painel / Painel de monitoramento.
   - **Categorias dos sensores** (aba Categorias): edite o **nome**, o **ícone** (biblioteca embutida de ~40 ícones),
     a **animação no mapa** (nenhuma, girar, tremer, acender ou onda mais rápida) e os textos sugeridos de cada categoria,
     e **crie ou exclua** categorias (ex.: "Extintor", "Portão automático"). Ao excluir uma categoria em uso, os sensores
     passam para "Genérico", que é a categoria padrão e não pode ser excluída. Ao editar um dispositivo, escolha a categoria
-    de cada sensor; a mudança aparece em tempo real no Painel, no Mapa e no Painel de monitoramento.
+    de cada sensor; a mudança aparece em tempo real nas telas Geral e Painel e no Painel de monitoramento.
   - **Programação de horário por sensor**: o ícone de relógio ao lado do nome de cada I/O abre um popup onde você
     escolhe os **dias da semana** e o **horário** em que o sensor deve ficar **ativo** (pode haver mais de uma faixa).
     O resumo aparece abaixo do nome (ex.: `Seg–Sex 08:00–18:00`). Fora desses dias e horários o sensor fica parado:
@@ -71,7 +71,7 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
     respondeu. Se a porta for **recusada**, o DashMonitor procura o Modbus nas portas comuns (502, 510, 503) e,
     ao achar, avisa em qual o CLP responde, com o botão **Usar porta N**. Também explica falhas de rota e timeout.
   - Usuários com perfis **admin** (tudo, inclusive comandar saídas e reconhecer alarmes) e **Monitor**
-    (acessa **somente as telas de monitoramento marcadas no cadastro — Mapa e/ou Câmeras** —, sem menus: qualquer outra
+    (acessa **somente as telas de monitoramento marcadas no cadastro — Painel e/ou Câmeras** —, sem menus: qualquer outra
     tela o devolve à sua tela inicial e a API recusa o resto). Com as duas marcadas, o login abre **`/mon`**, com os
     atalhos para elas (cada um abre em uma nova aba); com uma só, abre direto nela. Mudanças de perfil ou de telas valem a partir do próximo login.
   - **Câmeras IP** (aba Câmeras): ver a seção [Câmeras IP (RTSP)](#câmeras-ip-rtsp).
@@ -80,9 +80,9 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
     pelo conteúdo do arquivo, sincronizando pelos IDs: o histórico de eventos dos CLPs que continuam existindo é
     mantido; os eventos de CLPs que não estão no arquivo são apagados junto com eles. Serve para voltar atrás ou
     migrar para outro computador. Arquivo inválido é rejeitado sem alterar nada.
-- **Painel**: indicadores (CLPs online, alarmes ativos, alarmes não reconhecidos, pontos monitorados),
+- **Geral** (`/geral`): indicadores (CLPs online, alarmes ativos, alarmes não reconhecidos, pontos monitorados),
   cartões por edifício/CLP com LED de cada ponto, botões ligar/desligar e últimos eventos.
-- **Mapa**: carregue uma **imagem de satélite ou planta** do local e posicione manualmente cada CLP
+- **Painel** (`/painel`): carregue uma **imagem de satélite ou planta** do local e posicione manualmente cada CLP
   e cada sensor (clique no item e depois no mapa; arraste para ajustar). Os marcadores são
   **animados** conforme o status:
   - verde com onda = ligado/ativo · cinza = desligado · **vermelho piscando com ondas = alarme** ·
@@ -170,7 +170,7 @@ com câmeras em H.264 ou H.265 e com atraso abaixo de 1 segundo.
 - **Cadastro** (tela **Câmeras**, somente admin): **+ Nova câmera** no topo e ✎ / 🗑 no título de cada câmera. Informe local, nome, URL RTSP, usuário e senha. Use a URL do **substream** da
   câmera (a resolução menor), que pesa bem menos no computador — ex.: `rtsp://192.168.1.20:554/Streaming/Channels/102`.
   Não coloque usuário e senha na URL. O botão **Testar** mostra o vídeo ali mesmo (com os dados já salvos).
-- **Tela Câmeras**: câmeras do local atual (o escolhido no Painel ou no Mapa), em **Grade** (vídeo ao vivo) ou em **Lista**
+- **Tela Câmeras**: câmeras do local atual (o escolhido na tela Geral ou na Painel), em **Grade** (vídeo ao vivo) ou em **Lista**
   (sem preview; clicar no nome abre o vídeo; a coluna **Conexão** mostra On-line/Off-line conforme a porta RTSP responde,
   verificada a cada 15 s — não detecta senha ou caminho errado). Mostra as ativas; para o admin, as desativadas aparecem no final (sem vídeo).
 - **Gatilhos no Painel de monitoramento**: no cadastro do CLP (Configurações › Dispositivos › Editar), o botão 📷 ao lado do nome de
@@ -196,7 +196,7 @@ O DashMonitor foi feito para rodar **apenas na rede interna da instalação**, s
   servidor. Qualquer computador, tablet ou celular **na rede local** acessa `http://IP-DO-SERVIDOR:3000`.
 - A imagem do mapa é um **arquivo enviado por você** (não há mapa online). Antes de ir para o local,
   salve uma captura da vista de satélite (ex.: Google Earth / Google Maps) ou exporte a planta do
-  terreno como PNG/JPG; depois é só carregar na tela **Mapa**.
+  terreno como PNG/JPG; depois é só carregar na tela **Painel**.
 - Banco de dados, coleta Modbus e histórico ficam todos no computador do local.
 - Internet só é necessária **uma vez**, em outra máquina, para gerar o pacote de instalação.
 
@@ -330,7 +330,7 @@ npm run seed        # cria um local de exemplo (Guarita, Auditório, Caixa d'ág
 npm start
 ```
 
-Depois, na tela **Mapa**, carregue uma imagem do terreno e posicione os itens.
+Depois, na tela **Painel**, carregue uma imagem do terreno e posicione os itens.
 
 ## Banco de dados
 

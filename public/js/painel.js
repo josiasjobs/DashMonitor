@@ -175,7 +175,7 @@ export async function comandar(pontoId, valor) {
 }
 
 export default {
-  titulo: 'Painel',
+  titulo: 'Geral',
   render,
   atualizar(motivo) {
     if (!raiz?.isConnected) return;

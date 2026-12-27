@@ -276,7 +276,7 @@ async function gravarImagem(localId, { arquivo, transformacao }) {
 }
 
 export default {
-  titulo: 'Mapa do local',
+  titulo: 'Painel do local',
   render,
   atualizar(motivo) {
     if (!raiz?.isConnected) return;

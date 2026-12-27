@@ -54,7 +54,7 @@ src/modbus/poller.js   ServicoModbus: um coletor por CLP, detecção de mudança
 src/cameras/           câmeras IP: ServicoCameras (ffmpeg sob demanda), util.js (URL, args, separador JPEG), validar.js, conexao.js (porta RTSP responde?)
 src/pg-embutido.js     initdb/start/stop do PostgreSQL embutido
 db/schema.sql          esquema completo, idempotente, executado a cada inicialização
-public/js/app.js       store global, sessão, WebSocket, roteamento por endereço (/painel, /mapa, /mon/painel...)
+public/js/app.js       store global, sessão, WebSocket, roteamento por endereço (/geral, /painel, /mon/painel...; `/geral` é o painel.js e `/painel` é o mapa.js)
 public/js/*.js         uma tela por arquivo (painel, mapa, tela-mapa, tela-cameras, cameras, eventos, config) + util.js
 public/js/camera-form.js   cadastro de câmera (admin) aberto na tela Câmeras
 public/js/camera-video.js  vídeo de câmera por WebSocket num <img>; gatilhos.js: regra (pura) de abrir câmeras no Painel de monitoramento;
@@ -62,7 +62,7 @@ public/js/camera-video.js  vídeo de câmera por WebSocket num <img>; gatilhos.j
 public/js/menu-grupos.js  menu lateral dos grupos de câmeras (Câmeras e Tela de câmeras); grupos-cameras.js: regras puras;
                        modal-camera.js: câmera ampliada. Validação no backend: src/cameras/grupos.js
 public/js/grafico.js   gráfico SVG (sem biblioteca) do histórico dos AI (`montarSvg`, modo normal e compacto); status-ponto.js: status/texto do ponto (sem DOM)
-public/js/mapa-vista.js  marcadores e detalhes do CLP/ponto: balão na tela Mapa, rodapé (`obterRodape`) no Painel de monitoramento
+public/js/mapa-vista.js  marcadores e detalhes do CLP/ponto: balão na tela Painel, rodapé (`obterRodape`) no Painel de monitoramento
 public/js/cards-layout.js layout puro das colunas de cards do Painel de monitoramento
 public/js/package.json só marca os módulos como ESM para os testes do Node
 test/, tools/teste/    testes node:test; ffmpeg falso e cliente de WebSocket de câmera para testes

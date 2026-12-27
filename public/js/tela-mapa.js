@@ -101,7 +101,7 @@ function render(el) {
             ? `<div class="mapa-palco ${legenda ? '' : 'sem-etiquetas'}" id="palco"><img src="${esc(local.imagem_mapa)}" alt="Mapa do local ${esc(local.nome)}">
                  <div class="tm-cameras">${CANTOS.map((c) => `<div class="tm-canto ${c}"></div>`).join('')}</div>
                  <div id="marcadores"></div></div>`
-            : '<div class="mapa-vazio"><div style="font-size:40px">🗺️</div><div><strong>Nenhuma imagem para este local</strong><br>Carregue a imagem na tela Mapa.</div></div>'}
+            : '<div class="mapa-vazio"><div style="font-size:40px">🗺️</div><div><strong>Nenhuma imagem para este local</strong><br>Carregue a imagem na tela Painel.</div></div>'}
         </div>
         <div class="tm-coluna" id="tm-dir"></div>
       </div>

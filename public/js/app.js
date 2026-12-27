@@ -10,7 +10,7 @@ import telaCameras from './tela-cameras.js';
 import { combinarMotivos } from './motivos.js';
 import mon from './mon.js';
 
-const ROTAS = { painel, mapa, eventos, cameras, config: configuracoes, mon, 'mon/painel': telaMapa, 'mon/cameras': telaCameras };
+const ROTAS = { geral: painel, painel: mapa, eventos, cameras, config: configuracoes, mon, 'mon/painel': telaMapa, 'mon/cameras': telaCameras };
 
 export const store = {
   usuario: null,
@@ -284,19 +284,24 @@ const TITULOS_ABA = { 'mon/painel': 'PAINEL', 'mon/cameras': 'CÂMERAS' }; // na
 function navegar() {
   if (!store.usuario) return;
   const partes = location.pathname.replace(/^\//, '').split('/');
+  // a tela de posicionamento no mapa passou de /mapa para /painel
+  if (partes[0] === 'mapa') {
+    partes[0] = 'painel';
+    history.replaceState(null, '', '/painel');
+  }
   // endereço antigo do painel de monitoramento (favoritos e TVs já configuradas)
   if (partes[0] === 'mon' && partes[1] === 'mapa') {
     partes[1] = 'painel';
     history.replaceState(null, '', `/${partes.join('/')}`);
   }
-  let nome = (partes[0] === 'mon' && partes[1] ? `mon/${partes[1]}` : partes[0]) || 'painel';
+  let nome = (partes[0] === 'mon' && partes[1] ? `mon/${partes[1]}` : partes[0]) || 'geral';
   // Monitor: só as telas marcadas no cadastro (e os atalhos em /mon, se forem duas); o resto volta para a inicial
   if (store.usuario.papel === 'visualizador') {
     const telas = telasDoMonitor();
     const permitidas = [...telas.map((t) => `mon/${t}`), ...(telas.length > 1 ? ['mon'] : [])];
     if (!permitidas.includes(nome)) return ir(telas.length > 1 ? '/mon' : store.rotaMon(telas[0]), { substituir: true });
   }
-  if (!ROTAS[nome] || (nome === 'config' && !store.pode('admin')) || (nome === 'cameras' && !store.pode('admin'))) nome = 'painel';
+  if (!ROTAS[nome] || (nome === 'config' && !store.pode('admin')) || (nome === 'cameras' && !store.pode('admin'))) nome = 'geral';
   rotaAtual?.sair?.();
   rotaAtual = ROTAS[nome];
   document.title = TITULOS_ABA[nome] || 'DASHMONITOR';

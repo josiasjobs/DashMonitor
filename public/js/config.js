@@ -384,7 +384,7 @@ async function formDispositivo(id) {
     <div class="barra"><button type="button" class="btn" data-testar>Testar conexão</button><span id="teste" class="pequeno"></span></div>
     <div>
       <h3 style="margin-bottom:4px">Entradas e saídas</h3>
-      <p class="mudo pequeno" style="margin:0 0 8px">Marque quais I/O serão monitorados. Somente os marcados terão status gravado no PostgreSQL, aparecerão no painel/mapa e gerarão eventos.
+      <p class="mudo pequeno" style="margin:0 0 8px">Marque quais I/O serão monitorados. Somente os marcados terão status gravado no PostgreSQL, aparecerão nas telas e gerarão eventos.
         <b>Card</b>: mostra o status em um card lateral do Painel de monitoramento (até 8 por local; o lado é escolhido automaticamente e pode ser trocado na própria tela).</p>
       <div class="tabela-wrap"><table class="io-tabela">
         <thead><tr><th title="Monitorar">Mon.</th><th>I/O</th><th>Nome / função</th><th>Categoria</th><th title="Inverter lógica (contato NF)">Inv.</th><th>Alarme</th><th title="Crítico: em alarme, mostra um banner e uma faixa vermelha piscando em volta do mapa">Crít.</th><th>Texto ligado</th><th>Texto desligado</th><th title="Permitir comando remoto">Cmd.</th><th title="Exibir o status em um card lateral do Painel de monitoramento (máx. 8 por local: 4 à esquerda e 4 à direita)">Card</th></tr></thead>
@@ -908,7 +908,7 @@ function abrirPopupCameras(tr, localId) {
   ov.innerHTML = `<div class="modal-caixa estreito" style="width:min(860px,100%)">
     <div class="modal-cab"><h2>Câmeras · ${esc(io)}${nome ? ` · ${esc(nome)}` : ''}</h2><button type="button" class="btn fantasma" data-x>✕</button></div>
     <div class="modal-corpo">
-      <p style="margin:0">Cada câmera abre no canto escolhido da <b>Painel de monitoramento</b> enquanto este ponto estiver no estado de
+      <p style="margin:0">Cada câmera abre no canto escolhido do <b>Painel de monitoramento</b> enquanto este ponto estiver no estado de
         <b>Abrir quando</b> (ligado ou desligado) e fecha quando ele muda (ou depois do tempo de "manter aberta").</p>
       <p class="mudo pequeno" style="margin:0">Só funciona com o ponto marcado como <b>monitorado</b>. A alteração é gravada ao salvar o dispositivo.</p>
       ${cameras.length ? `<div class="tabela-wrap"><table class="io-tabela">
