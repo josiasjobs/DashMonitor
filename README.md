@@ -45,13 +45,15 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
     mesmo CLP (ex.: as 3 células de uma caixa d'água) e vira um **card duplo** no Painel de monitoramento — ocupa 2 posições seguidas
     de uma coluna — com, empilhados, o valor atual e o gráfico das últimas 6 h de cada ponto, com as linhas dos limites
     de alarme. Tipos: Caixa d'água, Temperatura e Genérico (por ora só mudam ícone e rótulo). O card segue o pior estado
-    dos pontos (alarme pisca) e é reorganizado como os demais (*Organizar cards*). Um ponto de grupo não é card avulso.
+    dos pontos (alarme pisca) e é arrumado como os demais (*Organizar cards*). Um ponto de grupo não é card avulso
+    (ao entrar num grupo, perde a marca *Card*).
     O visualizador (TV) vê os gráficos, mas não abre o histórico completo.
   - **Comandos de rede (entradas NI)**: botões que escrevem um bit no CLP para acionar uma entrada de
     rede **NI** do programa (ex.: abrir o portão). Informe nome, NI (referência) e o **endereço VM** ligado
     ao bloco NI no LOGO!Soft Comfort (ex.: `V0.0`; também aceita flags `M1`–`M64`). Com **pulso** o botão é
-    *Acionar* (liga e desliga sozinho); sem pulso, *Ligar/Desligar*. Aparecem no cartão do CLP na tela Geral e
-    no balão do CLP na tela Painel / Painel de monitoramento.
+    *Acionar* (liga e desliga sozinho); sem pulso, *Ligar/Desligar*. Para o admin, aparecem no cartão do CLP na tela
+    Geral e no balão do CLP na tela Painel (no Painel de monitoramento, no rodapé). Também podem virar **cards** no
+    Painel de monitoramento, para o admin e para o Monitor a quem forem liberados.
   - **Categorias dos sensores** (aba Categorias): edite o **nome**, o **ícone** (biblioteca embutida de ~40 ícones),
     a **animação no mapa** (nenhuma, girar, tremer, acender ou onda mais rápida) e os textos sugeridos de cada categoria,
     e **crie ou exclua** categorias (ex.: "Extintor", "Portão automático"). Ao excluir uma categoria em uso, os sensores
@@ -73,13 +75,20 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
   - Usuários com perfis **admin** (tudo, inclusive comandar saídas e reconhecer alarmes) e **Monitor**
     (acessa **somente as telas de monitoramento marcadas no cadastro — Painel e/ou Câmeras** —, sem menus: qualquer outra
     tela o devolve à sua tela inicial e a API recusa o resto). Com as duas marcadas, o login abre **`/mon`**, com os
-    atalhos para elas (cada um abre em uma nova aba); com uma só, abre direto nela. Mudanças de perfil ou de telas valem a partir do próximo login.
+    atalhos para elas (cada um abre em uma nova aba); com uma só, abre direto nela. Mudanças de perfil ou de telas valem
+    a partir do próximo login (arrumar e acionar cards já conferem o cadastro atual a cada pedido).
+  - **Comandos de rede liberados** (no cadastro do Monitor): marque quais comandos de rede ele pode acionar pelos cards
+    do Painel de monitoramento (a tela **Painel** precisa estar liberada). O admin usa todos. O Monitor não comanda
+    saídas Q nem vê botões de comando no balão ou no rodapé do mapa. O servidor confere a liberação no banco a cada
+    acionamento, e o acionamento fica registrado em **Eventos** com o nome de quem fez.
   - **Câmeras IP** (aba Câmeras): ver a seção [Câmeras IP (RTSP)](#câmeras-ip-rtsp).
   - **Backup das configurações** (aba Backup): baixa um arquivo `.json` com locais, edifícios, CLPs, pontos,
-    comandos de rede, câmeras (com usuário e senha) e imagens dos mapas (usuários e eventos não entram). **Restaurar** substitui todo o cadastro
+    comandos de rede, câmeras (com usuário e senha) e imagens dos mapas (usuários, comandos liberados, arrumações de cards e eventos não entram). **Restaurar** substitui todo o cadastro
     pelo conteúdo do arquivo, sincronizando pelos IDs: o histórico de eventos dos CLPs que continuam existindo é
     mantido; os eventos de CLPs que não estão no arquivo são apagados junto com eles. Serve para voltar atrás ou
-    migrar para outro computador. Arquivo inválido é rejeitado sem alterar nada.
+    migrar para outro computador. Arquivo inválido é rejeitado sem alterar nada. Por segurança, a restauração **retira a
+    liberação** de um comando quando o arquivo muda o endereço ou o CLP dele, ou o IP, a porta ou o Unit ID do CLP
+    (confira os comandos liberados depois de restaurar).
 - **Geral** (`/geral`): indicadores (CLPs online, alarmes ativos, alarmes não reconhecidos, pontos monitorados),
   no segundo cabeçalho, e uma grade de cartões por edifício/CLP com LED de cada ponto e botões ligar/desligar.
 - **Painel** (`/painel`): carregue uma **imagem de satélite ou planta** do local e posicione manualmente cada CLP
@@ -92,7 +101,20 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
     acompanham o giro e o recorte (ao trocar de imagem, ficam onde estavam).
   - Em **Editar posições**, o mapa começa do maior tamanho que cabe inteiro na tela (o zoom da edição é à parte).
   - Zoom, etiquetas e balão com detalhes e comandos ao clicar no marcador.
-  - No **Painel de monitoramento** os detalhes (e comandos) do CLP/ponto clicado aparecem num **rodapé** de largura total, em vez do balão; clicar fora do rodapé (ou escolher outro item no mapa) o esvazia. O botão **Legenda** do topo liga/desliga os nomes sobre o mapa; desligada, o nome aparece ao passar o mouse no item.
+  - No **Painel de monitoramento** os detalhes (e comandos) do CLP/ponto clicado aparecem num **rodapé** de largura total, em vez do balão; clicar fora do rodapé (ou escolher outro item no mapa) o esvazia. Os botões de comando do rodapé são só do admin. O botão **Legenda** do topo liga/desliga os nomes sobre o mapa; desligada, o nome aparece ao passar o mouse no item.
+- **Cards do Painel de monitoramento**: 5 posições à esquerda e 5 à direita do mapa. Cada usuário arruma **os próprios
+  cards**, por local; quem nunca arrumou vê a **arrumação padrão** e, na primeira mudança, passa a ter a sua.
+  - **Card** (formulário do CLP): marca, sem limite de quantidade, os pontos monitorados **disponíveis** para os cards.
+    Grupos de gráficos estão sempre disponíveis.
+  - **Arrumação padrão**: montada automaticamente (esquerda de cima para baixo, depois direita); o que não couber nas
+    10 posições fica sem posição, mas disponível na lista. Comandos não entram nela e ela não muda por arraste (quando o
+    admin organiza, cria a arrumação dele). Item novo não entra na tela de quem já tem arrumação própria.
+  - **Organizar cards**: clique numa posição para abrir a lista, com as abas **Itens** (pontos e grupos) e **Comandos**
+    (os liberados ao usuário; o admin vê todos), e coloque, troque ou remova o card. Arraste um card para movê-lo; em
+    posição ocupada, os dois trocam de lugar (um card simples não pode ser movido para cima de um grupo).
+  - **Card de comando**: botão **Acionar** (com pulso) ou **Ligar/Desligar**, com confirmação; fica desabilitado com o
+    CLP sem comunicação ou fora de coleta, e não aciona durante a organização.
+  - Comando cuja liberação foi retirada (ou excluído) e ponto desmarcado em *Card* somem da tela do usuário.
 - **Câmeras**: grade com o vídeo ao vivo das câmeras IP do local (admin); clique para ampliar.
   - **▦ Grupos** abre um menu lateral em árvore para organizar as câmeras por área: criar, editar e excluir grupos
     (uma câmera pode estar em vários; excluir o grupo não apaga câmeras). Clicar num grupo mostra só as câmeras dele;
@@ -345,11 +367,14 @@ Depois, na tela **Painel**, carregue uma imagem do terreno e posicione os itens.
 | `pontos.escala_min`/`escala_max` | faixa real da grandeza (opcional, AI): com ela em todos os pontos de um grupo, o card duplo mostra o nível atual em tubos verticais (preenchimento entre mín. e máx., traço do alarme baixo; verde = dentro da escala, azul = fora da escala sem alarme, vermelho = limite de alarme atingido ou ultrapassado; abaixo do nome, a posição na escala em %: 0% = mín., 100% = máx., e fora da escala valores como -10% ou 115%) em vez do histórico |
 | `grupos_grafico` | grupos de gráficos de um CLP (nome, tipo, posição do card duplo); os pontos apontam para o grupo por `pontos.grupo_id`/`grupo_ordem` |
 | `comandos` | comandos de rede de cada CLP (nome, NI, endereço VM/M, pulso) |
+| `pontos.card`/`card_posicao` | disponível para os cards do Painel de monitoramento / posição na arrumação padrão (nula se não couber) |
 | `cameras` | câmeras IP de cada local (URL RTSP, usuário, senha, ativa, ordem) |
 | `grupos_camera` / `grupos_camera_itens` | grupos de câmeras de cada local e as câmeras de cada um |
 | `camera_gatilhos` | ponto que abre a câmera no Painel de monitoramento, com canto, tamanho e tempo para manter aberta |
 | `eventos` | histórico de mudanças, alarmes, comandos e comunicação, com reconhecimento |
-| `usuarios` | usuários e perfis |
+| `usuarios` | usuários, perfis e telas liberadas |
+| `usuario_comandos` | comandos de rede liberados a cada Monitor |
+| `usuario_layouts` | arrumação de cards de cada usuário, por local |
 
 A view **`vw_status_pontos`** traz o status atual de todos os pontos monitorados — útil para
 relatórios ou integrações (Grafana, Power BI etc.):
@@ -371,6 +396,8 @@ src/horario.js           regra da programação de horário dos sensores (dentro
 src/analogico.js         regras dos pontos analógicos: escala, alarme com histerese, mensagens, validação
 src/cards.js             regras puras de posição dos cards do Painel de monitoramento (10 células, grupos de 2); grupos.js: validação dos grupos de gráficos
 src/layout.js            regras puras da arrumação dos cards por usuário
+src/tela-usuario.js      cards, itens disponíveis e comandos liberados de um usuário (lê o banco)
+src/telas.js             telas liberadas ao Monitor e quem pode acionar comando
 src/modbus/logo.js       mapa de endereços do LOGO! e leitura de I/O
 src/modbus/poller.js     coleta cíclica, detecção de mudanças/alarmes, comandos
 src/cameras/             câmeras IP: serviço do ffmpeg sob demanda, utilitários e validação
@@ -380,6 +407,7 @@ public/                  interface (HTML/CSS/JS sem etapa de build)
 public/js/icones.js       biblioteca de ícones SVG das categorias (offline)
 public/js/grafico.js      gráfico SVG do histórico dos analógicos (modal e mini-gráfico dos grupos); status-ponto.js: status/texto de um ponto
 public/js/cards-layout.js layout puro das colunas de cards do Painel de monitoramento
+public/js/card-escolha.js lista de escolha (Itens/Comandos) de uma posição de card
 tools/simulador-logo.js  simulador de LOGO! (Modbus TCP)
 src/pg-embutido.js       PostgreSQL embutido do pacote portátil
 tools/empacotar-portatil.js  gera os pacotes portáteis (Windows / Raspberry Pi)
@@ -393,10 +421,11 @@ tools/seed-demo.js       dados de demonstração
 | Método | Rota | Descrição |
 |---|---|---|
 | POST | `/api/login` · `/api/logout` | sessão |
-| GET | `/api/estado` | locais, edifícios, dispositivos e pontos com status atual |
+| GET | `/api/estado` | locais, edifícios, dispositivos e pontos com status atual; do usuário: `meus_comandos` (ids liberados), `tela_cards` e `tela_itens` (por local) |
+| GET/POST/PUT/DELETE | `/api/usuarios` | usuários; `comandos: [ids]` libera comandos de rede ao Monitor (no PUT, sem o campo, a liberação não muda) (admin) |
 | POST/PUT/DELETE | `/api/grupos-grafico` | grupos de gráficos — `{ dispositivo_id, nome, tipo, ponto_ids }` (admin) |
 | GET | `/api/cameras/situacao?local_id=` | quais câmeras ativas do local respondem na porta RTSP (admin) |
-| PUT | `/api/cards/posicao` | move um card do Painel de monitoramento — `{ ponto_id \| grupo_id, posicao }`, posições 0–4 (esquerda) e 5–9 (direita); grupo ocupa a posição e a seguinte (admin) |
+| PUT | `/api/layout/:localId` | altera a arrumação de cards do próprio usuário — `{ acao: "mover"\|"colocar"\|"remover", chave, posicao }`; `chave` = `p<id>` (ponto), `g<id>` (grupo) ou `c<id>` (comando); posições 0–4 (esquerda) e 5–9 (direita); grupo ocupa a posição e a seguinte (admin ou Monitor com a tela Painel) |
 | POST/PUT/DELETE | `/api/locais`, `/api/edificios`, `/api/dispositivos` | cadastro (admin); em `/api/dispositivos`, `pontos[].gatilhos` = câmeras que o ponto abre no Painel de monitoramento |
 | PUT | `/api/locais/:id/ativo` | ativa/desativa o monitoramento do local — corpo `{ "ativo": true\|false }` (admin) |
 | POST | `/api/locais/:id/imagem` | upload da imagem do mapa; campo opcional `posicoes` (JSON) reposiciona os marcadores junto (admin) |
@@ -407,13 +436,13 @@ tools/seed-demo.js       dados de demonstração
 | POST/PUT/DELETE | `/api/grupos-camera` | grupos de câmeras: `{ local_id, nome, cameras: [ids] }` (admin) |
 | POST | `/api/testar-conexao` | lê um CLP sem salvar (admin) |
 | PUT | `/api/mapa/posicao` | posição de CLP/ponto no mapa (admin) |
-| POST | `/api/comandos/:id/acionar` | aciona um comando de rede (NI/VM/M): pulso, ou `{ "valor": true\|false }` (admin) |
+| POST | `/api/comandos/:id/acionar` | aciona um comando de rede (NI/VM/M): pulso, ou `{ "valor": true\|false }` (admin; Monitor com a tela Painel, só comandos liberados) |
 | POST | `/api/pontos/:id/comando` | liga/desliga saída Q, ou aciona o pulso se configurado (admin) |
 | GET | `/api/pontos/:id/historico?periodo=1h\|6h\|24h\|7d\|30d` | histórico de um ponto AI, em médias por faixa de tempo (até ~600 pontos) (admin; o Monitor só para pontos de um grupo) |
 | GET | `/api/eventos` | histórico com filtros |
 | POST | `/api/eventos/:id/reconhecer` · `/api/eventos/reconhecer-todos` | reconhecimento (admin) |
 
-Mensagens em tempo real em `ws://<host>/ws`: `pontos`, `dispositivo`, `eventos`, `config`, `posicao`.
+Mensagens em tempo real em `ws://<host>/ws`: `pontos`, `dispositivo`, `eventos`, `config`, `posicao`, `layout` (arrumação ou comandos liberados de um usuário mudaram).
 Vídeo das câmeras em `ws://<host>/ws/camera/<id>` (qualquer usuário logado): cada mensagem binária é um quadro JPEG;
 as de texto são JSON de estado (`{"tipo":"conectando"}`, `{"tipo":"erro","mensagem":"..."}`); código de fechamento
 4404 = câmera inexistente ou desativada.
