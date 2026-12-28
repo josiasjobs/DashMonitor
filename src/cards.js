@@ -6,10 +6,6 @@
 const POR_LADO = 5;
 const TOTAL = POR_LADO * 2;
 
-const MSG_SEM_LUGAR_AVULSO = `Este local já tem ${TOTAL} cards na Tela do mapa (${POR_LADO} de cada lado). `
-  + 'Desmarque "Card" em outro ponto antes de marcar este.';
-const MSG_SEM_LUGAR_GRUPO = 'Não há 2 posições livres seguidas na mesma coluna da Tela do mapa. '
-  + 'Libere espaço antes de criar o grupo.';
 const MSG_GRUPO_OCUPA = 'Posição ocupada por um grupo de gráficos.';
 
 const celulas = (posicao, tamanho) => (tamanho === 2 ? [posicao, posicao + 1] : [posicao]);
@@ -62,11 +58,11 @@ function mover(itens, id, destino) {
   return { ok: true, mudancas };
 }
 
-/** Mantém as posições válidas e sem sobreposição; dá lugar aos demais (grupos primeiro). */
+/** Mantém as posições válidas e sem sobreposição; dá lugar aos demais (grupos primeiro). Quem não cabe fica sem posição (null, se tinha uma). */
 function acomodar(itens) {
   const mantidos = [];
   const usadas = new Set();
-  const ordenados = [...itens].sort((a, b) => (a.posicao ?? 99) - (b.posicao ?? 99) || String(a.id).localeCompare(String(b.id)));
+  const ordenados = [...itens].sort((a, b) => (a.posicao ?? 99) - (b.posicao ?? 99) || String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
   const pendentes = [];
   for (const i of ordenados) {
     const cs = i.posicao === null || i.posicao === undefined || !posicaoValida(i.posicao, i.tamanho) ? null : celulas(i.posicao, i.tamanho);
@@ -76,11 +72,15 @@ function acomodar(itens) {
   const atribuicoes = [];
   for (const i of pendentes) {
     const p = primeiraLivre(mantidos, i.tamanho);
-    if (p === null) return { atribuicoes, erro: i.tamanho === 2 ? MSG_SEM_LUGAR_GRUPO : MSG_SEM_LUGAR_AVULSO };
+    if (p === null) {
+      // a posição antiga colide com quem ficou: apagá-la evita dois cards na mesma célula no banco
+      if (i.posicao !== null && i.posicao !== undefined) atribuicoes.push({ id: i.id, posicao: null });
+      continue;
+    }
     mantidos.push({ ...i, posicao: p });
     atribuicoes.push({ id: i.id, posicao: p });
   }
-  return { atribuicoes, erro: null };
+  return { atribuicoes };
 }
 
 module.exports = { POR_LADO, TOTAL, celulas, posicaoValida, primeiraLivre, mover, acomodar };

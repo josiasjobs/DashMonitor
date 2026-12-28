@@ -42,13 +42,6 @@ export const store = {
     if (!s.find((x) => x.id === this.localId)) this.localId = s[0]?.id ?? null;
     return this.localId;
   },
-  /** Aplica posições de card vindas da API/WebSocket: [{ tipo: 'ponto' | 'grupo', id, card_posicao }] (tipo ausente = ponto). */
-  aplicarCards(lista) {
-    for (const m of lista) {
-      const alvo = (m.tipo === 'grupo' ? this.estado.grupos || [] : this.estado.pontos).find((x) => x.id === m.id);
-      if (alvo) alvo.card_posicao = m.card_posicao;
-    }
-  },
   definirLocal(id) { this.localId = id ? Number(id) : null; armazenar('localId', this.localId); },
 };
 
@@ -248,9 +241,9 @@ function tratarMensagem(tipo, dados) {
     const item = lista.find((x) => x.id === dados.id);
     if (item) Object.assign(item, { mapa_x: dados.mapa_x, mapa_y: dados.mapa_y });
     rotaAtual?.atualizar?.('posicao');
-  } else if (tipo === 'cards') {
-    store.aplicarCards(dados);
-    rotaAtual?.atualizar?.('cards');
+  } else if (tipo === 'layout') {
+    // arrumação ou comandos liberados mudaram (null = de todos os usuários)
+    if (dados.usuario_id === null || dados.usuario_id === store.usuario?.id) recarregarDepois('layout');
   } else if (tipo === 'eventos') {
     recarregarDepois('eventos');
   } else if (tipo === 'config') {

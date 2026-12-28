@@ -133,6 +133,16 @@ BEGIN
     ALTER TABLE pontos ADD CONSTRAINT pontos_card_posicao_check CHECK (card_posicao BETWEEN 0 AND 9);
   END IF;
 END $$;
+-- marca "Card": o ponto está disponível para os cards do Painel de monitoramento, sem limite de quantidade; card_posicao é
+-- só a posição na arrumação padrão (nula se não couber). Bancos antigos marcam quem já tinha posição.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = current_schema() AND table_name = 'pontos' AND column_name = 'card') THEN
+    ALTER TABLE pontos ADD COLUMN card BOOLEAN NOT NULL DEFAULT FALSE;
+    UPDATE pontos SET card = (card_posicao IS NOT NULL);
+  END IF;
+END $$;
 -- grupos de gráficos: card duplo na Tela do mapa com até 3 pontos AI empilhados (ex.: células de uma caixa d'água)
 CREATE TABLE IF NOT EXISTS grupos_grafico (
   id             SERIAL PRIMARY KEY,
@@ -166,6 +176,20 @@ CREATE INDEX IF NOT EXISTS idx_comandos_dispositivo ON comandos (dispositivo_id)
 ALTER TABLE eventos ADD COLUMN IF NOT EXISTS comando_id INTEGER REFERENCES comandos(id) ON DELETE SET NULL;
 -- local desativado: a coleta Modbus de todos os CLPs dele fica parada (cadastro e histórico são mantidos)
 ALTER TABLE locais ADD COLUMN IF NOT EXISTS ativo BOOLEAN NOT NULL DEFAULT TRUE;
+
+-- comandos de rede liberados a cada usuário nos cards do Painel de monitoramento
+CREATE TABLE IF NOT EXISTS usuario_comandos (
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  comando_id INTEGER NOT NULL REFERENCES comandos(id) ON DELETE CASCADE,
+  PRIMARY KEY (usuario_id, comando_id)
+);
+-- arrumação própria dos cards de cada usuário, por local (sem linha = arrumação padrão)
+CREATE TABLE IF NOT EXISTS usuario_layouts (
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  local_id   INTEGER NOT NULL REFERENCES locais(id) ON DELETE CASCADE,
+  cards      JSONB NOT NULL,
+  PRIMARY KEY (usuario_id, local_id)
+);
 
 -- programação de horário do ponto (ver src/horario.js): fora das faixas o ponto fica inativo (sem status, alarme ou eventos).
 -- fora_horario é estado de execução, mantido pelo coletor Modbus.

@@ -54,3 +54,12 @@ test('schema tem os grupos de câmeras', () => {
     assert.ok(sql.includes(trecho), `faltou: ${trecho}`);
   }
 });
+
+test('schema tem a marca "card" e a arrumação por usuário', () => {
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8');
+  for (const trecho of [
+    'CREATE TABLE IF NOT EXISTS usuario_comandos',
+    'CREATE TABLE IF NOT EXISTS usuario_layouts',
+    'ADD COLUMN card BOOLEAN NOT NULL DEFAULT FALSE',
+  ]) assert.ok(sql.includes(trecho), `faltou: ${trecho}`);
+});

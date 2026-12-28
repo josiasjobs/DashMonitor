@@ -106,7 +106,8 @@ export function botoesComandos(d) {
 
 export async function acionarComando(id, valor) {
   const c = store.estado.comandos.find((x) => x.id === id);
-  const d = store.dispositivo(c.dispositivo_id);
+  const d = c && store.dispositivo(c.dispositivo_id);
+  if (!d) return toast('Este comando não está mais disponível', 'erro'); // retirado com o botão ainda na tela
   const ok = c.pulso_ms
     ? await confirmar(`Acionar "${c.nome}" em ${d.nome}? (${c.ni ? `NI${c.ni} · ` : ''}${c.endereco}, pulso de ${segundos(c.pulso_ms)} s)`, { botao: 'Acionar' })
     : await confirmar(`${valor ? 'Ligar' : 'Desligar'} "${c.nome}" em ${d.nome}? (${c.ni ? `NI${c.ni} · ` : ''}${c.endereco})`, { botao: valor ? 'Ligar' : 'Desligar' });

@@ -83,10 +83,15 @@ function nomeImagem(url) {
  * Leva um backup antigo ao layout atual (sem alterar o objeto recebido). Versão 1 tinha 4 cards por lado (0–3 esquerda,
  * 4–7 direita); agora são 5 (0–4 / 5–9), então a coluna direita (>= 4) sobe uma posição — a mesma migração do schema.sql.
  * Até a versão 2 a tabela "locais" e as colunas "local_id" tinham outros nomes.
+ * Em qualquer versão, ponto sem a marca "card" (backup anterior à coluna) fica marcado se tinha posição.
  */
 function adaptar(b) {
-  if (!b || typeof b !== 'object' || !(b.versao < VERSAO) || !b.tabelas || typeof b.tabelas !== 'object') return b;
+  if (!b || typeof b !== 'object' || !b.tabelas || typeof b.tabelas !== 'object') return b;
   const tabelas = { ...b.tabelas };
+  if (Array.isArray(tabelas.pontos)) {
+    tabelas.pontos = tabelas.pontos.map((p) => (p && typeof p === 'object' && !('card' in p) ? { ...p, card: Number.isInteger(p.card_posicao) } : p));
+  }
+  if (!(b.versao < VERSAO)) return { ...b, tabelas };
   if (b.versao < 2 && Array.isArray(tabelas.pontos)) {
     tabelas.pontos = tabelas.pontos.map((p) => (Number.isInteger(p.card_posicao) && p.card_posicao >= 4 ? { ...p, card_posicao: p.card_posicao + 1 } : p));
   }
@@ -147,6 +152,22 @@ function validar(b) {
   return imagens;
 }
 
+/**
+ * A restauração reaproveita os ids: um comando liberado a um usuário poderia passar a acionar outro equipamento. Retira a
+ * liberação quando o backup muda o CLP ou o endereço do comando, ou o IP, a porta ou o Unit ID do CLP (o id do CLP também
+ * pode ter sido reaproveitado). Comandos que não estão no backup são apagados e levam as liberações junto.
+ */
+async function revogarComandosAlterados(cx, tabelas) {
+  await cx.query(
+    `DELETE FROM usuario_comandos WHERE comando_id IN (
+       SELECT c.id FROM comandos c JOIN dispositivos d ON d.id = c.dispositivo_id
+         JOIN jsonb_populate_recordset(NULL::comandos, $1::jsonb) nc ON nc.id = c.id
+         LEFT JOIN jsonb_populate_recordset(NULL::dispositivos, $2::jsonb) nd ON nd.id = nc.dispositivo_id
+        WHERE (nc.dispositivo_id, nc.endereco, nd.ip, nd.porta, nd.unit_id)
+              IS DISTINCT FROM (c.dispositivo_id, c.endereco, d.ip, d.porta, d.unit_id))`,
+    [JSON.stringify(tabelas.comandos), JSON.stringify(tabelas.dispositivos)]);
+}
+
 /** Substitui o cadastro atual pelo conteúdo do backup. Devolve um resumo com as quantidades. */
 async function restaurar(original) {
   const b = adaptar(original);
@@ -164,6 +185,7 @@ async function restaurar(original) {
     }
     const presentes = TABELAS.filter((t) => Array.isArray(b.tabelas[t]));
     await db.transacao(async (cx) => {
+      await revogarComandosAlterados(cx, b.tabelas); // antes dos upserts: compara com o cadastro atual
       for (const t of [...presentes].reverse()) {
         const ids = b.tabelas[t].map((l) => l.id);
         await cx.query(`DELETE FROM ${t} WHERE id <> ALL($1::int[])`, [ids]);

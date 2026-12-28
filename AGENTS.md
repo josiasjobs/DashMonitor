@@ -49,6 +49,9 @@ src/routes/api.js      API REST inteira (/api/*)
 src/modbus/logo.js     mapa de endereços do LOGO! (offsets I/Q/AI, expansões DM8)
 src/analogico.js       regras puras dos pontos AI: escala ganho/offset, alarme com histerese, mensagens, validação
 src/cards.js           regras puras de posição dos cards do Painel de monitoramento (10 células; grupo de gráficos = 2 células na mesma coluna)
+src/layout.js          regras puras da arrumação dos cards por usuário (chaves p/g/c, tela efetiva, mover/colocar/remover)
+src/tela-usuario.js    tela de um usuário (comandos liberados, itens disponíveis e cards por local), a partir do banco
+src/telas.js           telas liberadas ao Monitor e quem pode acionar comando
 src/grupos.js          validação pura dos grupos de gráficos (1–3 pontos AI do mesmo CLP)
 src/modbus/poller.js   ServicoModbus: um coletor por CLP, detecção de mudanças/alarmes, comandos
 src/cameras/           câmeras IP: ServicoCameras (ffmpeg sob demanda), util.js (URL, args, separador JPEG), validar.js, conexao.js (porta RTSP responde?)
@@ -64,6 +67,7 @@ public/js/menu-grupos.js  menu lateral dos grupos de câmeras (Câmeras e Tela d
 public/js/grafico.js   gráfico SVG (sem biblioteca) do histórico dos AI (`montarSvg`, modo normal e compacto); status-ponto.js: status/texto do ponto (sem DOM)
 public/js/mapa-vista.js  marcadores e detalhes do CLP/ponto: balão na tela Painel, rodapé (`obterRodape`) no Painel de monitoramento
 public/js/cards-layout.js layout puro das colunas de cards do Painel de monitoramento
+public/js/card-escolha.js lista de escolha (Itens/Comandos) de uma posição de card
 public/js/package.json só marca os módulos como ESM para os testes do Node
 test/, tools/teste/    testes node:test; ffmpeg falso e cliente de WebSocket de câmera para testes
 tools/                 simulador, seed, empacotadores e scripts dos pacotes portáteis
@@ -84,15 +88,28 @@ Cada local tem `cameras` (RTSP) e cada câmera tem `camera_gatilhos` (ponto que 
 - **API**: validação com `exigir(cond, msg)` (gera HTTP 400 com `{ erro }`); erros não tratados viram
   500 "Erro interno". Proteja rotas com `admin` (`auth.exigirPapel`). Perfis:
   `admin` > `visualizador`. O visualizador (**"Monitor"** na interface) só usa as telas dedicadas marcadas em
-  `usuarios.telas` (`/mon/painel`, `/mon/cameras` e os atalhos `/mon`; regras em `src/telas.js`); na API, só `GET /me`, `GET /estado`, o vídeo em `/ws/camera/:id` e o histórico (`/pontos/:id/historico`)
-  dos pontos que pertencem a um grupo de gráficos.
+  `usuarios.telas` (`/mon/painel`, `/mon/cameras` e os atalhos `/mon`; regras em `src/telas.js`); na API, só `GET /me`,
+  `GET /estado`, o vídeo em `/ws/camera/:id`, o histórico (`/pontos/:id/historico`) dos pontos que pertencem a um grupo
+  de gráficos, `PUT /layout/:localId` (os próprios cards, com a tela Painel) e `POST /comandos/:id/acionar` (com a tela
+  Painel e o comando em `usuario_comandos`). Essas duas rotas leem perfil, telas e liberação **do banco a cada pedido**
+  (o cookie pode estar desatualizado). Comandos de rede são a única escrita no CLP permitida ao Monitor; saídas Q, não.
 - **Cards do Painel de monitoramento**: 10 posições (0–4 esquerda, 5–9 direita). Ponto avulso ocupa 1; **grupo de gráficos**
   (`grupos_grafico`, `pontos.grupo_id`) ocupa 2 seguidas na mesma coluna. Toda regra de posição/troca fica em
-  `src/cards.js` (testada); a API (`acomodarCards`, `PUT /cards/posicao`) só a aplica. Ponto de grupo não é card avulso
-  (`card_posicao` nulo).
+  `src/cards.js` (testada). Ponto de grupo não é card avulso (`card` falso, `card_posicao` nulo).
+  - `pontos.card` = disponível na lista (sem limite de quantidade; só pontos monitorados). `card_posicao` (pontos e grupos)
+    é só a posição na **arrumação padrão**, preenchida por `acomodarCards`; quem não cabe fica nulo, sem erro.
+  - Cada usuário tem a própria arrumação por local (`usuario_layouts`, JSON `[{chave, posicao}]`, chaves `p`/`g`/`c` =
+    ponto, grupo, comando); sem linha, vale a padrão. Regras em `src/layout.js` (testada); `src/tela-usuario.js` monta a
+    tela entregue em `GET /estado` (`tela_cards`, `tela_itens`, `meus_comandos`) e `PUT /layout/:localId`
+    (`mover`/`colocar`/`remover`) a altera. Item excluído, desmarcado ou não liberado é ignorado na leitura. O navegador
+    só desenha e envia operações.
+  - `usuario_comandos` e `usuario_layouts` ficam fora do backup. Como a restauração reaproveita ids, `src/backup.js`
+    retira a liberação de comando cujo CLP ou endereço (ou IP/porta/Unit ID do CLP) mude; mantenha isso ao alterar o
+    que define o destino de um comando.
 - Depois de alterar cadastro que afete a coleta (locais, edifícios, dispositivos), chame
   `await modbus.recarregar()` e `notificar('config', {})` para os navegadores recarregarem o estado.
-- Mensagens WebSocket: `pontos`, `dispositivo`, `eventos`, `config`, `posicao`, `cards`. Vídeo das câmeras em
+- Mensagens WebSocket: `pontos`, `dispositivo`, `eventos`, `config`, `posicao`, `layout` (`{ usuario_id }`: o
+  navegador desse usuário recarrega o estado). Vídeo das câmeras em
   canal próprio `/ws/camera/:id` (binário = quadro JPEG, texto = JSON de estado, fechamento 4404 = indisponível).
 - Um CLP só é coletado quando `dispositivos.ativo` **e** `locais.ativo` são verdadeiros; a API expõe
   isso em `/api/estado` como `dispositivos[].monitorando`. No frontend use `monitorando` (não `ativo`)
