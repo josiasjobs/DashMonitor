@@ -75,3 +75,8 @@ test('montarSvg sem limites de alarme não desenha linhas tracejadas', () => {
   const svg = g.montarSvg(historico({ alarme_alto: null, alarme_baixo: null }), '6h', (s) => s, { compacto: true });
   assert.ok(!svg.includes('stroke-dasharray'));
 });
+
+test('abrirGrafico de um ponto que já não existe não faz nada (nem lança erro)', async () => {
+  const { abrirGrafico } = await import('../public/js/grafico.js');
+  await assert.doesNotReject(() => abrirGrafico(undefined));
+});

@@ -64,3 +64,10 @@ test('mover (arrasto) card simples sobre um grupo continua recusado', () => {
   assert.strictEqual(r.ok, false);
   assert.match(r.erro, /grupo/);
 });
+
+test('mover recusa o que não está na tela, avulso sobre grupo e grupo na última linha', () => {
+  assert.strictEqual(L.aplicar([], { acao: 'mover', chave: 'p1', posicao: 0 }, tudo).ok, false);
+  const atual = [c('g1', 0), c('p1', 2)];
+  assert.match(L.aplicar(atual, { acao: 'mover', chave: 'p1', posicao: 1 }, tudo).erro, /grupo/);
+  assert.deepStrictEqual(L.aplicar([c('g1', 0)], { acao: 'mover', chave: 'g1', posicao: 4 }, tudo).cards, [c('g1', 3)]);
+});
