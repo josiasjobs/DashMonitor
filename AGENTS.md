@@ -91,11 +91,13 @@ Cada local tem `cameras` (RTSP) e cada câmera tem `camera_gatilhos` (ponto que 
   `usuarios.telas` (`/mon/painel`, `/mon/cameras` e os atalhos `/mon`; regras em `src/telas.js`); na API, só `GET /me`,
   `GET /estado`, o vídeo em `/ws/camera/:id`, o histórico (`/pontos/:id/historico`) dos pontos que pertencem a um grupo
   de gráficos, `PUT /layout/:localId` (os próprios cards, com a tela Painel) e `POST /comandos/:id/acionar` (com a tela
-  Painel e o comando em `usuario_comandos`). Essas duas rotas leem perfil, telas e liberação **do banco a cada pedido**
-  (o cookie pode estar desatualizado). Comandos de rede são a única escrita no CLP permitida ao Monitor; saídas Q, não.
+  Painel e o comando em `usuario_comandos`). Perfil, telas e nome vêm **do banco a cada pedido** (`auth.usuarioAtual`,
+  também nos WebSockets): o cookie só identifica o usuário. Comandos de rede são a única escrita no CLP permitida ao
+  Monitor; saídas Q, não.
 - **Cards do Painel de monitoramento**: 10 posições (0–4 esquerda, 5–9 direita). Ponto avulso ocupa 1; **grupo de gráficos**
   (`grupos_grafico`, `pontos.grupo_id`) ocupa 2 seguidas na mesma coluna. Toda regra de posição/troca fica em
-  `src/cards.js` (testada). Ponto de grupo não é card avulso (`card` falso, `card_posicao` nulo).
+  `src/cards.js` (testada). Antes de alterar ou excluir edifício, CLP ou grupo numa transação que mexe nos cards, use
+  `travarLocais()` (`src/travas.js`): travar o local depois causa deadlock. Ponto de grupo não é card avulso (`card` falso, `card_posicao` nulo).
   - `pontos.card` = disponível na lista (sem limite de quantidade; só pontos monitorados). `card_posicao` (pontos e grupos)
     é só a posição na **arrumação padrão**, preenchida por `acomodarCards`; quem não cabe fica nulo, sem erro.
   - Cada usuário tem a própria arrumação por local (`usuario_layouts`, JSON `[{chave, posicao}]`, chaves `p`/`g`/`c` =

@@ -13,6 +13,7 @@ const backup = require('../backup');
 const horarios = require('../horario');
 const analogico = require('../analogico');
 const cards = require('../cards');
+const { travarLocais } = require('../travas');
 const layout = require('../layout');
 const { usuarioAtual, autorizarComando, telaDoUsuario } = require('../tela-usuario');
 const grupos = require('../grupos');
@@ -231,6 +232,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     exigir(nome && req.body.local_id, 'Informe o local e o nome do edifício');
     const rows = await db.transacao(async (cx) => {
       const origem = await localDoEdificio(cx, req.params.id);
+      await travarLocais(cx, origem, req.body.local_id);
       const r2 = await cx.query(
         'UPDATE edificios SET local_id = $2, nome = $3, tipo = $4, descricao = $5 WHERE id = $1 RETURNING *',
         [req.params.id, req.body.local_id, nome, texto(req.body.tipo) || 'outro', texto(req.body.descricao)]
@@ -250,6 +252,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   r.delete('/edificios/:id', admin, async (req, res) => {
     await db.transacao(async (cx) => {
       const localId = await localDoEdificio(cx, req.params.id);
+      await travarLocais(cx, localId);
       await cx.query('DELETE FROM edificios WHERE id = $1', [req.params.id]);
       if (localId) await acomodarCards(cx, localId);
     });
@@ -502,6 +505,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     const d = validarDispositivo(req.body);
     await db.transacao(async (cx) => {
       const origem = await localDoDispositivo(cx, req.params.id);
+      await travarLocais(cx, origem, await localDoEdificio(cx, d.edificio_id));
       const { rowCount } = await cx.query(
         `UPDATE dispositivos SET edificio_id=$2, nome=$3, modelo=$4, ip=$5, porta=$6, unit_id=$7, intervalo_ms=$8, ativo=$9, expansoes=$10
          WHERE id = $1`,
@@ -521,6 +525,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   r.delete('/dispositivos/:id', admin, async (req, res) => {
     await db.transacao(async (cx) => {
       const localId = await localDoDispositivo(cx, req.params.id);
+      await travarLocais(cx, localId);
       await cx.query('DELETE FROM dispositivos WHERE id = $1', [req.params.id]);
       if (localId) await acomodarCards(cx, localId);
     });
@@ -658,6 +663,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
       const { rows: [g] } = await cx.query('SELECT dispositivo_id FROM grupos_grafico WHERE id = $1', [req.params.id]);
       exigir(g, 'Grupo não encontrado');
       const localId = await localDoDispositivo(cx, g.dispositivo_id);
+      await travarLocais(cx, localId);
       await cx.query('DELETE FROM grupos_grafico WHERE id = $1', [req.params.id]);
       await acomodarCards(cx, localId);
     });
@@ -1110,7 +1116,11 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   r.use((err, _req, res, _next) => {
     if (err.code === '23505') return res.status(409).json({ erro: 'Registro duplicado' });
     if (err.code === '23503') return res.status(400).json({ erro: 'Registro relacionado não encontrado' });
-    if (err.code === '22P02' || err.code === '22003') return res.status(400).json({ erro: 'Valor inválido' });
+    if (err.code === '22P02' || err.code === '22003') {
+      // estouro numérico pode ser defeito nosso e não um valor digitado errado: fica no log
+      if (err.code === '22003') console.error('[api] valor numérico fora da faixa:', err.message);
+      return res.status(400).json({ erro: 'Valor inválido' });
+    }
     const status = err.status || 500;
     if (status >= 500) console.error('[api]', err);
     res.status(status).json({ erro: status >= 500 ? 'Erro interno' : err.message });
