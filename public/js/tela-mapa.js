@@ -35,6 +35,12 @@ let timerCameras = null;
 let timerMinis = null;
 const historicos = new Map(); // ponto_id -> resposta de /pontos/:id/historico (mini-gráficos dos grupos)
 const CANTOS = ['se', 'sd', 'ie', 'id'];
+// Redesenhar os cards entre o apertar e o soltar trocaria o botão sob o ponteiro (o clique se perderia) e, no arrasto,
+// o card de origem; enquanto isso o redesenho fica pendente e é feito assim que o clique é entregue ou o arrasto termina.
+let apertado = false;
+let arrastando = false;
+let pendente = null; // 'cards' ou 'tela' (a tela inteira)
+let timerSoltar = null;
 
 const vista = criarVista({
   obterPalco: () => raiz?.querySelector('#palco'),
@@ -73,6 +79,7 @@ function itensDoLocal() {
 }
 
 function render(el) {
+  zerarGesto();
   raiz = el;
   localId = localDaUrl();
   const local = store.local(localId);
@@ -217,8 +224,45 @@ function fecharCameras() {
   janelas.clear();
 }
 
+// ------------------------------------------------------------------ redesenho adiado
+const ocupado = () => apertado || arrastando;
+const adiar = (oque) => { if (pendente !== 'tela') pendente = oque; };
+
+/** Esquece o clique/arrasto e o que ficou pendente (a tela vai ser montada de novo ou fechada). */
+function zerarGesto() {
+  clearTimeout(timerSoltar);
+  apertado = false;
+  arrastando = false;
+  pendente = null;
+}
+
+/** Fim do clique ou do arrasto: faz o redesenho que ficou pendente. */
+function liberar() {
+  const oque = pendente;
+  zerarGesto();
+  if (oque === 'tela') render(raiz);
+  else if (oque) desenharCards();
+}
+
+// No `window`: o ponteiro pode ser solto fora da coluna. O clique chega aqui depois de já tratado pela tela.
+window.addEventListener('click', () => { if (apertado) liberar(); });
+window.addEventListener('blur', () => { if (ocupado()) liberar(); });
+// sem nenhum botão apertado o gesto acabou, mesmo que o aviso de soltar tenha se perdido
+window.addEventListener('pointermove', (e) => { if (ocupado() && e.buttons === 0) liberar(); });
+window.addEventListener('pointerup', (e) => {
+  if (!apertado) return;
+  // o `click` vem logo depois; o prazo cobre o soltar sem clique (no toque, o `click` pode chegar em outra tarefa)
+  clearTimeout(timerSoltar);
+  timerSoltar = setTimeout(liberar, e.pointerType === 'mouse' ? 0 : 400);
+});
+window.addEventListener('pointercancel', () => {
+  // ao começar um arrasto o navegador cancela o ponteiro: quem libera é o `dragend`
+  if (apertado && !arrastando) liberar();
+});
+
 // ------------------------------------------------------------------ cards
 function desenharCards() {
+  if (ocupado()) return adiar('cards');
   const esq = raiz?.querySelector('#tm-esq');
   const dir = raiz?.querySelector('#tm-dir');
   if (!esq || !dir) return;
@@ -229,8 +273,10 @@ function desenharCards() {
     if (it.grupo) return cardGrupo(it.grupo, c.posicao);
     return it.comando ? cardComando(it.comando, c.posicao) : card(it.ponto, c.posicao);
   }).join('');
-  esq.innerHTML = html('esq');
-  dir.innerHTML = html('dir');
+  for (const [coluna, lado] of [[esq, 'esq'], [dir, 'dir']]) {
+    const novo = html(lado);
+    if (coluna.htmlDesenhado !== novo) coluna.innerHTML = coluna.htmlDesenhado = novo; // coluna igual não é tocada
+  }
   preencherMinis();
 }
 
@@ -355,6 +401,7 @@ function cardGrupo(g, slot) {
 
 /** Mini-gráfico de cada membro a partir do cache; sem dado ainda, mostra "Sem dados". */
 function preencherMinis() {
+  if (ocupado()) return adiar('cards');
   for (const el of raiz?.querySelectorAll('[data-mini]') || []) {
     const h = historicos.get(Number(el.dataset.mini));
     el.innerHTML = h && h.pontos.length ? montarSvg(h, PERIODO_MINI, esc, { compacto: true, largura: el.clientWidth, altura: el.clientHeight })
@@ -387,14 +434,25 @@ async function enviarLayout(operacao) {
 
 function ligarArrasto() {
   for (const col of raiz.querySelectorAll('.tm-coluna')) {
+    col.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      clearTimeout(timerSoltar);
+      apertado = true;
+      arrastando = false;
+    });
     col.addEventListener('dragstart', (e) => {
       const c = e.target.closest('[data-chave]');
       if (!organizando || !c) return;
       e.dataTransfer.setData('text/plain', c.dataset.chave);
       e.dataTransfer.effectAllowed = 'move';
       c.classList.add('arrastando');
+      arrastando = true;
     });
-    col.addEventListener('dragend', (e) => e.target.closest?.('.tm-card')?.classList.remove('arrastando'));
+    col.addEventListener('dragend', () => {
+      // limpa as marcas aqui: coluna sem mudança não é redesenhada
+      raiz.querySelectorAll('.tm-card.alvo, .tm-card.arrastando').forEach((x) => x.classList.remove('alvo', 'arrastando'));
+      liberar();
+    });
     col.addEventListener('dragover', (e) => {
       if (!organizando || !e.target.closest('[data-slot]')) return;
       e.preventDefault();
@@ -410,7 +468,6 @@ function ligarArrasto() {
       const posicao = Number(alvo.dataset.slot);
       // soltar no próprio lugar não é mudança (não cria uma arrumação própria)
       if (chave && alvo.dataset.chave !== chave) enviarLayout({ acao: 'mover', chave, posicao });
-      else desenharCards();
     });
   }
 }
@@ -455,7 +512,7 @@ export default {
   render,
   atualizar(motivo) {
     if (!raiz?.isConnected) return;
-    if (motivo === 'config' || motivo === 'tudo') return render(raiz);
+    if (motivo === 'config' || motivo === 'tudo') return ocupado() ? adiar('tela') : render(raiz);
     if (motivo === 'posicao') return vista.desenhar();
     desenharCards();
     if (motivo === 'layout') carregarHistoricos();
@@ -464,6 +521,7 @@ export default {
     atualizarCameras();
   },
   sair() {
+    zerarGesto();
     clearInterval(relogio);
     clearInterval(timerMinis);
     historicos.clear();
