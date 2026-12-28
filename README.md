@@ -111,7 +111,8 @@ O mapa de endereços Modbus implementado é o do LOGO!; outros CLPs com Modbus T
     admin organiza, cria a arrumação dele). Item novo não entra na tela de quem já tem arrumação própria.
   - **Organizar cards**: clique numa posição para abrir a lista, com as abas **Itens** (pontos e grupos) e **Comandos**
     (os liberados ao usuário; o admin vê todos), e coloque, troque ou remova o card. Arraste um card para movê-lo; em
-    posição ocupada, os dois trocam de lugar (um card simples não pode ser movido para cima de um grupo).
+    posição ocupada, os dois trocam de lugar (um card simples não pode ser
+    arrastado para cima de um grupo; escolhido na lista, ele entra no lugar e o grupo sai da tela).
   - **Card de comando**: botão **Acionar** (com pulso) ou **Ligar/Desligar**, com confirmação; fica desabilitado com o
     CLP sem comunicação ou fora de coleta, e não aciona durante a organização.
   - Comando cuja liberação foi retirada (ou excluído) e ponto desmarcado em *Card* somem da tela do usuário.
@@ -365,7 +366,7 @@ Depois, na tela **Painel**, carregue uma imagem do terreno e posicione os itens.
 | `pontos` | I/O de cada CLP (`I`, `Q` e `AI`): monitorar, categoria, inversão, regra de alarme, **valor atual**, em_alarme, posição no mapa; nos AI também ganho, offset, unidade, casas, limites, histerese e `valor_num` |
 | `amostras` | histórico dos pontos analógicos (ponto, instante, valor), usado pelo gráfico |
 | `pontos.escala_min`/`escala_max` | faixa real da grandeza (opcional, AI): com ela em todos os pontos de um grupo, o card duplo mostra o nível atual em tubos verticais (preenchimento entre mín. e máx., traço do alarme baixo; verde = dentro da escala, azul = fora da escala sem alarme, vermelho = limite de alarme atingido ou ultrapassado; abaixo do nome, a posição na escala em %: 0% = mín., 100% = máx., e fora da escala valores como -10% ou 115%) em vez do histórico |
-| `grupos_grafico` | grupos de gráficos de um CLP (nome, tipo, posição do card duplo); os pontos apontam para o grupo por `pontos.grupo_id`/`grupo_ordem` |
+| `grupos_grafico` | grupos de gráficos de um CLP (nome, tipo, posição do card duplo na arrumação padrão); os pontos apontam para o grupo por `pontos.grupo_id`/`grupo_ordem` |
 | `comandos` | comandos de rede de cada CLP (nome, NI, endereço VM/M, pulso) |
 | `pontos.card`/`card_posicao` | disponível para os cards do Painel de monitoramento / posição na arrumação padrão (nula se não couber) |
 | `cameras` | câmeras IP de cada local (URL RTSP, usuário, senha, ativa, ordem) |
@@ -396,7 +397,7 @@ src/horario.js           regra da programação de horário dos sensores (dentro
 src/analogico.js         regras dos pontos analógicos: escala, alarme com histerese, mensagens, validação
 src/cards.js             regras puras de posição dos cards do Painel de monitoramento (10 células, grupos de 2); grupos.js: validação dos grupos de gráficos
 src/layout.js            regras puras da arrumação dos cards por usuário
-src/tela-usuario.js      cards, itens disponíveis e comandos liberados de um usuário (lê o banco)
+src/tela-usuario.js      cards, itens disponíveis e comandos liberados de um usuário; autoriza o acionamento (lê o banco)
 src/telas.js             telas liberadas ao Monitor e quem pode acionar comando
 src/modbus/logo.js       mapa de endereços do LOGO! e leitura de I/O
 src/modbus/poller.js     coleta cíclica, detecção de mudanças/alarmes, comandos

@@ -124,3 +124,14 @@ test('acomodar desempata pelo número do id: p1..p10 ganham as posições, não 
   const r = C.acomodar(itens);
   assert.deepStrictEqual(r.atribuicoes, Array.from({ length: 10 }, (_, i) => ({ id: `p${i + 1}`, posicao: i })));
 });
+
+test('acomodar apaga a posição de quem não cabe mais (dois grupos na célula 0, só uma célula livre)', () => {
+  // ocupadas 0–1 (g1) e 2–8 (avulsos): sobra só a célula 9, onde o g2 não cabe
+  const itens = [gr(1, 0), gr(2, 0), ...[2, 3, 4, 5, 6, 7, 8].map((p) => av(p, p))];
+  assert.deepStrictEqual(C.acomodar(itens), { atribuicoes: [{ id: 'g2', posicao: null }] });
+});
+
+test('acomodar: avulso em posição repetida sem célula livre fica sem posição', () => {
+  const cheio = Array.from({ length: 10 }, (_, i) => av(i, i));
+  assert.deepStrictEqual(C.acomodar([...cheio, av(99, 0)]), { atribuicoes: [{ id: 'p99', posicao: null }] });
+});

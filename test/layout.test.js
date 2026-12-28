@@ -52,3 +52,15 @@ test('chaveValida e tamanhoDe', () => {
   assert.strictEqual(L.tamanhoDe('p1'), 1);
   assert.strictEqual(L.tamanhoDe('c1'), 1);
 });
+
+test('colocar card simples que já está na tela sobre um grupo tira o grupo e move o card', () => {
+  const atual = [c('g1', 0), c('p1', 5), c('p2', 6)];
+  const r = L.aplicar(atual, { acao: 'colocar', chave: 'p1', posicao: 1 }, tudo);
+  assert.deepStrictEqual(r, { ok: true, cards: [c('p1', 1), c('p2', 6)] });
+});
+
+test('mover (arrasto) card simples sobre um grupo continua recusado', () => {
+  const r = L.aplicar([c('g1', 0), c('p1', 5)], { acao: 'mover', chave: 'p1', posicao: 1 }, tudo);
+  assert.strictEqual(r.ok, false);
+  assert.match(r.erro, /grupo/);
+});

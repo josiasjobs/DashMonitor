@@ -42,9 +42,14 @@ function aplicar(atual, { acao, chave, posicao }, disponiveis) {
   const destino = tamanho === 2 && posicao % cartoes.POR_LADO === cartoes.POR_LADO - 1 ? posicao - 1 : posicao;
   if (!cartoes.posicaoValida(destino, tamanho)) return { ok: false, erro: 'Posição inválida para este card' };
 
-  if (acao === 'colocar' && !atual.some((c) => c.chave === chave)) {
+  // escolhido na lista: entra no lugar do que estiver lá. Se ele já está na tela, troca de lugar (abaixo), exceto um card
+  // simples sobre um grupo, que não tem como trocar: o grupo sai.
+  const sobreGrupo = () => tamanho === 1
+    && atual.some((c) => tamanhoDe(c.chave) === 2 && cartoes.celulas(c.posicao, 2).includes(destino));
+  if (acao === 'colocar' && (!atual.some((c) => c.chave === chave) || sobreGrupo())) {
     const alvo = new Set(cartoes.celulas(destino, tamanho));
-    const restantes = atual.filter((c) => !cartoes.celulas(c.posicao, tamanhoDe(c.chave)).some((p) => alvo.has(p)));
+    const restantes = atual.filter((c) => c.chave !== chave
+      && !cartoes.celulas(c.posicao, tamanhoDe(c.chave)).some((p) => alvo.has(p)));
     return { ok: true, cards: ordenados([...restantes, { chave, posicao: destino }]) };
   }
 

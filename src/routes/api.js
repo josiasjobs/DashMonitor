@@ -14,13 +14,13 @@ const horarios = require('../horario');
 const analogico = require('../analogico');
 const cards = require('../cards');
 const layout = require('../layout');
-const { telaDoUsuario } = require('../tela-usuario');
+const { usuarioAtual, autorizarComando, telaDoUsuario } = require('../tela-usuario');
 const grupos = require('../grupos');
 const { validarCamera, validarGatilhosPonto } = require('../cameras/validar');
 const { validarGrupoCameras } = require('../cameras/grupos');
 const { cameraResponde } = require('../cameras/conexao');
 const instalacao = require('../instalacao');
-const { podeTela, podeAcionar, telasDoCadastro } = require('../telas');
+const { podeTela, telasDoCadastro } = require('../telas');
 
 // extensão derivada do tipo MIME (nunca do nome enviado) para evitar servir HTML/SVG
 const EXTENSOES = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif' };
@@ -49,14 +49,6 @@ function posicaoCard(v) {
   const n = typeof v === 'number' || (typeof v === 'string' && /^\d+$/.test(v)) ? Number(v) : NaN;
   exigir(Number.isInteger(n), 'Posição inválida para este card');
   return n;
-}
-/**
- * Perfil e telas como estão no banco agora (o cookie de sessão pode estar desatualizado); null se o usuário foi excluído.
- * `travar` (só em transação) serializa as mudanças na arrumação do usuário.
- */
-async function usuarioAtual(cx, id, travar = false) {
-  const { rows } = await cx.query(`SELECT id, nome, papel, telas FROM usuarios WHERE id = $1${travar ? ' FOR UPDATE' : ''}`, [id]);
-  return rows[0] || null;
 }
 /** Comandos liberados ao usuário (só o Monitor tem lista); o que não for id de comando existente é ignorado. */
 async function salvarComandosDoUsuario(cx, usuarioId, papel, comandos) {
@@ -238,6 +230,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     const nome = texto(req.body.nome);
     exigir(nome && req.body.local_id, 'Informe o local e o nome do edifício');
     const rows = await db.transacao(async (cx) => {
+      const origem = await localDoEdificio(cx, req.params.id);
       const r2 = await cx.query(
         'UPDATE edificios SET local_id = $2, nome = $3, tipo = $4, descricao = $5 WHERE id = $1 RETURNING *',
         [req.params.id, req.body.local_id, nome, texto(req.body.tipo) || 'outro', texto(req.body.descricao)]
@@ -245,6 +238,8 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
       exigir(r2.rows[0], 'Edifício não encontrado');
       // se o edifício mudou de local, os cards dos pontos dele podem colidir com os do local de destino
       await acomodarCards(cx, r2.rows[0].local_id);
+      // no local de origem, as células que ele ocupava vão para quem estava sem posição
+      if (origem !== r2.rows[0].local_id) await acomodarCards(cx, origem);
       return r2.rows;
     });
     await modbus.recarregar(); // o local de destino pode estar com o monitoramento desativado
@@ -253,7 +248,11 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   });
 
   r.delete('/edificios/:id', admin, async (req, res) => {
-    await db.query('DELETE FROM edificios WHERE id = $1', [req.params.id]);
+    await db.transacao(async (cx) => {
+      const localId = await localDoEdificio(cx, req.params.id);
+      await cx.query('DELETE FROM edificios WHERE id = $1', [req.params.id]);
+      if (localId) await acomodarCards(cx, localId);
+    });
     await modbus.recarregar();
     res.json({ ok: true });
     notificar('config', {});
@@ -277,6 +276,11 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
     return { nome, edificio_id: b.edificio_id, ip, porta, unit_id: unit, intervalo_ms: intervalo, expansoes,
       modelo: texto(b.modelo) || 'LOGO! 12/24RCE (6ED1052-1MD08-0BA2)', ativo: b.ativo !== false };
   }
+
+  const localDoEdificio = async (cx, id) =>
+    (await cx.query('SELECT local_id FROM edificios WHERE id = $1', [id])).rows[0]?.local_id;
+  const localDoDispositivo = async (cx, id) => (await cx.query(
+    'SELECT e.local_id FROM dispositivos d JOIN edificios e ON e.id = d.edificio_id WHERE d.id = $1', [id])).rows[0]?.local_id;
 
   /** Itens (pontos marcados como card e grupos de gráficos) do local, no formato de src/cards.js. */
   async function itensDoLocal(cx, localId) {
@@ -497,6 +501,7 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   r.put('/dispositivos/:id', admin, async (req, res) => {
     const d = validarDispositivo(req.body);
     await db.transacao(async (cx) => {
+      const origem = await localDoDispositivo(cx, req.params.id);
       const { rowCount } = await cx.query(
         `UPDATE dispositivos SET edificio_id=$2, nome=$3, modelo=$4, ip=$5, porta=$6, unit_id=$7, intervalo_ms=$8, ativo=$9, expansoes=$10
          WHERE id = $1`,
@@ -505,6 +510,8 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
       exigir(rowCount, 'Dispositivo não encontrado');
       await salvarPontos(cx, req.params.id, d.expansoes, req.body.pontos);
       await salvarComandos(cx, req.params.id, req.body.comandos);
+      // mudou de local: rearruma também o de origem (o de destino já foi em salvarPontos)
+      if (origem !== await localDoDispositivo(cx, req.params.id)) await acomodarCards(cx, origem);
     });
     await modbus.recarregar();
     res.json({ ok: true });
@@ -512,7 +519,11 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   });
 
   r.delete('/dispositivos/:id', admin, async (req, res) => {
-    await db.query('DELETE FROM dispositivos WHERE id = $1', [req.params.id]);
+    await db.transacao(async (cx) => {
+      const localId = await localDoDispositivo(cx, req.params.id);
+      await cx.query('DELETE FROM dispositivos WHERE id = $1', [req.params.id]);
+      if (localId) await acomodarCards(cx, localId);
+    });
     await modbus.recarregar();
     res.json({ ok: true });
     notificar('config', {});
@@ -643,8 +654,13 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   });
 
   r.delete('/grupos-grafico/:id', admin, async (req, res) => {
-    const { rowCount } = await db.query('DELETE FROM grupos_grafico WHERE id = $1', [req.params.id]);
-    exigir(rowCount, 'Grupo não encontrado');
+    await db.transacao(async (cx) => {
+      const { rows: [g] } = await cx.query('SELECT dispositivo_id FROM grupos_grafico WHERE id = $1', [req.params.id]);
+      exigir(g, 'Grupo não encontrado');
+      const localId = await localDoDispositivo(cx, g.dispositivo_id);
+      await cx.query('DELETE FROM grupos_grafico WHERE id = $1', [req.params.id]);
+      await acomodarCards(cx, localId);
+    });
     res.json({ ok: true });
     notificar('config', {});
   });
@@ -728,11 +744,8 @@ module.exports = function criarApi({ modbus, notificar, cameras }) {
   // ------------------------------------------------------------------ comandos de rede (NI / VM / M)
   // o Monitor só aciona os comandos liberados a ele; conferido no banco a cada pedido, antes de olhar o comando
   const podeAcionarComando = async (req, res, next) => {
-    const usuario = await usuarioAtual(db, req.usuario.id);
+    const usuario = await autorizarComando(db, req.usuario.id, req.params.id);
     if (!usuario) throw new ErroPermissao();
-    const { rows } = await db.query(
-      'SELECT 1 FROM usuario_comandos WHERE usuario_id = $1 AND comando_id = $2', [usuario.id, req.params.id]);
-    if (!podeAcionar(usuario, rows.length)) throw new ErroPermissao();
     req.usuario.nome = usuario.nome; // o evento leva o nome atual, não o do cookie
     next();
   };

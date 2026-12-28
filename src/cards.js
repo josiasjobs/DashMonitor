@@ -58,7 +58,7 @@ function mover(itens, id, destino) {
   return { ok: true, mudancas };
 }
 
-/** Mantém as posições válidas e sem sobreposição; dá lugar aos demais (grupos primeiro). Quem não cabe fica sem posição. */
+/** Mantém as posições válidas e sem sobreposição; dá lugar aos demais (grupos primeiro). Quem não cabe fica sem posição (null, se tinha uma). */
 function acomodar(itens) {
   const mantidos = [];
   const usadas = new Set();
@@ -72,7 +72,11 @@ function acomodar(itens) {
   const atribuicoes = [];
   for (const i of pendentes) {
     const p = primeiraLivre(mantidos, i.tamanho);
-    if (p === null) continue;
+    if (p === null) {
+      // a posição antiga colide com quem ficou: apagá-la evita dois cards na mesma célula no banco
+      if (i.posicao !== null && i.posicao !== undefined) atribuicoes.push({ id: i.id, posicao: null });
+      continue;
+    }
     mantidos.push({ ...i, posicao: p });
     atribuicoes.push({ id: i.id, posicao: p });
   }

@@ -1,6 +1,26 @@
 // Tela de um usuário no Painel de monitoramento: comandos liberados, itens que ele pode colocar em cada local e os cards
-// que aparecem (a arrumação dele ou a padrão). Só lê o banco; as regras estão em src/layout.js.
+// que aparecem (a arrumação dele ou a padrão), e a autorização para acionar um comando. Só lê o banco; as regras estão em
+// src/layout.js e src/telas.js.
 const layout = require('./layout');
+const { podeAcionar } = require('./telas');
+
+/**
+ * Perfil e telas como estão no banco agora (o cookie de sessão pode estar desatualizado); null se o usuário foi excluído.
+ * `travar` (só em transação) serializa as mudanças na arrumação do usuário.
+ */
+async function usuarioAtual(cx, id, travar = false) {
+  const { rows } = await cx.query(`SELECT id, nome, papel, telas FROM usuarios WHERE id = $1${travar ? ' FOR UPDATE' : ''}`, [id]);
+  return rows[0] || null;
+}
+
+/** O usuário (como está no banco) se ele pode acionar o comando agora; senão null. */
+async function autorizarComando(cx, usuarioId, comandoId) {
+  const usuario = await usuarioAtual(cx, usuarioId);
+  if (!usuario) return null;
+  const { rows } = await cx.query(
+    'SELECT 1 FROM usuario_comandos WHERE usuario_id = $1 AND comando_id = $2', [usuario.id, comandoId]);
+  return podeAcionar(usuario, rows.length) ? usuario : null;
+}
 
 /** `usuario` = { id, papel }; `cx` = pool ou cliente de transação (as consultas são feitas em sequência). */
 async function telaDoUsuario(cx, usuario) {
@@ -33,4 +53,4 @@ async function telaDoUsuario(cx, usuario) {
   return { meus_comandos: comandos.map((c) => c.id), tela_cards: telaCards, tela_itens: telaItens };
 }
 
-module.exports = { telaDoUsuario };
+module.exports = { usuarioAtual, autorizarComando, telaDoUsuario };
