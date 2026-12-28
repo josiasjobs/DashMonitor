@@ -185,6 +185,8 @@ async function restaurar(original) {
     }
     const presentes = TABELAS.filter((t) => Array.isArray(b.tabelas[t]));
     await db.transacao(async (cx) => {
+      // ninguém libera comandos enquanto o cadastro é trocado: uma liberação gravada no meio escaparia da revogação
+      await cx.query('LOCK TABLE usuario_comandos IN EXCLUSIVE MODE');
       await revogarComandosAlterados(cx, b.tabelas); // antes dos upserts: compara com o cadastro atual
       for (const t of [...presentes].reverse()) {
         const ids = b.tabelas[t].map((l) => l.id);

@@ -94,6 +94,7 @@ const dimCompacto = (largura, altura) => {
 
 /** Abre o gráfico do ponto analógico `ponto` (de store.estado.pontos) num modal com seletor de período. */
 export async function abrirGrafico(ponto) {
+  if (!ponto) return; // o ponto pode ter sido excluído entre o desenho do card e o clique
   const { api, esc, abrirModal } = await import('./util.js');
   const caixa = abrirModal(`
     <div class="modal-cab"><h2>${esc(ponto.nome || `AI${ponto.numero}`)}</h2><button type="button" class="btn fantasma" data-fechar>✕</button></div>

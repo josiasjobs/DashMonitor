@@ -54,9 +54,10 @@ async function main() {
   // para não receber as mensagens de notificar(); cada mensagem binária é um quadro JPEG
   const wssCameras = new WebSocketServer({ noServer: true });
 
-  server.on('upgrade', (req, socket, head) => {
+  server.on('upgrade', async (req, socket, head) => {
     const camera = /^\/ws\/camera\/(\d+)$/.exec(req.url);
-    const usuario = auth.usuarioDaRequisicao(req);
+    socket.on('error', () => socket.destroy()); // o navegador pode desistir enquanto o usuário é consultado
+    const usuario = await auth.usuarioAtual(req).catch((e) => { console.error('[ws]', e.message); return null; });
     if ((req.url !== '/ws' && !camera) || !usuario) {
       socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
       return socket.destroy();

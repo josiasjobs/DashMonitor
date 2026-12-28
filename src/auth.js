@@ -80,8 +80,19 @@ function logout(_req, res) {
   res.json({ ok: true });
 }
 
-function exigirLogin(req, res, next) {
-  const u = usuarioDaRequisicao(req);
+/**
+ * Usuário da sessão com o perfil, as telas e o nome que estão no banco agora (o cookie vale 12 h e ficaria desatualizado).
+ * Null sem sessão válida ou se o usuário foi excluído.
+ */
+async function usuarioAtual(req) {
+  const sessao = usuarioDaRequisicao(req);
+  if (!sessao) return null;
+  const { rows } = await db.query('SELECT id, nome, login, papel, telas FROM usuarios WHERE id = $1', [sessao.id]);
+  return rows[0] || null;
+}
+
+async function exigirLogin(req, res, next) {
+  const u = await usuarioAtual(req);
   if (!u) return res.status(401).json({ erro: 'Não autenticado' });
   req.usuario = u;
   next();
@@ -97,4 +108,4 @@ function exigirPapel(papel) {
   };
 }
 
-module.exports = { hashSenha, abrirSessao, login, logout, exigirLogin, exigirPapel, usuarioDaRequisicao };
+module.exports = { hashSenha, abrirSessao, login, logout, exigirLogin, exigirPapel, usuarioDaRequisicao, usuarioAtual };

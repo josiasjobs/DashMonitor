@@ -132,7 +132,7 @@ function render(el) {
     observador = new ResizeObserver(ajustarMapa);
     observador.observe(el.querySelector('#tm-mapa'));
   }
-  el.querySelector('#tm-rodape').addEventListener('click', (ev) => vista.clicarRodape(ev));
+  el.querySelector('#tm-rodape').addEventListener('click', (ev) => { if (!organizando) vista.clicarRodape(ev); }); // organizando não aciona nada
   ligarArrasto();
   clearInterval(relogio);
   relogio = setInterval(atualizarTopo, 1000);
@@ -421,8 +421,7 @@ async function carregarHistoricos() {
 }
 
 /** Envia a operação na arrumação ({ acao, chave, posicao }) e redesenha com o que o servidor gravou. */
-async function enviarLayout(operacao) {
-  const local = localId;
+async function enviarLayout(local, operacao) {
   try {
     const r = await api(`/layout/${local}`, { metodo: 'PUT', corpo: operacao });
     store.estado.tela_cards[local] = r.cards;
@@ -467,7 +466,7 @@ function ligarArrasto() {
       const chave = e.dataTransfer.getData('text/plain');
       const posicao = Number(alvo.dataset.slot);
       // soltar no próprio lugar não é mudança (não cria uma arrumação própria)
-      if (chave && alvo.dataset.chave !== chave) enviarLayout({ acao: 'mover', chave, posicao });
+      if (chave && alvo.dataset.chave !== chave) enviarLayout(localId, { acao: 'mover', chave, posicao });
     });
   }
 }
@@ -503,7 +502,8 @@ async function aoClicar(e) {
   // modo organizar: clique em qualquer posição (cheia ou livre) abre a lista de escolha
   const slot = organizando && e.target.closest('.tm-coluna [data-slot]');
   if (slot) {
-    abrirEscolha({ localId, posicao: Number(slot.dataset.slot), atual: slot.dataset.chave || null, aoEscolher: enviarLayout });
+    const local = localId; // a escolha vale para o local da lista, mesmo que a tela mude com ela aberta
+    abrirEscolha({ localId: local, posicao: Number(slot.dataset.slot), atual: slot.dataset.chave || null, aoEscolher: (op) => enviarLayout(local, op) });
   }
 }
 

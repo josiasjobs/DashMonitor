@@ -423,7 +423,15 @@ body.modo-tela main { padding: 0; }
 .tm-card.comando > * { flex: none; } /* em tela baixa não espreme o nome do CLP */
 .tm-card-botoes { display: flex; gap: 6px; }
 .tm-card-botoes .btn { flex: 1; min-width: 0; padding: 6px 4px; font-weight: 600; }
-.tm.organizando .tm-card-botoes { pointer-events: none; opacity: .6; }
+.tm.organizando .tm-card-botoes, .tm.organizando .tm-rodape :is([data-cmd], [data-cmd-rede]) { pointer-events: none; opacity: .6; }
+/* telas baixas (notebook 1366×768): compacta os cards de ponto para as cinco linhas não cortarem o texto */
+@media (max-height: 850px) and (min-width: 761px) {
+  .tm-card:not(.grupo) { padding: 5px 12px; gap: 1px; }
+  .tm-card:not(.grupo) .tm-card-ic { width: 22px; height: 22px; }
+  .tm-card:not(.grupo) .tm-card-status { font-size: 17px; }
+  .tm-card:not(.grupo) :is(.tm-card-sub, .tm-card-hora) { font-size: 11px; line-height: 1.25; }
+  .tm-card.comando .tm-card-botoes .btn { padding: 3px 4px; }
+}
 .tm-card.grupo { grid-row: span 2; justify-content: flex-start; gap: 6px; }
 .tm-card.grupo.st-on { --cor: var(--info); }
 .tm-card.grupo.fantasma { opacity: .55; border-style: dashed; border-left-style: solid; }
