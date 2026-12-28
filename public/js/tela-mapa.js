@@ -1,13 +1,16 @@
 // "Tela do mapa": janela dedicada (ex.: TV na portaria) sem os menus do app.
 // Mapa centralizado (mesma visualização da tela Mapa: só CLPs, clique mostra os pontos) e, nas laterais,
-// até 5 cards de cada lado com o status dos pontos marcados como "Card" no cadastro do dispositivo e os grupos de
-// gráficos (card duplo, ocupa 2 posições, com até 3 mini-gráficos de histórico empilhados).
-// Admin pode reorganizar os cards: arrastar (ou clicar em um e depois na posição) troca de lugar.
+// até 5 cards de cada lado, na arrumação do usuário: status dos pontos marcados como "Card" no cadastro do dispositivo,
+// grupos de gráficos (card duplo, ocupa 2 posições, com até 3 mini-gráficos de histórico empilhados) e botões dos
+// comandos de rede liberados a ele.
+// Cada usuário arruma os próprios cards: clicar numa posição abre a lista de escolha e arrastar troca de lugar.
 import { abrirGrafico } from './grafico.js';
 import { store, botaoSom, alternarSom, atualizarAlarmes } from './app.js';
 import { api, esc, toast, icone, statusPonto, textoStatus, relativo, comportamento, armazenado, armazenar, botaoTelaCheia, alternarTelaCheia } from './util.js';
-import { colunaDeCelulas, POR_LADO } from './cards-layout.js';
+import { colunaDeCelulas } from './cards-layout.js';
 import { montarSvg } from './grafico.js';
+import { acionarComando } from './painel.js';
+import { abrirEscolha, rotuloDoSlot } from './card-escolha.js';
 import { criarVista, classeCor } from './mapa-vista.js';
 import { ligarQuadro, htmlQuadro } from './camera-video.js';
 import { gatilhoAtivo, calcularJanelas, dispensar } from './gatilhos.js';
@@ -16,13 +19,13 @@ const ROTULO_TIPO_GRUPO = { caixa_dagua: "Caixa d'água", temperatura: 'Temperat
 const PERIODO_MINI = '6h';
 const ATUALIZAR_MINI_MS = 60000;
 const CELULAR = window.matchMedia('(max-width: 760px)');
+const ICONE_COMANDO = '<svg viewBox="0 0 24 24"><path d="M12 3v9M6.3 7a8 8 0 1 0 11.4 0"/></svg>';
 const ROTULO_STATUS = { on: 'ligado', off: 'desligado', al: 'alarme', of: 'sem comunicação', nd: 'aguardando' };
 
 let raiz;
 let localId = null;
 let organizando = false;
 let legenda = armazenado('telaMapaLegenda', true); // etiquetas com o nome dos itens sobre o mapa
-let escolhido = null;   // ponto selecionado para troca por clique (modo organizar)
 let relogio = null;
 let observador = null;
 // câmeras abertas por gatilho (ponto ligado): estado dos gatilhos sobrevive aos re-renders
@@ -47,33 +50,32 @@ function localDaUrl() {
   return store.local(id) ? id : store.localAtual();
 }
 
-/** Dispositivos do local atual (ids). */
-const dispositivosDoLocal = () => new Set(store.edificiosDo(localId).flatMap((e) => store.dispositivosDo(e.id)).map((d) => d.id));
-
 /** Membros monitorados do grupo, na ordem do cadastro. */
 const membrosDoGrupo = (g) => store.estado.pontos
   .filter((p) => p.grupo_id === g.id && p.monitorar).sort((a, b) => a.grupo_ordem - b.grupo_ordem);
 
 /**
- * Cards do local: pontos avulsos (1 célula) e grupos de gráficos (2 células; sem membro monitorado o card aparece
- * esmaecido, para a posição reservada continuar visível e movível), no formato de cards-layout.js ({ chave, posicao, tamanho }) mais o objeto de origem.
+ * Cards da tela do usuário neste local (arrumação própria ou a padrão, já calculada pelo servidor): pontos e comandos
+ * (1 célula) e grupos de gráficos (2 células; sem membro monitorado o card aparece esmaecido, para a posição reservada
+ * continuar visível e movível), no formato de cards-layout.js ({ chave, posicao, tamanho }) mais o objeto de origem.
  */
 function itensDoLocal() {
-  const disps = dispositivosDoLocal();
-  const avulsos = store.estado.pontos
-    .filter((p) => p.monitorar && !p.grupo_id && p.card_posicao !== null && p.card_posicao !== undefined && disps.has(p.dispositivo_id))
-    .map((p) => ({ chave: `p${p.id}`, posicao: p.card_posicao, tamanho: 1, ponto: p }));
-  const grupos = (store.estado.grupos || [])
-    .filter((g) => g.card_posicao !== null && g.card_posicao !== undefined && disps.has(g.dispositivo_id))
-    .map((g) => ({ chave: `g${g.id}`, posicao: g.card_posicao, tamanho: 2, grupo: g }));
-  return [...avulsos, ...grupos];
+  const origens = {
+    p: { campo: 'ponto', lista: store.estado.pontos, tamanho: 1 },
+    g: { campo: 'grupo', lista: store.estado.grupos, tamanho: 2 },
+    c: { campo: 'comando', lista: store.estado.comandos, tamanho: 1 },
+  };
+  return (store.estado.tela_cards?.[localId] || []).flatMap(({ chave, posicao }) => {
+    const { campo, lista, tamanho } = origens[chave[0]];
+    const item = (lista || []).find((x) => x.id === Number(chave.slice(1)));
+    return item ? [{ chave, posicao, tamanho, [campo]: item }] : [];
+  });
 }
 
 function render(el) {
   raiz = el;
   localId = localDaUrl();
   const local = store.local(localId);
-  if (!store.pode('admin')) organizando = false;
   if (!local) {
     el.innerHTML = '<div class="cartao vazio">Cadastre um local em Configurações para usar o painel de monitoramento.</div>';
     return;
@@ -82,7 +84,7 @@ function render(el) {
     <div class="tm ${organizando ? 'organizando' : ''}">
       <header class="tm-topo">
         <strong class="tm-titulo">${esc(local.nome)}</strong>
-        ${store.pode('admin') ? `<button class="btn ${organizando ? 'primario' : ''}" data-acao="organizar">${organizando ? 'Concluir' : 'Organizar cards'}</button>` : ''}
+        <button class="btn ${organizando ? 'primario' : ''}" data-acao="organizar">${organizando ? 'Concluir' : 'Organizar cards'}</button>
         <button class="btn ${legenda ? 'ativo' : ''}" data-acao="legenda" title="Mostrar ou ocultar os nomes sobre o mapa (com a legenda oculta, o nome aparece ao passar o mouse)">Legenda</button>
         <span class="tc-direita">
           <span class="conexao" id="tm-conexao" title="Conexão em tempo real"></span>
@@ -91,7 +93,7 @@ function render(el) {
           ${store.usuario.papel === 'visualizador' ? '<button class="btn fantasma" data-acao="sair">Logout</button>' : ''}
         </span>
       </header>
-      ${organizando ? '<div class="tm-dica">Arraste um card para outra posição (ou clique nele e depois na posição desejada). Se a posição estiver ocupada, os dois trocam de lugar. Grupos de gráficos ocupam 2 posições seguidas na mesma coluna.</div>' : ''}
+      ${organizando ? '<div class="tm-dica">Clique numa posição para escolher, trocar ou remover o card, ou arraste um card para outra posição (se estiver ocupada, os dois trocam de lugar). Grupos de gráficos ocupam 2 posições seguidas na mesma coluna.</div>' : ''}
       <div class="tm-corpo">
         <div class="tm-coluna" id="tm-esq"></div>
         <div class="tm-mapa" id="tm-mapa">
@@ -224,15 +226,12 @@ function desenharCards() {
   const html = (lado) => colunaDeCelulas(itens, lado).map((c) => {
     if (c.tipo === 'vazio') return card(null, c.posicao);
     const it = itens.find((i) => i.chave === c.chave);
-    return it.grupo ? cardGrupo(it.grupo, c.posicao) : card(it.ponto, c.posicao);
+    if (it.grupo) return cardGrupo(it.grupo, c.posicao);
+    return it.comando ? cardComando(it.comando, c.posicao) : card(it.ponto, c.posicao);
   }).join('');
   esq.innerHTML = html('esq');
   dir.innerHTML = html('dir');
   preencherMinis();
-}
-
-function rotuloDoSlot(slot) {
-  return `${slot < POR_LADO ? 'Esquerda' : 'Direita'} ${(slot % POR_LADO) + 1}`;
 }
 
 function card(p, slot) {
@@ -242,15 +241,28 @@ function card(p, slot) {
   }
   const d = store.dispositivo(p.dispositivo_id);
   const st = statusPonto(p, d);
-  const sel = escolhido === `p${p.id}`;
   const grafico = p.tipo_io === 'AI' && !organizando && store.pode('admin');
-  return `<div class="tm-card st-${st} ${classeCor(p)} comp-${comportamento(p.categoria)} ${sel ? 'sel' : ''}" data-slot="${slot}" data-chave="p${p.id}" ${grafico ? `data-grafico="${p.id}" style="cursor:pointer"` : ''}
+  return `<div class="tm-card st-${st} ${classeCor(p)} comp-${comportamento(p.categoria)}" data-slot="${slot}" data-chave="p${p.id}" ${grafico ? `data-grafico="${p.id}" style="cursor:pointer"` : ''}
       ${organizando ? 'draggable="true"' : ''} title="${esc(`${p.nome || ''} — ${ROTULO_STATUS[st]}`)}">
     <div class="tm-card-topo"><span class="tm-card-ic">${icone(p.categoria)}</span>
       <span class="tm-card-nome">${esc(p.nome || `${p.tipo_io}${p.numero}`)}</span></div>
     <div class="tm-card-status">${esc(textoStatus(p, d))}</div>
     <div class="tm-card-sub">${esc(d?.nome || '')} · ${p.tipo_io}${p.numero}</div>
     <div class="tm-card-hora">${organizando ? esc(rotuloSlot) : (p.atualizado_em ? `atualizado ${relativo(p.atualizado_em)}` : '')}</div>
+  </div>`;
+}
+
+/** Card de comando de rede: botão "Acionar" (pulso) ou "Ligar"/"Desligar"; desabilitado sem o CLP em coleta e online. */
+function cardComando(c, slot) {
+  const d = store.dispositivo(c.dispositivo_id);
+  const disponivel = !!(d?.online && d.monitorando);
+  const botao = (valor, texto) => `<button type="button" class="btn ${valor ? 'primario' : ''}" data-cmd-rede="${c.id}" data-valor="${valor}" ${disponivel ? '' : 'disabled'}>${texto}</button>`;
+  const sub = [organizando ? rotuloDoSlot(slot) : '', disponivel ? '' : 'Sem comunicação', d?.nome || ''].filter(Boolean).join(' · ');
+  return `<div class="tm-card comando ${disponivel ? '' : 'st-of'}" data-slot="${slot}" data-chave="c${c.id}" ${organizando ? 'draggable="true"' : ''}
+      title="${esc(`${c.nome} — ${d?.nome || ''} · ${c.endereco}`)}">
+    <div class="tm-card-topo"><span class="tm-card-ic">${ICONE_COMANDO}</span><span class="tm-card-nome">${esc(c.nome)}</span></div>
+    <div class="tm-card-sub">${esc(sub)}</div>
+    <div class="tm-card-botoes">${c.pulso_ms ? botao(1, 'Acionar') : botao(1, 'Ligar') + botao(0, 'Desligar')}</div>
   </div>`;
 }
 
@@ -301,13 +313,11 @@ function estadoDoGrupo(membros) {
 function cardGrupo(g, slot) {
   const membros = membrosDoGrupo(g);
   if (!membros.length) {
-    const sel = escolhido === `g${g.id}`;
-    return `<div class="tm-card grupo fantasma ${sel ? 'sel' : ''}" data-slot="${slot}" data-chave="g${g.id}" ${organizando ? 'draggable="true"' : ''}>
+    return `<div class="tm-card grupo fantasma" data-slot="${slot}" data-chave="g${g.id}" ${organizando ? 'draggable="true"' : ''}>
       <div class="tm-card-topo"><span class="tm-card-ic">${icone('nivel')}</span><span class="tm-card-nome">${esc(g.nome)}</span></div>
       <div class="tm-mini-vazio">Sem pontos monitorados${organizando ? ` · ${esc(rotuloDoSlot(slot))}` : ''}</div></div>`;
   }
   const st = estadoDoGrupo(membros);
-  const sel = escolhido === `g${g.id}`;
   const clicavel = !organizando && store.pode('admin');
   const comEscala = membros.every(temEscala); // todos com faixa mín./máx.: níveis em tubos verticais em vez do histórico
   const tubos = membros.map((p) => {
@@ -334,7 +344,7 @@ function cardGrupo(g, slot) {
         <strong class="tm-grupo-valor">${esc(textoStatus(p, d))}</strong></div>
       <div class="tm-mini" data-mini="${p.id}"></div></div>`;
   }).join('');
-  return `<div class="tm-card grupo st-${st} ${classeCor(...membros)} ${sel ? 'sel' : ''}" data-slot="${slot}" data-chave="g${g.id}" ${organizando ? 'draggable="true"' : ''}
+  return `<div class="tm-card grupo st-${st} ${classeCor(...membros)}" data-slot="${slot}" data-chave="g${g.id}" ${organizando ? 'draggable="true"' : ''}
       title="${esc(`${g.nome} — ${ROTULO_STATUS[st]}`)}">
     <div class="tm-card-topo"><span class="tm-card-ic">${icone(g.tipo === 'temperatura' ? 'temperatura' : g.tipo === 'caixa_dagua' ? 'nivel' : 'generico')}</span>
       <span class="tm-card-nome">${esc(g.nome)}</span>
@@ -363,17 +373,16 @@ async function carregarHistoricos() {
   if (raiz?.isConnected) preencherMinis();
 }
 
-async function moverCard(chave, slot) {
-  const corpo = { posicao: slot };
-  corpo[chave[0] === 'g' ? 'grupo_id' : 'ponto_id'] = Number(chave.slice(1));
+/** Envia a operação na arrumação ({ acao, chave, posicao }) e redesenha com o que o servidor gravou. */
+async function enviarLayout(operacao) {
+  const local = localId;
   try {
-    const r = await api('/cards/posicao', { metodo: 'PUT', corpo });
-    store.aplicarCards(r.alterados);
-    desenharCards();
-  } catch (err) {
-    toast(err.message, 'erro');
-    desenharCards();
-  }
+    const r = await api(`/layout/${local}`, { metodo: 'PUT', corpo: operacao });
+    store.estado.tela_cards[local] = r.cards;
+  } catch (err) { toast(err.message, 'erro'); }
+  if (!raiz?.isConnected) return;
+  desenharCards();
+  carregarHistoricos();
 }
 
 function ligarArrasto() {
@@ -398,8 +407,9 @@ function ligarArrasto() {
       if (!organizando || !alvo) return;
       e.preventDefault();
       const chave = e.dataTransfer.getData('text/plain');
-      escolhido = null;
-      if (chave) moverCard(chave, Number(alvo.dataset.slot));
+      const posicao = Number(alvo.dataset.slot);
+      // soltar no próprio lugar não é mudança (não cria uma arrumação própria)
+      if (chave && alvo.dataset.chave !== chave) enviarLayout({ acao: 'mover', chave, posicao });
       else desenharCards();
     });
   }
@@ -408,6 +418,9 @@ function ligarArrasto() {
 async function aoClicar(e) {
   const gr = e.target.closest('[data-grafico]');
   if (gr && !organizando) return abrirGrafico(store.estado.pontos.find((x) => x.id === Number(gr.dataset.grafico)));
+  // comando só é acionado fora do modo de edição (lá, o clique abre a lista); a confirmação é a mesma das outras telas
+  const comando = e.target.closest('[data-cmd-rede]');
+  if (comando && !organizando) return acionarComando(Number(comando.dataset.cmdRede), comando.dataset.valor === '1');
   // clique fora do rodapé e do mapa (que trata a própria seleção) fecha os detalhes
   // (composedPath: o mapa redesenha os marcadores no próprio clique, então e.target já pode estar fora do DOM)
   if (!e.composedPath().some((n) => n.id === 'tm-rodape' || n.id === 'palco')) vista.fechar();
@@ -426,20 +439,13 @@ async function aoClicar(e) {
     e.target.closest('[data-acao]').classList.toggle('ativo', legenda);
     return;
   }
-  if (acao === 'organizar') { organizando = !organizando; escolhido = null; return render(raiz); }
+  if (acao === 'organizar') { organizando = !organizando; return render(raiz); }
   if (acao === 'tela-cheia') return alternarTelaCheia();
   if (acao === 'som') return alternarSom();
-  // modo organizar: clique em um card e depois na posição de destino (útil em telas de toque)
+  // modo organizar: clique em qualquer posição (cheia ou livre) abre a lista de escolha
   const slot = organizando && e.target.closest('.tm-coluna [data-slot]');
   if (slot) {
-    const chave = slot.dataset.chave || null;
-    if (escolhido && escolhido !== chave) {
-      const origem = escolhido;
-      escolhido = null;
-      return moverCard(origem, Number(slot.dataset.slot));
-    }
-    escolhido = escolhido === chave ? null : chave;
-    desenharCards();
+    abrirEscolha({ localId, posicao: Number(slot.dataset.slot), atual: slot.dataset.chave || null, aoEscolher: enviarLayout });
   }
 }
 
@@ -451,6 +457,7 @@ export default {
     if (motivo === 'config' || motivo === 'tudo') return render(raiz);
     if (motivo === 'posicao') return vista.desenhar();
     desenharCards();
+    if (motivo === 'layout') carregarHistoricos();
     if (motivo === 'pontos') vista.desenhar();
     atualizarTopo();
     atualizarCameras();
@@ -463,6 +470,5 @@ export default {
     vista.limpar();
     fecharCameras();
     organizando = false;
-    escolhido = null;
   },
 };

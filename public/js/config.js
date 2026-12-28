@@ -206,8 +206,22 @@ async function aoEscolherBackup(e) {
 
 const PERFIS = { admin: 'Administrador', visualizador: 'Monitor' };
 const TELAS_MONITOR = { mapa: 'Painel', cameras: 'Câmeras' };
-const descreverPerfil = (u) => esc(PERFIS[u.papel] || u.papel) + (u.papel === 'visualizador'
-  ? `<div class="mudo pequeno">${(u.telas || []).map((t) => TELAS_MONITOR[t]).join(', ')}</div>` : '');
+function descreverPerfil(u) {
+  const perfil = esc(PERFIS[u.papel] || u.papel);
+  if (u.papel !== 'visualizador') return perfil;
+  const n = (u.comandos || []).length;
+  return `${perfil}<div class="mudo pequeno">${(u.telas || []).map((t) => TELAS_MONITOR[t]).join(', ')}</div>
+    <div class="mudo pequeno">${n} ${n === 1 ? 'comando liberado' : 'comandos liberados'}</div>`;
+}
+
+/** Comandos de rede de todos os locais, rotulados "Local · CLP · comando", em ordem de local e CLP. */
+function comandosRotulados() {
+  return (store.estado.comandos || []).map((c) => {
+    const d = store.dispositivo(c.dispositivo_id);
+    const local = d && store.local(store.localDoDispositivo(d));
+    return { id: c.id, rotulo: `${local?.nome || ''} · ${d?.nome || ''} · ${c.nome}` };
+  }).sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
+}
 
 async function abaUsuarios() {
   let lista = [];
@@ -333,6 +347,8 @@ function formUsuario(u) {
   const id = u?.id;
   u = u || { papel: 'visualizador' };
   const telas = u.telas || Object.keys(TELAS_MONITOR);
+  const liberados = new Set(u.comandos || []);
+  const comandos = comandosRotulados();
   const c = modalForm(id ? 'Editar usuário' : 'Novo usuário', `
     <label>Nome <input name="nome" value="${esc(u.nome || '')}" required></label>
     <label>Login <input name="login" value="${esc(u.login || '')}" required autocomplete="off"></label>
@@ -340,14 +356,23 @@ function formUsuario(u) {
     <fieldset class="telas-monitor" ${u.papel === 'visualizador' ? '' : 'hidden'}><legend>Telas liberadas</legend>
       ${Object.entries(TELAS_MONITOR).map(([k, v]) => `<label><input type="checkbox" name="telas" value="${k}" ${telas.includes(k) ? 'checked' : ''}> ${v}</label>`).join('')}
     </fieldset>
+    <fieldset class="comandos-monitor" ${u.papel === 'visualizador' ? '' : 'hidden'}><legend>Comandos de rede liberados</legend>
+      ${comandos.length
+        ? `<p class="mudo pequeno">Acionados pelos cards da tela Painel, que precisa estar liberada.</p>
+           ${comandos.map((c) => `<label><input type="checkbox" name="comandos" value="${c.id}" ${liberados.has(c.id) ? 'checked' : ''}> ${esc(c.rotulo)}</label>`).join('')}`
+        : '<p class="mudo pequeno">Nenhum comando de rede cadastrado. Cadastre os comandos no formulário do CLP.</p>'}
+    </fieldset>
     <label>${id ? 'Nova senha (deixe em branco para manter)' : 'Senha'} <input name="senha" type="password" autocomplete="new-password" ${id ? '' : 'required'}></label>`,
   async (f) => {
     const corpo = { nome: f.nome.value, login: f.login.value, papel: f.papel.value, senha: f.senha.value || undefined,
-      telas: [...f.querySelectorAll('[name=telas]:checked')].map((i) => i.value) };
+      telas: [...f.querySelectorAll('[name=telas]:checked')].map((i) => i.value),
+      comandos: [...f.querySelectorAll('[name=comandos]:checked')].map((i) => Number(i.value)) };
     await api(id ? `/usuarios/${id}` : '/usuarios', { metodo: id ? 'PUT' : 'POST', corpo });
   });
   const perfil = c.querySelector('[name=papel]');
-  perfil.addEventListener('change', () => { c.querySelector('.telas-monitor').hidden = perfil.value !== 'visualizador'; });
+  perfil.addEventListener('change', () => {
+    for (const fs of c.querySelectorAll('.telas-monitor, .comandos-monitor')) fs.hidden = perfil.value !== 'visualizador';
+  });
 }
 
 // ------------------------------------------------------------------ formulário do CLP
@@ -706,7 +731,7 @@ function formGrupo(dispositivoId, grupo) {
     <label>Nome <input name="nome" value="${esc(grupo?.nome || '')}" required placeholder="Ex.: Caixa d'água"></label>
     <label>Tipo <select name="tipo">${Object.entries(TIPOS_GRUPO).map(([k, v]) => `<option value="${k}" ${k === (grupo?.tipo || 'caixa_dagua') ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
     ${Array.from({ length: MAX_PONTOS_GRUPO }, (_, i) => seletor(i)).join('')}
-    <p class="mudo pequeno" style="margin:0">O card ocupa 2 posições seguidas da coluna lateral; depois de criado, arraste-o em <b>Organizar cards</b> no Painel de monitoramento.</p>`,
+    <p class="mudo pequeno" style="margin:0">O card ocupa 2 posições seguidas da coluna lateral; depois de criado, escolha a posição dele em <b>Organizar cards</b> no Painel de monitoramento.</p>`,
   async (f) => {
     const ids = [0, 1, 2].map((i) => f.elements[`ponto${i}`].value).filter(Boolean).map(Number);
     const corpo = { nome: f.elements.nome.value, tipo: f.elements.tipo.value, ponto_ids: ids };

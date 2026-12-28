@@ -417,6 +417,13 @@ body.modo-tela main { padding: 0; }
 .tm-card.vazio { border: 1px dashed var(--borda); background: transparent; align-items: center; text-align: center; color: var(--texto-3); font-size: 13px; }
 .tm.organizando .tm-card[data-chave] { cursor: grab; }
 .tm.organizando .tm-card.vazio { cursor: pointer; }
+/* card de comando: no modo de edição os botões não capturam o clique nem o arraste (inclusive os desabilitados) */
+.tm-card.comando { --cor: var(--info); }
+.tm-card.comando.st-of { --cor: var(--offline); }
+.tm-card.comando > * { flex: none; } /* em tela baixa não espreme o nome do CLP */
+.tm-card-botoes { display: flex; gap: 6px; }
+.tm-card-botoes .btn { flex: 1; min-width: 0; padding: 6px 4px; font-weight: 600; }
+.tm.organizando .tm-card-botoes { pointer-events: none; opacity: .6; }
 .tm-card.grupo { grid-row: span 2; justify-content: flex-start; gap: 6px; }
 .tm-card.grupo.st-on { --cor: var(--info); }
 .tm-card.grupo.fantasma { opacity: .55; border-style: dashed; border-left-style: solid; }
@@ -448,7 +455,6 @@ body.modo-tela main { padding: 0; }
 .tm-mini { flex: 1; min-height: 0; position: relative; }
 .tm-mini svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tm-mini-vazio { color: var(--texto-3); font-size: 12px; }
-.tm-card.sel { outline: 3px solid var(--primario); outline-offset: 2px; }
 .tm-card.alvo { outline: 3px dashed var(--primario); outline-offset: 2px; }
 .tm-card.arrastando { opacity: .5; }
 @media (max-width: 760px) {
@@ -663,6 +669,18 @@ body.modo-tela main { padding: 0; }
 .telas-monitor { display: flex; gap: 16px; margin: 0; padding: 8px 12px; border: 1px solid var(--borda); border-radius: 8px; }
 .telas-monitor[hidden] { display: none; }
 .telas-monitor label { display: flex; align-items: center; gap: 6px; margin: 0; }
+.comandos-monitor { display: grid; gap: 8px; margin: 0; padding: 8px 12px; border: 1px solid var(--borda); border-radius: 8px; max-height: 220px; overflow: auto; }
+.comandos-monitor[hidden] { display: none; }
+.comandos-monitor label { display: flex; align-items: center; gap: 6px; margin: 0; }
+.comandos-monitor p { margin: 0; }
+/* lista de escolha de card (Organizar cards) */
+.escolha-lista { display: grid; gap: 6px; }
+.escolha-lista[hidden] { display: none; }
+.escolha-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 12px; text-align: left;
+  background: var(--painel-2); border: 1px solid var(--borda); border-radius: 8px; color: var(--texto); font: inherit; cursor: pointer; }
+.escolha-item:hover { border-color: var(--primario); }
+.escolha-item.atual { border-color: var(--primario); background: #1e3a5f; }
+.escolha-texto { display: grid; min-width: 0; overflow-wrap: anywhere; }
 
 /* ---------- /mon: atalhos das telas de monitoramento ---------- */
 .mon-atalhos { flex: 1; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 20px; padding: 20px; }
