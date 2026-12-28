@@ -419,7 +419,8 @@ async function aoClicar(e) {
   const gr = e.target.closest('[data-grafico]');
   if (gr && !organizando) return abrirGrafico(store.estado.pontos.find((x) => x.id === Number(gr.dataset.grafico)));
   // comando só é acionado fora do modo de edição (lá, o clique abre a lista); a confirmação é a mesma das outras telas
-  const comando = e.target.closest('[data-cmd-rede]');
+  // só os cards: os botões do rodapé e do mapa já são tratados pela vista (sem o escopo, abririam duas confirmações)
+  const comando = e.target.closest('.tm-coluna [data-cmd-rede]');
   if (comando && !organizando) return acionarComando(Number(comando.dataset.cmdRede), comando.dataset.valor === '1');
   // clique fora do rodapé e do mapa (que trata a própria seleção) fecha os detalhes
   // (composedPath: o mapa redesenha os marcadores no próprio clique, então e.target já pode estar fora do DOM)
